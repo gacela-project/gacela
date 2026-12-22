@@ -165,6 +165,36 @@ final class FacadeAncestryTest extends TestCase
         self::assertFalse($this->ancestry()->rulesOut('Anc\Gone'));
     }
 
+    public function test_reads_the_scanned_file_from_the_source_it_was_given(): void
+    {
+        $this->declare('Anc\Real', "namespace Anc;\n\nfinal class Real\n{\n}");
+        $path = (string) realpath($this->files['Anc\Real']);
+        $facade = "<?php\n\nnamespace Anc;\n\nfinal class Real extends \\Gacela\\Framework\\AbstractFacade\n{\n}\n";
+
+        self::assertFalse($this->ancestry()->rulesOut('Anc\Real', $path, $facade));
+    }
+
+    /**
+     * Two files can declare one name. The one Composer maps is the class PHP
+     * would load, so the scanned copy must not answer for it.
+     */
+    public function test_a_scanned_file_composer_does_not_map_is_not_trusted(): void
+    {
+        $this->declare('Anc\Real', "namespace Anc;\n\nfinal class Real extends \\Gacela\\Framework\\AbstractFacade\n{\n}");
+        $plain = "<?php\n\nnamespace Anc;\n\nfinal class Real\n{\n}\n";
+
+        self::assertFalse($this->ancestry()->rulesOut('Anc\Real', $this->dir . '/copy/Real.php', $plain));
+    }
+
+    public function test_only_the_scanned_class_is_read_from_the_given_source(): void
+    {
+        $this->declare('Anc\Child', "namespace Anc;\n\nfinal class Child extends Base\n{\n}");
+        $this->declare('Anc\Base', "namespace Anc;\n\nabstract class Base\n{\n}");
+        $path = (string) realpath($this->files['Anc\Child']);
+
+        self::assertTrue($this->ancestry()->rulesOut('Anc\Child', $path, (string) file_get_contents($path)));
+    }
+
     public function test_does_not_rule_out_abstract_facade_itself(): void
     {
         self::assertFalse($this->ancestry()->rulesOut(AbstractFacade::class));

@@ -136,8 +136,8 @@ Writes one final, fully typed php class per shape declared with
   Files this command did not generate are left alone. Pass --force to replace them.
 
 <info>Examples:</info>
-  bin/gacela dto:generate
-  bin/gacela dto:generate --dry-run
+  vendor/bin/gacela dto:generate
+  vendor/bin/gacela dto:generate --dry-run
 HELP;
     }
 }

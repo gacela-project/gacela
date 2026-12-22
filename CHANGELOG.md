@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The test suite runs on PHP 8.6 in CI
+
 - `doctor` text output names the application root when the optional `gacela.php` is missing. The notice remains visible with `--only-problems` and does not affect the exit status ([#1028](https://github.com/gacela-project/gacela/issues/1028))
 
 - Document that `Gacela::get()` and `getRequired()` cache factory services per id until `resetRequestState()`, while direct container resolutions stay fresh ([#1019](https://github.com/gacela-project/gacela/issues/1019))
@@ -13,6 +15,8 @@
 - File caching defaults to the private `{appRoot}/.gacela/cache` instead of the system temporary directory. Package cache filenames include the application-root hash ([#1029](https://github.com/gacela-project/gacela/issues/1029))
 - `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, matching `container()` ([#976](https://github.com/gacela-project/gacela/issues/976))
 - Health reports and `doctor` mark checks that cannot be built or named as unhealthy, then continue. Caught failures report the exception class and message without adding file or line metadata ([#1013](https://github.com/gacela-project/gacela/issues/1013), [#1014](https://github.com/gacela-project/gacela/issues/1014))
+
+- Module discovery reads each candidate file once instead of twice, so `list:modules`, `doctor`, `debug:graph` and `cache:warm` open fewer files on large projects
 
 ### Added
 
@@ -69,6 +73,7 @@
 
 #### Discovery and diagnostics
 
+- `init`, `doctor` and every command's help print `vendor/bin/gacela`, the path a project has, instead of `bin/gacela`
 - CS-Fixer skips ignored generated cache files in linked worktrees while retaining source and config fixtures ([#1073](https://github.com/gacela-project/gacela/issues/1073))
 
 - Benchmark CI logs the failing subject and original PHP exception while preserving failure exit codes and performance limits ([#1078](https://github.com/gacela-project/gacela/issues/1078))

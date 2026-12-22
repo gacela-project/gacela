@@ -325,7 +325,7 @@ If you construct `Gacela\StaticAnalysis\ModuleBoundary` directly — unusual; th
 
 ### 5. A wildcard config path no longer reads your environment files into the base layer
 
-Only if you pass a wildcard to `addAppConfig()` — `config/*.php`, which is what `bin/gacela init` scaffolds.
+Only if you pass a wildcard to `addAppConfig()` — `config/*.php`, which is what `vendor/bin/gacela init` scaffolds.
 
 That pattern was globbed literally, so it matched the environment files Gacela names itself:
 

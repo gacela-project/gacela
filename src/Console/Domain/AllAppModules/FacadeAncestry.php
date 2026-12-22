@@ -40,12 +40,15 @@ final class FacadeAncestry
         return new self(ClassLoader::getRegisteredLoaders());
     }
 
-    public function rulesOut(string $className): bool
+    /**
+     * @param string $scannedFile real path of a file already read by the caller, so it is not read again
+     */
+    public function rulesOut(string $className, string $scannedFile = '', string $scannedSource = ''): bool
     {
-        return $this->descendsFromAbstractFacade($className) === false;
+        return $this->descendsFromAbstractFacade($className, $scannedFile, $scannedSource) === false;
     }
 
-    private function descendsFromAbstractFacade(string $className): ?bool
+    private function descendsFromAbstractFacade(string $className, string $scannedFile = '', string $scannedSource = ''): ?bool
     {
         if (strcasecmp($className, AbstractFacade::class) === 0) {
             return true;
@@ -62,7 +65,7 @@ final class FacadeAncestry
         // Marked unknown while its parents are walked, so a cycle ends here.
         $this->verdicts[$className] = null;
 
-        $parent = $this->declaredParent($className);
+        $parent = $this->declaredParent($className, $scannedFile, $scannedSource);
         if ($parent === null) {
             return null;
         }
@@ -77,14 +80,18 @@ final class FacadeAncestry
     /**
      * @return ?string the parent's fully qualified name, '' when it has none, null when unknown
      */
-    private function declaredParent(string $className): ?string
+    private function declaredParent(string $className, string $scannedFile, string $scannedSource): ?string
     {
         $file = $this->findFile($className);
         if ($file === null || !is_file($file)) {
             return null;
         }
 
-        $content = (string) file_get_contents($file);
+        // Composer may map the class to another file than the scanned one, and
+        // that other file is the one PHP would load.
+        $content = realpath($file) === $scannedFile
+            ? $scannedSource
+            : (string) file_get_contents($file);
         $separator = strrpos($className, '\\');
         $shortName = $separator === false ? $className : substr($className, $separator + 1);
 

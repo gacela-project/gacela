@@ -179,10 +179,10 @@ This command prints the effective configuration after all sources are merged
 
 <info>Examples:</info>
   # Show every configuration value
-  bin/gacela debug:config
+  vendor/bin/gacela debug:config
 
   # Show only keys containing "database"
-  bin/gacela debug:config database
+  vendor/bin/gacela debug:config database
 HELP;
     }
 }

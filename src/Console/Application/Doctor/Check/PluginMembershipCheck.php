@@ -89,7 +89,7 @@ final class PluginMembershipCheck implements HealthCheck
             return CheckResult::error(
                 $this->name(),
                 $problems,
-                'declare the stack in gacela.php, empty if the attributes fill it: `$config->addPluginStack(Contract::class, [])`; put #[AsListener] on a concrete class and name an existing event; for a stale cache, run `bin/gacela cache:warm --attributes` or `cache:clear`',
+                'declare the stack in gacela.php, empty if the attributes fill it: `$config->addPluginStack(Contract::class, [])`; put #[AsListener] on a concrete class and name an existing event; for a stale cache, run `vendor/bin/gacela cache:warm --attributes` or `cache:clear`',
             );
         }
 
@@ -97,7 +97,7 @@ final class PluginMembershipCheck implements HealthCheck
             return CheckResult::warn(
                 $this->name(),
                 ['the attribute membership cache no longer matches the code, so a stack, a tag or an event is missing a member or has one it should not'],
-                'run `bin/gacela cache:warm --attributes`, or `cache:clear` to scan again',
+                'run `vendor/bin/gacela cache:warm --attributes`, or `cache:clear` to scan again',
             );
         }
 
@@ -109,7 +109,7 @@ final class PluginMembershipCheck implements HealthCheck
             return CheckResult::warn(
                 $this->name(),
                 [sprintf('%d #[Plugin], #[Tag] or #[AsListener] declaration(s) are found by scanning the module paths on the first use of a stack, tag or module event', $members->count())],
-                'run `bin/gacela cache:warm --attributes` when deploying',
+                'run `vendor/bin/gacela cache:warm --attributes` when deploying',
             );
         }
 

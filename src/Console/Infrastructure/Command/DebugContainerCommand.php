@@ -363,12 +363,12 @@ auto-wired dependencies that are resolved automatically.
 
 <info>Examples:</info>
   # Show container statistics
-  bin/gacela debug:container
-  bin/gacela debug:container --stats
+  vendor/bin/gacela debug:container
+  vendor/bin/gacela debug:container --stats
 
   # Show dependency tree for a class
-  bin/gacela debug:container "App\MyModule\MyFacade"
-  bin/gacela debug:container "App\MyModule\MyFacade" --tree
+  vendor/bin/gacela debug:container "App\MyModule\MyFacade"
+  vendor/bin/gacela debug:container "App\MyModule\MyFacade" --tree
 HELP;
     }
 }

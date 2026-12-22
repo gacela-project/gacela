@@ -121,7 +121,7 @@ custom services cache, and any other cached data.
 
 <info>Examples:</info>
   # Clear all cache
-  bin/gacela cache:clear
+  vendor/bin/gacela cache:clear
 
 <comment>Note:</comment> After clearing cache, consider running cache:warm to regenerate
 optimized cache files for production use.

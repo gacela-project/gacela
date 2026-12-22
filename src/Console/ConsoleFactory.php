@@ -465,6 +465,7 @@ final class ConsoleFactory extends AbstractFactory
             return $this->createRecursiveIteratorFor($rootDir);
         }
 
+        /** @var AppendIterator<mixed, mixed, RecursiveIteratorIterator<RecursiveCallbackFilterIterator<mixed, mixed, RecursiveDirectoryIterator>>> $append */
         $append = new AppendIterator();
         foreach ($paths as $path) {
             $resolved = $this->resolveScanPath($path, $rootDir);

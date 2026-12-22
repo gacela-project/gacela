@@ -40,6 +40,7 @@ return static function (RectorConfig $rectorConfig): void {
         // pre-commit hook runs `composer quality`, which now includes rector.
         __DIR__ . '/tests/**/gacela-class-names*.php',
         __DIR__ . '/tests/**/gacela-custom-services*.php',
+        __DIR__ . '/tests/**/gacela-container-plans*.php',
         __DIR__ . '/tests/**/gacela-merged-config*.php',
         // The bridges write the same caches into their own fixtures, and their
         // tests are scanned too -- so leaving them out only moved the failure.
@@ -48,9 +49,11 @@ return static function (RectorConfig $rectorConfig): void {
         // have to keep being checked.
         __DIR__ . '/bridges/symfony-bridge/tests/**/gacela-class-names*.php',
         __DIR__ . '/bridges/symfony-bridge/tests/**/gacela-custom-services*.php',
+        __DIR__ . '/bridges/symfony-bridge/tests/**/gacela-container-plans*.php',
         __DIR__ . '/bridges/symfony-bridge/tests/**/gacela-merged-config*.php',
         __DIR__ . '/bridges/laravel-bridge/tests/**/gacela-class-names*.php',
         __DIR__ . '/bridges/laravel-bridge/tests/**/gacela-custom-services*.php',
+        __DIR__ . '/bridges/laravel-bridge/tests/**/gacela-container-plans*.php',
         __DIR__ . '/bridges/laravel-bridge/tests/**/gacela-merged-config*.php',
         __DIR__ . '/tests/Unit/PHPStan/Rules/Fixture',
         // assert() inside an anonymous class extending a non-TestCase parent

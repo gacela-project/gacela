@@ -41,7 +41,7 @@ final class ListModulesCommand extends Command
     {
         $this->setName('list:modules')
             ->setDescription('Render all modules found')
-            ->addArgument('filter', InputArgument::OPTIONAL, 'Any filter to simplify the output')
+            ->addArgument('filter', InputArgument::OPTIONAL, 'Any filter to simplify the output', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('detailed', 'd', InputOption::VALUE_NONE, 'Display all the modules in detail')
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Output machine-readable JSON');
     }

@@ -33,7 +33,7 @@ final class StubsPublishCommand extends Command
     {
         $this->setName('stubs:publish')
             ->setDescription("Copy the scaffolder's templates into the project, so make:module generates your house style")
-            ->addOption('template', 't', InputOption::VALUE_REQUIRED, 'Publish only one template set: basic or service')
+            ->addOption('template', 't', InputOption::VALUE_REQUIRED, 'Publish only one template set: basic or service', null, self::TEMPLATES)
             ->addOption('force', 'f', InputOption::VALUE_NONE, 'Overwrite stubs the project already published')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Report the stubs that would be published, and write nothing');
     }

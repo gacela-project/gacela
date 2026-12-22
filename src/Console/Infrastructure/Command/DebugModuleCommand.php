@@ -43,7 +43,7 @@ final class DebugModuleCommand extends Command
     {
         $this->setName('debug:module')
             ->setDescription('Inspect a module: resolved gacela classes, container bindings, and dependency tree')
-            ->addArgument('module', InputArgument::REQUIRED, 'Module name (or a part of it)')
+            ->addArgument('module', InputArgument::REQUIRED, 'Module name (or a part of it)', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Output machine-readable JSON')
             ->addOption('tree', 't', InputOption::VALUE_NONE, 'Only print the dependency tree');
     }

@@ -14,6 +14,10 @@
 - `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, matching `container()` ([#976](https://github.com/gacela-project/gacela/issues/976))
 - Health reports and `doctor` mark checks that cannot be built or named as unhealthy, then continue. Caught failures report the exception class and message without adding file or line metadata ([#1013](https://github.com/gacela-project/gacela/issues/1013), [#1014](https://github.com/gacela-project/gacela/issues/1014))
 
+### Added
+
+- Shell completion offers module names, config keys, pillar kinds and template names. `vendor/bin/gacela completion --help` prints how to enable it
+
 ### Fixed
 
 #### Bootstrap and configuration

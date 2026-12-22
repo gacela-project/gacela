@@ -36,7 +36,7 @@ final class MakeModuleCommand extends Command
             ->setDescription('Generate a basic module with an empty ' . FilenameSanitizer::expectedFilenamesAsText())
             ->addArgument('path', InputArgument::REQUIRED, 'The file path. For example "App/TestModule/TestSubModule"')
             ->addOption('short-name', 's', InputOption::VALUE_NONE, 'Remove module prefix to the class name')
-            ->addOption('template', 't', InputOption::VALUE_REQUIRED, 'Module template: basic, service (Facade wired to a Domain service), or minimal (Facade + Factory only)', 'basic')
+            ->addOption('template', 't', InputOption::VALUE_REQUIRED, 'Module template: basic, service (Facade wired to a Domain service), or minimal (Facade + Factory only)', 'basic', self::TEMPLATES)
             ->addOption('minimal', null, InputOption::VALUE_NONE, 'Scaffold only the Facade and Factory pillars (shorthand for --template=minimal)')
             ->addOption('with-tests', null, InputOption::VALUE_NONE, 'Also scaffold a facade test (service template only)')
             ->addOption('force', 'f', InputOption::VALUE_NONE, 'Replace files that already exist')

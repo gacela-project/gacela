@@ -45,7 +45,7 @@ final class DebugModulesCommand extends Command
         $this->setName('debug:modules')
             ->setDescription('Show dependency resolvability of every Gacela module pillar (Facade, Factory, Config, Provider)')
             ->setHelp($this->getHelpText())
-            ->addArgument('filter', InputArgument::OPTIONAL, 'Restrict output to a namespace substring (e.g. "App\\\\Shop") or a directory on disk (e.g. "src/")', '')
+            ->addArgument('filter', InputArgument::OPTIONAL, 'Restrict output to a namespace substring (e.g. "App\\\\Shop") or a directory on disk (e.g. "src/")', '', fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('detail', 'd', InputOption::VALUE_NONE, 'Include every parameter, not just unresolvable ones')
             ->addOption('check', null, InputOption::VALUE_NONE, 'Exit non-zero when a pillar has a parameter the container cannot satisfy, for CI')
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Report as a JSON document instead of text');

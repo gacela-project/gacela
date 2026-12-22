@@ -16,6 +16,7 @@ use Symfony\Component\Console\Input\InputOption;
 
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_column;
 use function array_key_exists;
 use function count;
 use function is_bool;
@@ -47,7 +48,7 @@ final class DebugConfigCommand extends Command
     {
         $this->setName('debug:config')
             ->setDescription('Show the effective merged configuration')
-            ->addArgument('filter', InputArgument::OPTIONAL, 'Only show keys containing this substring')
+            ->addArgument('filter', InputArgument::OPTIONAL, 'Only show keys containing this substring', null, fn (): array => array_column($this->collect(''), 'key'))
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'Output format: text|json', 'text')
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Shorthand for --format=json')
             ->setHelp($this->getHelpText());

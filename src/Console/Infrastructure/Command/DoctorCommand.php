@@ -79,7 +79,7 @@ final class DoctorCommand extends Command
     {
         $this->setName('doctor')
             ->setDescription('Run environmental & wiring health checks for the current Gacela setup')
-            ->addArgument('filter', InputArgument::OPTIONAL, 'Restrict module-scoped checks to this namespace', '')
+            ->addArgument('filter', InputArgument::OPTIONAL, 'Restrict module-scoped checks to this namespace', '', fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('strict', null, InputOption::VALUE_NONE, 'Exit with a failure code on warnings too, for CI')
             ->addOption('only-problems', null, InputOption::VALUE_NONE, 'Report only the checks that found something')
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'Output format: text|json', 'text')

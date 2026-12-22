@@ -45,7 +45,7 @@ final class DebugGraphCommand extends Command
     {
         $this->setName('debug:graph')
             ->setDescription('Show the module dependency graph (which module imports which)')
-            ->addArgument('filter', InputArgument::OPTIONAL, 'Only include modules matching this filter')
+            ->addArgument('filter', InputArgument::OPTIONAL, 'Only include modules matching this filter', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'Output format: text, mermaid, graphviz, or json', 'text')
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Shorthand for --format=json')
             ->addOption('compare-to', 'c', InputOption::VALUE_REQUIRED, 'Path to a JSON graph (from --format=json) to diff the current graph against')

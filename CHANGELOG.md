@@ -6,119 +6,104 @@
 
 ### Added
 
-- A mistyped name gets close matches: the module in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, and the key in `debug:config`. `make:module` and `make:file` suggest the full path for a missing or wrongly cased prefix, such as `App/Blog` for `Blog`
-- Shell completion offers module names, config keys, pillar kinds and template names. `vendor/bin/gacela completion --help` prints how to enable it
+- Typos get a "Did you mean?": module names in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, keys in `debug:config`, and paths in `make:module` and `make:file` (`Blog` suggests `App/Blog`)
+- Tab completes module names, config keys, pillar kinds and templates. `vendor/bin/gacela completion --help` shows how to enable it
 
 ### Changed
 
-- PHP 8.6 is supported: the test suite runs on it in CI
-- `doctor` text output names the application root when the optional `gacela.php` is missing. The notice remains visible with `--only-problems` and does not affect the exit status ([#1028](https://github.com/gacela-project/gacela/issues/1028))
-- Document that `Gacela::get()` and `getRequired()` cache factory services per id until `resetRequestState()`, while direct container resolutions stay fresh ([#1019](https://github.com/gacela-project/gacela/issues/1019))
-- Opt-in cross-module checks report class headers, traits, attributes, `instanceof` and `catch` under PHPStan and Psalm ([#1045](https://github.com/gacela-project/gacela/issues/1045))
-- File caching defaults to the private `{appRoot}/.gacela/cache` instead of the system temporary directory. Package cache filenames include the application-root hash ([#1029](https://github.com/gacela-project/gacela/issues/1029))
-- `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, matching `container()` ([#976](https://github.com/gacela-project/gacela/issues/976))
-- Health reports and `doctor` mark checks that cannot be built or named as unhealthy, then continue. Caught failures report the exception class and message without adding file or line metadata ([#1013](https://github.com/gacela-project/gacela/issues/1013), [#1014](https://github.com/gacela-project/gacela/issues/1014))
+- The file cache is in `{appRoot}/.gacela/cache` by default. It was in the shared system temp directory ([#1029](https://github.com/gacela-project/gacela/issues/1029))
+- Gacela ignores a cache file that is a symlink, belongs to another user, or that another user could change. New cache files use mode `0600`. A failed write dispatches `CacheWriteFailedEvent` and shows in `doctor` ([#1029](https://github.com/gacela-project/gacela/issues/1029))
+- `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, as `container()` does ([#976](https://github.com/gacela-project/gacela/issues/976))
+- The opt-in cross-module rules also check `extends`, `implements`, trait use, attributes, `instanceof` and `catch`, so existing code may get new findings ([#1045](https://github.com/gacela-project/gacela/issues/1045))
+- `doctor` and health reports mark a check that cannot be built or named as unhealthy and go on. They used to stop ([#1013](https://github.com/gacela-project/gacela/issues/1013)). A failed check reports the exception class and message, without file or line ([#1014](https://github.com/gacela-project/gacela/issues/1014))
+- `doctor` says when the optional `gacela.php` is missing and where it looked. The exit code stays the same ([#1028](https://github.com/gacela-project/gacela/issues/1028))
+- PHP 8.6 is supported and tested in CI
 
 ### Performance
 
-- Module discovery reads each candidate file once instead of twice, so `list:modules`, `doctor`, `debug:graph` and `cache:warm` open fewer files on large projects
+- Module discovery reuses the source it read instead of opening the file again. On a generated project with 2,600 files, `list:modules` opens 2,800 files, down from 4,890
 
 ### Deprecated
 
-- `getProvidedDependency()` returning `null` for an id nothing provides, such as a typo. The notice names the Factory, the id and the registered ids it resembles, and 3.0 will throw. Register `null` in the Provider to keep it: `$container->set('id', null)`
+- `getProvidedDependency()` returning `null` for an id nothing provides, such as a typo. It now raises a notice with the id and close matches, and will throw in 3.0. For an optional dependency, register `null` in the Provider: `$container->set('id', null)`
 
 ### Fixed
 
 #### Bootstrap and configuration
 
-- `Gacela::get()` uses the latest bootstrap's container. Container-injected plugins receive the application container instead of an empty one ([#976](https://github.com/gacela-project/gacela/issues/976))
-- Trailing root separators no longer load `gacela.php` twice or duplicate plugins and config paths. `Gacela::rootDir()` removes trailing separators from ordinary directories ([#996](https://github.com/gacela-project/gacela/issues/996))
-- Config preserves filesystem and Windows drive roots instead of changing them to the working directory or a drive-relative path ([#1066](https://github.com/gacela-project/gacela/issues/1066))
-- Config loading and cache clearing handle glob characters in application roots and cache directory names ([#1034](https://github.com/gacela-project/gacela/issues/1034))
-- `doctor` finds unknown published templates under literal directories containing glob characters, at both supported scan depths ([#1102](https://github.com/gacela-project/gacela/issues/1102))
-- Integer config, schema and handler-registry keys survive bootstrap-closure merges. Later declarations replace matching keys without renumbering them ([#999](https://github.com/gacela-project/gacela/issues/999))
-- Bootstrap closures honor cache directories declared in `gacela.php` or `gacela-{APP_ENV}.php` for package and application caches, matching `cache:warm` ([#997](https://github.com/gacela-project/gacela/issues/997))
-- Dotted environment and dimension names load only their matching config layers. Multipart filenames and shared config keep their existing rules ([#1031](https://github.com/gacela-project/gacela/issues/1031))
-- Environment and dimension values ending in a newline are rejected before they can skip config layers or enter cache filenames ([#1037](https://github.com/gacela-project/gacela/issues/1037))
-- Function-name plugins receive container dependencies and keep declaration order. Missing or non-callable plugins raise `PluginException` naming the plugin ([#1001](https://github.com/gacela-project/gacela/issues/1001))
+- After a second bootstrap, `Gacela::get()` reads the new container. It kept the first one. A plugin that asks for the container gets the application's, where it got an empty one ([#976](https://github.com/gacela-project/gacela/issues/976))
+- A trailing separator on the application root no longer runs `gacela.php` twice ([#996](https://github.com/gacela-project/gacela/issues/996))
+- `/` and drive roots such as `C:\` work as the application root. Gacela changed them to another directory ([#1066](https://github.com/gacela-project/gacela/issues/1066))
+- An application root or cache directory with glob characters, such as `[app]`, loads its config and clears its cache ([#1034](https://github.com/gacela-project/gacela/issues/1034)). `doctor` also checks published templates there ([#1102](https://github.com/gacela-project/gacela/issues/1102))
+- Integer keys in config, schemas and handler registries survive a bootstrap closure. The merge renumbered them ([#999](https://github.com/gacela-project/gacela/issues/999))
+- A cache directory set in `gacela.php` or `gacela-{APP_ENV}.php` is used when `Gacela::bootstrap()` also gets a closure ([#997](https://github.com/gacela-project/gacela/issues/997))
+- Config files for an environment name with a dot, such as `prod.v2`, load in that environment only. Every environment read them ([#1031](https://github.com/gacela-project/gacela/issues/1031))
+- `APP_ENV` and dimension values that end in a newline are rejected ([#1037](https://github.com/gacela-project/gacela/issues/1037))
+- `addPlugin()` accepts a function name and injects its dependencies. It threw a `TypeError`. A missing or non-callable plugin throws `PluginException` with its name ([#1001](https://github.com/gacela-project/gacela/issues/1001))
 
 #### Events
 
-- `GacelaBootstrapStartedEvent` listeners in `gacela.php` run once with bootstrap closures, after setup assembly and before config initialization and bootstrap completion ([#1009](https://github.com/gacela-project/gacela/issues/1009))
-- `disableEventListeners()` in `gacela.php` or `gacela-{env}.php` works with bootstrap closures. Disabled listeners remain listed in `doctor` and `debug:events` ([#998](https://github.com/gacela-project/gacela/issues/998))
-- Listeners keep declaration order when an event matches several registered classes, including parents and interfaces ([#970](https://github.com/gacela-project/gacela/issues/970))
+- `GacelaBootstrapStartedEvent` listeners in `gacela.php` run when `Gacela::bootstrap()` gets a closure. The event fired before that file was read ([#1009](https://github.com/gacela-project/gacela/issues/1009))
+- `disableEventListeners()` in `gacela.php` or `gacela-{APP_ENV}.php` works when `Gacela::bootstrap()` gets a closure. It was ignored ([#998](https://github.com/gacela-project/gacela/issues/998))
+- Listeners run in the order you declare them, also when some name the event and others its parent or interface ([#970](https://github.com/gacela-project/gacela/issues/970))
 
 #### Caching
 
-- `cache:warm --attributes` skips membership-cache writes when file caching is disabled and reports the reason ([#1027](https://github.com/gacela-project/gacela/issues/1027))
-- Config files with future timestamps can warm and reuse verified merged-config caches instead of disabling caching until the clock catches up ([#1036](https://github.com/gacela-project/gacela/issues/1036))
-- Verified merged-config caches preserve source paths containing tabs, newlines, percent signs and non-ASCII characters ([#1039](https://github.com/gacela-project/gacela/issues/1039))
-- Merged-config caches inspect all properties of `__set_state()` objects and skip values containing closures, removing older cache files instead of writing files that cannot load ([#1035](https://github.com/gacela-project/gacela/issues/1035))
-- `cached()` calls through closures use the enclosing attributed method instead of throwing. Callback parameters keep individual results separate ([#1030](https://github.com/gacela-project/gacela/issues/1030))
-- `enableFileCache($appRoot)` accepts the root directly instead of appending it again ([#1000](https://github.com/gacela-project/gacela/issues/1000))
-- Cache reads, including container plans, reject foreign-owned files, symlinks, files writable by others and files in directories writable by others without the sticky bit. New PHP cache files use mode `0600`; failed writes dispatch `CacheWriteFailedEvent` and appear in `doctor` ([#1029](https://github.com/gacela-project/gacela/issues/1029))
-- `cache:warm` and `cache:clear` name files they could not write or remove and exit 1. Failed merged-config writes cannot report stale file sizes as success. Disabled caching still warns and exits successfully ([#1032](https://github.com/gacela-project/gacela/issues/1032))
-- Malformed, empty or incompatible class-name, package and `FileCache` entries become cache misses and are rewritten ([#977](https://github.com/gacela-project/gacela/issues/977))
-- Corrupt attribute membership caches rebuild when a plugin stack resolves. `doctor --json` warns instead of aborting ([#1010](https://github.com/gacela-project/gacela/issues/1010))
-- Truncated scoped-cache dependency graphs rebuild on the next dependency update instead of aborting the application ([#1033](https://github.com/gacela-project/gacela/issues/1033))
-- `FileCache::clear()` and `stats()` touch only entry files. New names start with `gacela-fc-`; legacy 40-character hex filenames remain readable and removable through `forget()` and `clear()` ([#979](https://github.com/gacela-project/gacela/issues/979))
-- Cache lifetimes beyond the integer timestamp range mean no expiry instead of throwing, for file caches and `#[Cacheable]` memory storage ([#1038](https://github.com/gacela-project/gacela/issues/1038))
+- A damaged cache file is rebuilt instead of stopping the application: class names, packages and `FileCache` ([#977](https://github.com/gacela-project/gacela/issues/977)), attribute membership ([#1010](https://github.com/gacela-project/gacela/issues/1010)) and the `ScopedCache` graph ([#1033](https://github.com/gacela-project/gacela/issues/1033))
+- `FileCache::clear()` deletes its own entries only. It deleted every PHP file in the directory. New entries start with `gacela-fc-`; existing ones still work ([#979](https://github.com/gacela-project/gacela/issues/979))
+- `cache:warm` and `cache:clear` exit 1 and name each file they could not write or remove. They reported success ([#1032](https://github.com/gacela-project/gacela/issues/1032))
+- `cache:warm --attributes` writes nothing when the file cache is off, and says so ([#1027](https://github.com/gacela-project/gacela/issues/1027))
+- The verified config cache works when a config file has a future timestamp ([#1036](https://github.com/gacela-project/gacela/issues/1036)) or its path has a tab, a newline, `%` or non-ASCII characters ([#1039](https://github.com/gacela-project/gacela/issues/1039))
+- A config object that holds a closure is not cached. Its cache file could not be loaded ([#1035](https://github.com/gacela-project/gacela/issues/1035))
+- `enableFileCache()` accepts the application root itself. The path was appended to itself ([#1000](https://github.com/gacela-project/gacela/issues/1000))
+- `cached()` works inside a closure, with a separate result per argument. It threw an exception ([#1030](https://github.com/gacela-project/gacela/issues/1030))
+- A cache lifetime too large for a timestamp means no expiry. It threw a `TypeError` ([#1038](https://github.com/gacela-project/gacela/issues/1038))
 
 #### Container and service resolution
 
-- Resolving a class that needs an unbound interface suggests `$config->addBinding()` in `gacela.php` and links to Gacela's docs, instead of the container package's `$container->bind()`
-- Configured service aliases follow chains to their final service and reject loops during bootstrap with the alias ids in the error ([#1021](https://github.com/gacela-project/gacela/issues/1021))
-- `#[Provides]` methods typed with either container interface receive the container when resolved ([#1018](https://github.com/gacela-project/gacela/issues/1018))
-- Handler registries name missing handler classes, their keys and autoloading tips ([#1011](https://github.com/gacela-project/gacela/issues/1011))
-- Facade subclasses inherit their parent module's Factory. Doubles in the same namespace or file keep the correct Factory ([#1017](https://github.com/gacela-project/gacela/issues/1017))
-- Global-namespace Facades resolve their matching Factories with distinct cache entries. Missing pillars name the caller and its lack of namespace ([#1020](https://github.com/gacela-project/gacela/issues/1020))
-- `#[ServiceMap]` returns the concrete pillar named by `className`, including outside module naming conventions. Abstract targets keep conventional or default resolution ([#1015](https://github.com/gacela-project/gacela/issues/1015))
-- Custom services ending in a declared kind suffix have separate resolver cache entries. Resolving or overriding one cannot replace another or the module's conventional service ([#1016](https://github.com/gacela-project/gacela/issues/1016))
-- Anonymous globals in same-named files in different directories have distinct, canonical file-path keys that stay stable across bootstraps. Registering a different instance for an occupied key throws; `overrideExistingResolvedClass()` still replaces it ([#978](https://github.com/gacela-project/gacela/issues/978))
-- The error for a module without a Provider names the id that `getProvidedDependency()` was asked for
+- The error for an unbound interface suggests `$config->addBinding()` in `gacela.php`. It suggested `$container->bind()`, from the container package
+- When a module has no Provider, the error names the id you asked `getProvidedDependency()` for
+- An alias can point to another alias. A loop fails at bootstrap and names the aliases. Both resolved to `null` ([#1021](https://github.com/gacela-project/gacela/issues/1021))
+- A `#[Provides]` method can type its parameter as either `ContainerInterface` ([#1018](https://github.com/gacela-project/gacela/issues/1018))
+- A handler registry names a missing handler class and its key. It failed with a `TypeError` ([#1011](https://github.com/gacela-project/gacela/issues/1011))
+- A Facade subclass outside its module uses the parent module's Factory ([#1017](https://github.com/gacela-project/gacela/issues/1017))
+- A Facade without a namespace finds its Factory ([#1020](https://github.com/gacela-project/gacela/issues/1020))
+- `#[ServiceMap]` returns the class it names, also when the name does not follow the module convention ([#1015](https://github.com/gacela-project/gacela/issues/1015))
+- Custom services that end in the same declared kind no longer share a cache entry ([#1016](https://github.com/gacela-project/gacela/issues/1016))
+- Anonymous globals from two files with the same name, such as `config.php`, no longer overwrite each other. A second instance for one file throws; replace it with `overrideExistingResolvedClass()` ([#978](https://github.com/gacela-project/gacela/issues/978))
 
-#### Discovery and diagnostics
+#### CLI and discovery
 
-- `init`, `doctor` and every command's help print `vendor/bin/gacela`, the path a project has, instead of `bin/gacela`
-- CS-Fixer skips ignored generated cache files in linked worktrees while retaining source and config fixtures ([#1073](https://github.com/gacela-project/gacela/issues/1073))
-- Benchmark CI logs the failing subject and original PHP exception while preserving failure exit codes and performance limits ([#1078](https://github.com/gacela-project/gacela/issues/1078))
-- Psalm rejects unknown module-rule XML fields and malformed module depths instead of silently ignoring or truncating them ([#1047](https://github.com/gacela-project/gacela/issues/1047))
-- Declared module dependency checks include anonymous-class parents and interfaces under PHPStan and Psalm ([#1046](https://github.com/gacela-project/gacela/issues/1046))
-- Module and event discovery read namespace declarations, including braced namespaces, instead of names quoted in docblocks ([#995](https://github.com/gacela-project/gacela/issues/995))
-- Module discovery, undiscovered-facade checks, project events and `migrate:service-map` accept names such as `myvendor`; directories named exactly `vendor` stay excluded ([#1004](https://github.com/gacela-project/gacela/issues/1004))
-- Discovery skips files PHP cannot compile or load. `doctor` reports the error's file and line; command errors retain their location and verbose trace ([#1026](https://github.com/gacela-project/gacela/issues/1026))
-- Invalid module directories no longer leak PHP warnings into JSON. `doctor` reports them; `list:modules` names them in text even when other paths contain modules ([#1023](https://github.com/gacela-project/gacela/issues/1023))
-- `debug:graph --format=json` returns an empty graph when no modules are found. Text output keeps its diagnostic ([#1071](https://github.com/gacela-project/gacela/issues/1071))
-- `debug:graph --compare-to` rejects `--format` and `--json` instead of silently returning a Markdown diff ([#975](https://github.com/gacela-project/gacela/issues/975))
-- Import parsing tracks brace depth through interpolated strings and heredocs, distinguishes trait use from namespace imports in module graphs and package checks, and reads imports after classes ([#993](https://github.com/gacela-project/gacela/issues/993))
+- Messages and help print `vendor/bin/gacela`, the path your project has, instead of `bin/gacela`
+- A file that PHP cannot load no longer stops every command. Discovery skips it, and `doctor` shows the error with file and line ([#1026](https://github.com/gacela-project/gacela/issues/1026))
+- Discovery finds modules in braced namespaces and in files whose docblock quotes a namespace ([#995](https://github.com/gacela-project/gacela/issues/995)), and below a directory such as `myvendor` ([#1004](https://github.com/gacela-project/gacela/issues/1004))
+- JSON output stays valid when a module path is not a directory ([#1023](https://github.com/gacela-project/gacela/issues/1023)) and when `debug:graph` finds no modules ([#1071](https://github.com/gacela-project/gacela/issues/1071))
+- `debug:graph --compare-to` refuses `--format` and `--json`. It ignored them and wrote Markdown ([#975](https://github.com/gacela-project/gacela/issues/975))
+- `debug:graph` and the package check read imports correctly after a class, and in files with `{$x}` strings, heredocs or traits ([#993](https://github.com/gacela-project/gacela/issues/993))
+- The CLI works with a custom Composer `vendor-dir`, inside or outside the project ([#1005](https://github.com/gacela-project/gacela/issues/1005))
 
 #### Code generation
 
-- DTO schemas reject reserved short class names and the property name `this` before writing files ([#1012](https://github.com/gacela-project/gacela/issues/1012))
-- `agents:install` replaces long marker blocks without duplication and preserves project text after stray start markers ([#1006](https://github.com/gacela-project/gacela/issues/1006))
-- The console binary uses Composer's proxy autoloader, including nested or external custom vendor directories, and loads config and generates files from the application root ([#1005](https://github.com/gacela-project/gacela/issues/1005))
-- `make:module` and `make:file` use Composer's fallback PSR-4 `""` prefix for unmatched namespaces, while preserving named-prefix precedence ([#1008](https://github.com/gacela-project/gacela/issues/1008))
-- `make:module` and `make:file` accept fully qualified paths with a leading backslash. Unknown-path hints keep separators within declared namespace prefixes ([#1007](https://github.com/gacela-project/gacela/issues/1007))
-- Console writes replace targets only after complete writes. Failed or partial writes preserve originals, remove temporary files and retain existing POSIX permissions ([#1002](https://github.com/gacela-project/gacela/issues/1002))
-- Console writes update symlink targets without replacing links. Dangling links remain intact and report an error ([#1067](https://github.com/gacela-project/gacela/issues/1067))
-- DTO generation rejects PSR-0-only mappings and uses the first PSR-4 directory, as package-manifest checks do. Empty or invalid lists stop generation and are skipped by manifest scans ([#1003](https://github.com/gacela-project/gacela/issues/1003), [#1024](https://github.com/gacela-project/gacela/issues/1024))
-- `dto:generate` preserves files it did not generate and exits with an error, including with `--dry-run` and `--check`. `--force` permits replacement ([#1022](https://github.com/gacela-project/gacela/issues/1022))
-- `ide:meta` reports an existing single-file `.phpstorm.meta.php` and explains how to move it to directory form, including with `--dry-run`, without writes or PHP warnings ([#1025](https://github.com/gacela-project/gacela/issues/1025))
-- `migrate:service-map` preserves CRLF endings in inserted attributes and imports, and leaves files with multiple namespaces unchanged ([#994](https://github.com/gacela-project/gacela/issues/994))
-- `make:file` prefers exact kind names and aliases over abbreviations, so names such as `ConfigReader` no longer make pillar names ambiguous ([#992](https://github.com/gacela-project/gacela/issues/992))
-- `make:module` and `make:file` accept backslash-separated namespace paths. `make:module` prints the module name, including at a PSR-4 root ([#972](https://github.com/gacela-project/gacela/issues/972), [#973](https://github.com/gacela-project/gacela/issues/973))
+- `make:module` and `make:file` accept `App\Blog` ([#972](https://github.com/gacela-project/gacela/issues/972)), `\App\Blog` ([#1007](https://github.com/gacela-project/gacela/issues/1007)) and namespaces under Composer's fallback `""` prefix ([#1008](https://github.com/gacela-project/gacela/issues/1008))
+- `make:module` prints the module name for a module at a psr-4 root. It printed the directory ([#973](https://github.com/gacela-project/gacela/issues/973))
+- `make:file` prefers an exact kind name, so declaring `ConfigReader` no longer makes `Config` ambiguous ([#992](https://github.com/gacela-project/gacela/issues/992))
+- `dto:generate` overwrites a class it did not generate only with `--force` ([#1022](https://github.com/gacela-project/gacela/issues/1022))
+- `dto:generate` refuses reserved class names and a property named `this` ([#1012](https://github.com/gacela-project/gacela/issues/1012)), and a project with psr-0 mappings only ([#1003](https://github.com/gacela-project/gacela/issues/1003)). With several psr-4 directories it uses the first ([#1024](https://github.com/gacela-project/gacela/issues/1024))
+- A failed write leaves the original file as it was ([#1002](https://github.com/gacela-project/gacela/issues/1002)). Writing to a symlink updates its target and keeps the link ([#1067](https://github.com/gacela-project/gacela/issues/1067))
+- `agents:install` replaces a long block instead of adding a new one on every run ([#1006](https://github.com/gacela-project/gacela/issues/1006))
+- `ide:meta` explains how to move a single-file `.phpstorm.meta.php`. It failed with a PHP warning ([#1025](https://github.com/gacela-project/gacela/issues/1025))
+- `migrate:service-map` keeps CRLF line endings and skips files with several namespaces ([#994](https://github.com/gacela-project/gacela/issues/994))
 
 #### Static analysis
 
-- ServiceMap migration checks ignore `@method` mentioned in prose while still reading real method tags ([#1050](https://github.com/gacela-project/gacela/issues/1050))
-- Psalm ignores `#[ServiceMap]` targets expressed with constants other than `X::class` instead of assigning the constant owner as the accessor's return type ([#1048](https://github.com/gacela-project/gacela/issues/1048))
-- Psalm's reference-app test filters diagnostics by file path, keeps stderr separate from JSON, and rejects failed analyses on Windows and POSIX ([#1082](https://github.com/gacela-project/gacela/issues/1082))
-- Cache attribute rules inspect only Gacela's `Cacheable` attribute and leave attributes from other libraries alone ([#1049](https://github.com/gacela-project/gacela/issues/1049))
-- First-class `cached(...)` callables produce diagnostics without crashing analysis. First-class `getProvidedDependency(...)` callables keep their declared types ([#1043](https://github.com/gacela-project/gacela/issues/1043))
-- Cross-module and declared-dependency rules ignore leading or trailing namespace separators and compare names without case sensitivity. Shared namespaces and ignored receivers follow the same rules; separator-only roots fail configuration ([#1041](https://github.com/gacela-project/gacela/issues/1041))
-- Static-analysis rules treat classes that throw while loading as unloadable instead of crashing analysis ([#1042](https://github.com/gacela-project/gacela/issues/1042))
-- `#[Cacheable]` checks follow `$this->cached()` through any number of private helpers instead of reporting cached methods as uncached ([#974](https://github.com/gacela-project/gacela/issues/974))
-- Factory-instantiation and written-reference cross-module rules identify Facades by `AbstractFacade` inheritance instead of the `Facade` suffix, avoiding false findings for library classes and missed internal-class violations ([#971](https://github.com/gacela-project/gacela/issues/971))
+- The rules no longer crash on a class that fails to load ([#1042](https://github.com/gacela-project/gacela/issues/1042)) or on `$this->cached(...)` ([#1043](https://github.com/gacela-project/gacela/issues/1043))
+- Cross-module rules apply when a configured namespace has an extra backslash or another case. They were silently off ([#1041](https://github.com/gacela-project/gacela/issues/1041))
+- Two cross-module rules recognise a Facade by its parent class instead of its name ([#971](https://github.com/gacela-project/gacela/issues/971))
+- Declared-dependency rules check the parent and interfaces of anonymous classes ([#1046](https://github.com/gacela-project/gacela/issues/1046))
+- Psalm rejects unknown module-rule settings and an invalid module depth. It ignored them ([#1047](https://github.com/gacela-project/gacela/issues/1047))
+- `#[Cacheable]` rules follow `cached()` through any number of private helpers ([#974](https://github.com/gacela-project/gacela/issues/974)) and ignore attributes from other libraries ([#1049](https://github.com/gacela-project/gacela/issues/1049))
+- The `#[ServiceMap]` migration rule ignores `@method` written in prose ([#1050](https://github.com/gacela-project/gacela/issues/1050))
+- Psalm no longer assigns a wrong type when `#[ServiceMap]` names its class through another constant ([#1048](https://github.com/gacela-project/gacela/issues/1048))
 
 ## [2.8.0](https://github.com/gacela-project/gacela/compare/2.7.1...2.8.0) - 2026-10-04
 

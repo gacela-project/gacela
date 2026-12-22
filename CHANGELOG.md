@@ -9,6 +9,7 @@
 ### Changed
 
 - The test suite runs on PHP 8.6 in CI
+- Shell completion offers module names, config keys, pillar kinds and template names. `vendor/bin/gacela completion --help` prints how to enable it
 
 - `doctor` text output names the application root when the optional `gacela.php` is missing. The notice remains visible with `--only-problems` and does not affect the exit status ([#1028](https://github.com/gacela-project/gacela/issues/1028))
 

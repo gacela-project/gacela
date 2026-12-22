@@ -39,7 +39,7 @@ final class MakeFileCommand extends Command
         $this->setName('make:file')
             ->setDescription('Generate a ' . $filenames)
             ->addArgument('path', InputArgument::REQUIRED, 'The file path. For example "App/TestModule/TestSubModule"')
-            ->addArgument('filenames', InputArgument::REQUIRED | InputArgument::IS_ARRAY, $filenames)
+            ->addArgument('filenames', InputArgument::REQUIRED | InputArgument::IS_ARRAY, $filenames, null, static fn (): array => (new FilenameSanitizer(ResolvableTypes::declaredKinds()))->getExpectedFilenames())
             ->addOption('short-name', 's', InputOption::VALUE_NONE, 'Remove module prefix to the class name')
             ->addOption('force', 'f', InputOption::VALUE_NONE, 'Replace files that already exist')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Report the files that would be written, and write nothing');

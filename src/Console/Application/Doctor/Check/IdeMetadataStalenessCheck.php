@@ -61,7 +61,7 @@ final class IdeMetadataStalenessCheck implements HealthCheck
         return CheckResult::warn(
             $this->name(),
             [sprintf(self::STALE_DETAIL, $path)],
-            'run `bin/gacela ide:meta` to regenerate',
+            'run `vendor/bin/gacela ide:meta` to regenerate',
         );
     }
 }

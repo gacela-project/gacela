@@ -554,27 +554,27 @@ fix it; a run lists them all, so this help does not repeat them.
 
 <info>Examples:</info>
   # Report everything
-  bin/gacela doctor
+  vendor/bin/gacela doctor
 
   # Fail the build on warnings too -- the usual CI setting
-  bin/gacela doctor --strict
+  vendor/bin/gacela doctor --strict
 
   # Only what found something, for a short report
-  bin/gacela doctor --only-problems
+  vendor/bin/gacela doctor --only-problems
 
   # Say which check failed, for a job that acts on it
-  bin/gacela doctor --json
+  vendor/bin/gacela doctor --json
 
   # Narrow the module-scoped checks to one namespace
-  bin/gacela doctor App/Checkout
+  vendor/bin/gacela doctor App/Checkout
 
 <comment>The filter narrows which modules get inspected, not which checks run.</comment>
 Every check still reports; the ones about configuration, caches and manifests
 describe the whole project and ignore it.
 
 <comment>Complements:</comment>
-  bin/gacela validate:config       bindings, dependency cycles, config schema
-  bin/gacela debug:modules --check whether each pillar's constructor resolves
+  vendor/bin/gacela validate:config       bindings, dependency cycles, config schema
+  vendor/bin/gacela debug:modules --check whether each pillar's constructor resolves
 HELP;
     }
 }

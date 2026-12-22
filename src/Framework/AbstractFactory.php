@@ -306,7 +306,7 @@ abstract class AbstractFactory
                 static function (object $event) use ($member, $appContainer): void {
                     $listener = [Locator::getRequiredSingleton($member->class, $appContainer), $member->method];
                     if (!is_callable($listener)) {
-                        throw new LogicException(sprintf('%s::%s() is listed as an #[AsListener] and is no public method: after renaming one, run `bin/gacela cache:clear`', $member->class, $member->method));
+                        throw new LogicException(sprintf('%s::%s() is listed as an #[AsListener] and is no public method: after renaming one, run `vendor/bin/gacela cache:clear`', $member->class, $member->method));
                     }
 
                     $listener($event);

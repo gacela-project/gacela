@@ -716,7 +716,7 @@ final class DoctorCommandTest extends TestCase
             $display,
         );
         self::assertStringContainsString(
-            'run `bin/gacela cache:clear && bin/gacela cache:warm` to rebuild',
+            'run `vendor/bin/gacela cache:clear && vendor/bin/gacela cache:warm` to rebuild',
             $display,
         );
     }

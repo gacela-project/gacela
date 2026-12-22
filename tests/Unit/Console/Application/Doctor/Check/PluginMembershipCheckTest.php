@@ -74,7 +74,7 @@ final class PluginMembershipCheckTest extends TestCase
 
         self::assertSame(CheckStatus::Warn, $result->status);
         self::assertSame(['1 #[Plugin], #[Tag] or #[AsListener] declaration(s) are found by scanning the module paths on the first use of a stack, tag or module event'], $result->details);
-        self::assertSame('run `bin/gacela cache:warm --attributes` when deploying', $result->remediation);
+        self::assertSame('run `vendor/bin/gacela cache:warm --attributes` when deploying', $result->remediation);
     }
 
     public function test_scanning_in_development_is_fine(): void
@@ -160,7 +160,7 @@ final class PluginMembershipCheckTest extends TestCase
         ))->run();
 
         self::assertSame(CheckStatus::Warn, $result->status);
-        self::assertSame('run `bin/gacela cache:warm --attributes`, or `cache:clear` to scan again', $result->remediation);
+        self::assertSame('run `vendor/bin/gacela cache:warm --attributes`, or `cache:clear` to scan again', $result->remediation);
     }
 
     public function test_a_cached_tag_member_that_no_longer_exists_is_an_error(): void

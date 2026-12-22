@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [2.9.0](https://github.com/gacela-project/gacela/compare/2.8.0...2.9.0) - 2026-12-22
+
 ### Added
 
 - A mistyped name gets close matches: the module in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, and the key in `debug:config`. `make:module` and `make:file` suggest the full path for a missing or wrongly cased prefix, such as `App/Blog` for `Blog`

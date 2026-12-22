@@ -85,7 +85,7 @@ final class InitCommand extends Command
         // that works here rather than one that scaffolds into a namespace
         // composer does not map.
         $output->writeln(sprintf(
-            'Next: <comment>bin/gacela make:module %s/YourModule --minimal</comment>',
+            'Next: <comment>vendor/bin/gacela make:module %s/YourModule --minimal</comment>',
             $this->projectNamespaces()[0] ?? 'App',
         ));
 

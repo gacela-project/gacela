@@ -69,6 +69,7 @@
 
 #### Discovery and diagnostics
 
+- `init`, `doctor` and every command's help print `vendor/bin/gacela`, the path a project has, instead of `bin/gacela`
 - CS-Fixer skips ignored generated cache files in linked worktrees while retaining source and config fixtures ([#1073](https://github.com/gacela-project/gacela/issues/1073))
 
 - Benchmark CI logs the failing subject and original PHP exception while preserving failure exit codes and performance limits ([#1078](https://github.com/gacela-project/gacela/issues/1078))

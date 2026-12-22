@@ -297,7 +297,7 @@ Nullability changes nothing on its own: a `?Foo` with no default and no binding 
 That view stops at the constructor, and it is derived from type hints. Add `--tree` to append the **transitive** dependencies, taken from the container's own resolution view rather than re-derived — so bindings and contextual bindings are already applied, and a bound interface is listed as the concrete that will actually be built:
 
 ```
-bin/gacela debug:dependencies "App\Catalog\CatalogService" --tree
+vendor/bin/gacela debug:dependencies "App\Catalog\CatalogService" --tree
 ```
 
 ```

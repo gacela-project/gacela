@@ -112,8 +112,8 @@ Writes a PhpStorm advanced-metadata file so the editor types
   changing a Provider. `doctor` reports when it no longer matches.
 
 <info>Examples:</info>
-  bin/gacela ide:meta
-  bin/gacela ide:meta --dry-run
+  vendor/bin/gacela ide:meta
+  vendor/bin/gacela ide:meta --dry-run
 HELP;
     }
 }

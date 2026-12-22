@@ -83,7 +83,7 @@ final class CacheStalenessCheckTest extends TestCase
 
         self::assertSame(CheckStatus::Warn, $result->status);
         self::assertSame(['stale: SomeKey → Some\\Class'], $result->details);
-        self::assertSame('run `bin/gacela cache:clear && bin/gacela cache:warm` to rebuild', $result->remediation);
+        self::assertSame('run `vendor/bin/gacela cache:clear && vendor/bin/gacela cache:warm` to rebuild', $result->remediation);
     }
 
     /**
@@ -243,7 +243,7 @@ final class CacheStalenessCheckTest extends TestCase
 
         self::assertSame(CheckStatus::Warn, $result->status);
         self::assertSame(['stale: merged config ← ' . $source], $result->details);
-        self::assertSame('run `bin/gacela cache:clear && bin/gacela cache:warm` to rebuild', $result->remediation);
+        self::assertSame('run `vendor/bin/gacela cache:clear && vendor/bin/gacela cache:warm` to rebuild', $result->remediation);
     }
 
     /**

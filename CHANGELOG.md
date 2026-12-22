@@ -14,6 +14,8 @@
 - `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, matching `container()` ([#976](https://github.com/gacela-project/gacela/issues/976))
 - Health reports and `doctor` mark checks that cannot be built or named as unhealthy, then continue. Caught failures report the exception class and message without adding file or line metadata ([#1013](https://github.com/gacela-project/gacela/issues/1013), [#1014](https://github.com/gacela-project/gacela/issues/1014))
 
+- Module discovery reads each candidate file once instead of twice, so `list:modules`, `doctor`, `debug:graph` and `cache:warm` open fewer files on large projects
+
 ### Fixed
 
 #### Bootstrap and configuration

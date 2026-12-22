@@ -126,6 +126,7 @@ final class DebugGraphCommand extends Command
                 '',
                 $this->getFacade()->scannedModulePaths(),
                 $this->getFacade()->unscannedModulePaths(),
+                $filter === '' ? '' : ModuleSuggestions::for($filter, $this->getFacade()->findAllAppModules()),
             );
 
             return self::SUCCESS;

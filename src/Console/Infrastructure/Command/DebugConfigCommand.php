@@ -6,6 +6,7 @@ namespace Gacela\Console\Infrastructure\Command;
 
 use Gacela\Console\ConsoleFacade;
 use Gacela\Framework\Config\Config;
+use Gacela\Framework\Exception\ErrorSuggestionHelper;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use Symfony\Component\Console\Command\Command;
@@ -16,6 +17,7 @@ use Symfony\Component\Console\Input\InputOption;
 
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_column;
 use function array_key_exists;
 use function count;
 use function is_bool;
@@ -85,7 +87,8 @@ final class DebugConfigCommand extends Command
         if ($rows === []) {
             $output->writeln($filter === ''
                 ? '<comment>No configuration values found.</comment>'
-                : sprintf('<comment>No configuration keys match "%s".</comment>', $filter));
+                : sprintf('<comment>No configuration keys match "%s".</comment>', $filter)
+                    . ErrorSuggestionHelper::suggestSimilar($filter, array_column($this->collect(''), 'key')));
 
             return Command::SUCCESS;
         }

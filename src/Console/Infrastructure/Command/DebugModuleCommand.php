@@ -59,6 +59,10 @@ final class DebugModuleCommand extends Command
                 ? json_encode(['error' => $message], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
                 : sprintf('<comment>%s</comment>', $message));
 
+            if ($input->getOption('json') !== true) {
+                $this->suggestModules($output, $moduleName);
+            }
+
             return Command::FAILURE;
         }
 
@@ -72,6 +76,15 @@ final class DebugModuleCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    private function suggestModules(OutputInterface $output, string $moduleName): void
+    {
+        $suggestions = ModuleSuggestions::for($moduleName, $this->getFacade()->findAllAppModules());
+
+        if ($suggestions !== '') {
+            $output->writeln($suggestions);
+        }
     }
 
     /**

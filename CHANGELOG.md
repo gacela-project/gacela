@@ -22,6 +22,10 @@
 
 - Module discovery reads each candidate file once instead of twice, so `list:modules`, `doctor`, `debug:graph` and `cache:warm` open fewer files on large projects
 
+### Added
+
+- A mistyped name gets close matches: the module in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, and the key in `debug:config`. `make:module` and `make:file` suggest the full path for a missing or wrongly cased prefix, such as `App/Blog` for `Blog`
+
 ### Fixed
 
 #### Bootstrap and configuration

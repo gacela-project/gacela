@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+`getProvidedDependency()` raises a deprecation when nothing provides the id. It still returns `null`; 3.0 will throw. Fix the id if it is a typo. If the dependency is optional, register it in the Provider with `$container->set('id', null)`, which is never reported.
+
 The opt-in cross-module written-name rule now reports references in `extends`, `implements`, trait uses, attributes, `instanceof`, and `catch` under both PHPStan and Psalm. Existing code may gain findings. Reach the other module through its Facade or publish the referenced class with `#[PublicApi]` or a configured public API segment. Parameter, property, and return types alone remain excluded from this half.
 
 ## Why upgrade to 2.0

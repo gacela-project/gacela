@@ -11,6 +11,7 @@ use Gacela\Framework\ClassResolver\Provider\ProviderResolver;
 use Gacela\Framework\Config\Config;
 use Gacela\Framework\Container\Container;
 use Gacela\Framework\Container\Locator;
+use Gacela\Framework\Container\UnprovidedDependency;
 use Gacela\Framework\Event\Dispatcher\ApplicationEventDispatcher;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherProvider;
@@ -156,10 +157,17 @@ abstract class AbstractFactory
         $container = $this->getContainer();
 
         if (self::$providerless[static::class]) {
-            throw new ProviderNotFoundException(static::class);
+            throw new ProviderNotFoundException(static::class, $key);
         }
 
-        return $container->get($key);
+        /** @psalm-suppress MixedAssignment */
+        $value = $container->get($key);
+
+        if ($value === null) {
+            UnprovidedDependency::report(static::class, $key, $container);
+        }
+
+        return $value;
     }
 
     /**

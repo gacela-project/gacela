@@ -26,6 +26,16 @@ EOT;
         self::assertStringStartsWith($expectedStart, $exception->getMessage());
     }
 
+    public function test_the_message_opens_with_the_id_that_was_asked_for(): void
+    {
+        $message = (new ProviderNotFoundException(new FakeFacade(), 'CLOCK'))->getMessage();
+
+        self::assertStringStartsWith(
+            "Nothing provides \"CLOCK\": the module has no Provider.\nClassResolver Exception\n",
+            $message,
+        );
+    }
+
     /**
      * The tips used to be a fixed `facade_not_found` text, so this message named
      * `Provider` four times and then advised on a `Facade` -- and this exception

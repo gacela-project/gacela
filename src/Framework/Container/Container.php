@@ -33,8 +33,11 @@ use Gacela\Framework\Plugins\Membership\MembershipScanner;
 use Throwable;
 
 use function array_keys;
+use function array_map;
+use function in_array;
 use function is_object;
 use function is_string;
+use function strval;
 
 /**
  * Decorates the decoupled Container, adding the Locator and the service
@@ -69,6 +72,9 @@ final class Container implements ContainerInterface
 
     /** @var array<string, true> */
     private array $resolvedServiceIds = [];
+
+    /** @var array<string, string> alias => id */
+    private array $aliases = [];
 
     /**
      * Kept local rather than delegated to the inner container, whose 2.0
@@ -398,7 +404,8 @@ final class Container implements ContainerInterface
      */
     public function getRegisteredServices(): array
     {
-        return $this->inner->getRegisteredServices();
+        // PHP turns a numeric string key into an int, so '2024' comes back as one.
+        return array_map(strval(...), $this->inner->getRegisteredServices());
     }
 
     public function isFactory(string $id): bool
@@ -430,6 +437,30 @@ final class Container implements ContainerInterface
     public function alias(string $alias, string $id): void
     {
         $this->inner->alias($alias, $id);
+        $this->aliases[$alias] = $id;
+    }
+
+    /**
+     * Whether somebody registered this id, a null included: {@see has()} is
+     * false for a registered null, and for an alias of one.
+     *
+     * @internal
+     */
+    public function isRegistered(string $id): bool
+    {
+        $aliases = $this->aliases;
+        while (isset($aliases[$id])) {
+            $target = $aliases[$id];
+            // Followed once, so aliases that point at each other end here.
+            unset($aliases[$id]);
+            $id = $target;
+        }
+
+        if ($this->has($id)) {
+            return true;
+        }
+
+        return in_array($id, $this->getRegisteredServices(), true);
     }
 
     /**
@@ -778,6 +809,7 @@ final class Container implements ContainerInterface
         $decorator = new self();
         $decorator->inner = $inner->withSelfReference($decorator);
         $decorator->afterResolvingHooks = $this->afterResolvingHooks;
+        $decorator->aliases = $this->aliases;
         $decorator->attributeTagsRoot = $this->attributeTagsRoot;
 
         return $decorator;

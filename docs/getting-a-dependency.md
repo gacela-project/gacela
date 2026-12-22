@@ -159,25 +159,26 @@ A pillar constructor is autowired like any other, so the [resolution order](cont
 
 ### What a miss looks like
 
-`getProvidedDependency()` **returns `null` for an id nothing provides** — it does not throw. Measured across the shapes you can pass it:
+`getProvidedDependency()` returns `null` for an id nothing provides, and raises a deprecation naming the Factory, the id and any registered id it resembles. In 3.0 it throws instead. Measured across the shapes you can pass it:
 
-| what you pass | you get |
-|---|---|
-| an id a Provider declares | the value |
-| a **misspelled** string id | `null` |
-| an unregistered **concrete** class | an autowired instance |
-| an unregistered **interface** | `null` |
-| a class name that does not exist | `null` |
+| what you pass | you get | reported |
+|---|---|---|
+| an id a Provider declares | the value | no |
+| an id registered as `null` | `null` | no |
+| a **misspelled** string id | `null` | yes |
+| an unregistered **concrete** class | an autowired instance | no |
+| an unregistered **interface** | `null` | yes |
+| a class name that does not exist | `null` | yes |
 
-The concrete-class row is why it cannot simply throw: the container autowires a class it can construct, which is the behaviour `make()` relies on. But it means a typo in a string id is not reported anywhere — the `null` travels until something calls a method on it, and the stack points at the consumer rather than at the id.
+If a dependency really is optional, say so in the Provider with `$container->set('id', null)`: a registered `null` is an answer, and it is never reported.
 
-Two habits cost nothing and remove the guesswork.
+Two habits keep a typo from reaching runtime at all.
 
-Declare ids as **constants on the Provider** (`Provider::BILLING_FACADE`, not `'billing.facade'`), so a typo is a fatal undefined-constant at the call site instead of a `null` that travels.
+Declare ids as **constants on the Provider** (`Provider::BILLING_FACADE`, not `'billing.facade'`), so a typo is a fatal undefined-constant at the call site.
 
 Declare the dependency with **`#[Provides]`**, which is what puts the id in `vendor/bin/gacela debug:module App/Blog`. That command lists the ids the attribute declares and not the ones a Provider registers imperatively with `$container->set()` — its heading says `Provides (#[Provides])` for exactly that reason. A module wired the imperative way prints `(none)` there however many ids it registers, so the attribute is what makes an id visible to tooling at all.
 
-This is the same shape as an [unanswerable tagged id](cli.md), which `doctor` reports — a group iterating one hole, failing on the consumer. Nothing reports this one, because an id may legitimately come from another module's Provider, from `addBinding()`, or from `extendService()`, so "no Provider declares it" is not the same as "it is wrong".
+`doctor` reports the similar case of an [unanswerable tagged id](cli.md), but not this one: an id may also come from `addBinding()` or `extendService()`, so only the running container knows whether something provides it.
 
 ### A provided method must not ask for its own id
 

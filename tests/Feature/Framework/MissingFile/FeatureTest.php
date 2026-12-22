@@ -11,6 +11,11 @@ use Gacela\Framework\ClassResolver\Provider\ProviderNotFoundException;
 use Gacela\Framework\Gacela;
 use PHPUnit\Framework\TestCase;
 
+use function restore_error_handler;
+use function set_error_handler;
+
+use const E_USER_DEPRECATED;
+
 final class FeatureTest extends TestCase
 {
     protected function setUp(): void
@@ -37,6 +42,7 @@ final class FeatureTest extends TestCase
     public function test_missing_provider_module(): void
     {
         $this->expectException(ProviderNotFoundException::class);
+        $this->expectExceptionMessage('": the module has no Provider.');
 
         $facade = new MissingProviderFile\Facade();
         $facade->error();
@@ -48,16 +54,28 @@ final class FeatureTest extends TestCase
      * with a Provider that registers nothing, it falls through to the container
      * and a key nobody provided comes back as `null`.
      *
-     * Pinned rather than endorsed. `get()` returning null for an unknown id is
-     * the container's call -- `getOrFail()` is the one that throws -- but the
-     * silent null reaches the application through Gacela's own API, which is
-     * why this belongs here and not only upstream.
+     * Deprecated: 3.0 throws instead. Until then the null still comes back, with
+     * a notice naming the Factory and the id.
      */
-    public function test_a_provided_dependency_nobody_registered_comes_back_null(): void
+    public function test_a_provided_dependency_nobody_registered_comes_back_null_and_is_reported(): void
     {
-        $facade = new MissingContainerServiceKey\Facade();
+        $notices = [];
+        set_error_handler(static function (int $level, string $message) use (&$notices): bool {
+            $notices[] = $message;
 
-        self::assertNull($facade->domainService());
+            return true;
+        }, E_USER_DEPRECATED);
+
+        try {
+            $service = (new MissingContainerServiceKey\Facade())->domainService();
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertNull($service);
+        self::assertCount(1, $notices);
+        self::assertStringContainsString(MissingContainerServiceKey\Factory::class, $notices[0]);
+        self::assertStringContainsString('"non-existing-service"', $notices[0]);
     }
 
     /**

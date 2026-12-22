@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Deprecated
+
+- `getProvidedDependency()` returning `null` for an id nothing provides, such as a typo. The notice names the Factory, the id and the registered ids it resembles, and 3.0 will throw. Register `null` in the Provider to keep it: `$container->set('id', null)`
+
 ### Changed
 
 - `doctor` text output names the application root when the optional `gacela.php` is missing. The notice remains visible with `--only-problems` and does not affect the exit status ([#1028](https://github.com/gacela-project/gacela/issues/1028))
@@ -62,6 +66,7 @@
 - `#[ServiceMap]` returns the concrete pillar named by `className`, including outside module naming conventions. Abstract targets keep conventional or default resolution ([#1015](https://github.com/gacela-project/gacela/issues/1015))
 - Custom services ending in a declared kind suffix have separate resolver cache entries. Resolving or overriding one cannot replace another or the module's conventional service ([#1016](https://github.com/gacela-project/gacela/issues/1016))
 - Anonymous globals in same-named files in different directories have distinct, canonical file-path keys that stay stable across bootstraps. Registering a different instance for an occupied key throws; `overrideExistingResolvedClass()` still replaces it ([#978](https://github.com/gacela-project/gacela/issues/978))
+- The error for a module without a Provider names the id that `getProvidedDependency()` was asked for
 
 #### Discovery and diagnostics
 

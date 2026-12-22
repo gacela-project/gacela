@@ -2,30 +2,28 @@
 
 ## Unreleased
 
-### Deprecated
+### Added
 
-- `getProvidedDependency()` returning `null` for an id nothing provides, such as a typo. The notice names the Factory, the id and the registered ids it resembles, and 3.0 will throw. Register `null` in the Provider to keep it: `$container->set('id', null)`
+- A mistyped name gets close matches: the module in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, and the key in `debug:config`. `make:module` and `make:file` suggest the full path for a missing or wrongly cased prefix, such as `App/Blog` for `Blog`
+- Shell completion offers module names, config keys, pillar kinds and template names. `vendor/bin/gacela completion --help` prints how to enable it
 
 ### Changed
 
-- The test suite runs on PHP 8.6 in CI
-- Shell completion offers module names, config keys, pillar kinds and template names. `vendor/bin/gacela completion --help` prints how to enable it
-
+- PHP 8.6 is supported: the test suite runs on it in CI
 - `doctor` text output names the application root when the optional `gacela.php` is missing. The notice remains visible with `--only-problems` and does not affect the exit status ([#1028](https://github.com/gacela-project/gacela/issues/1028))
-
 - Document that `Gacela::get()` and `getRequired()` cache factory services per id until `resetRequestState()`, while direct container resolutions stay fresh ([#1019](https://github.com/gacela-project/gacela/issues/1019))
-
 - Opt-in cross-module checks report class headers, traits, attributes, `instanceof` and `catch` under PHPStan and Psalm ([#1045](https://github.com/gacela-project/gacela/issues/1045))
-
 - File caching defaults to the private `{appRoot}/.gacela/cache` instead of the system temporary directory. Package cache filenames include the application-root hash ([#1029](https://github.com/gacela-project/gacela/issues/1029))
 - `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, matching `container()` ([#976](https://github.com/gacela-project/gacela/issues/976))
 - Health reports and `doctor` mark checks that cannot be built or named as unhealthy, then continue. Caught failures report the exception class and message without adding file or line metadata ([#1013](https://github.com/gacela-project/gacela/issues/1013), [#1014](https://github.com/gacela-project/gacela/issues/1014))
 
+### Performance
+
 - Module discovery reads each candidate file once instead of twice, so `list:modules`, `doctor`, `debug:graph` and `cache:warm` open fewer files on large projects
 
-### Added
+### Deprecated
 
-- A mistyped name gets close matches: the module in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, and the key in `debug:config`. `make:module` and `make:file` suggest the full path for a missing or wrongly cased prefix, such as `App/Blog` for `Blog`
+- `getProvidedDependency()` returning `null` for an id nothing provides, such as a typo. The notice names the Factory, the id and the registered ids it resembles, and 3.0 will throw. Register `null` in the Provider to keep it: `$container->set('id', null)`
 
 ### Fixed
 
@@ -53,7 +51,6 @@
 - `cache:warm --attributes` skips membership-cache writes when file caching is disabled and reports the reason ([#1027](https://github.com/gacela-project/gacela/issues/1027))
 - Config files with future timestamps can warm and reuse verified merged-config caches instead of disabling caching until the clock catches up ([#1036](https://github.com/gacela-project/gacela/issues/1036))
 - Verified merged-config caches preserve source paths containing tabs, newlines, percent signs and non-ASCII characters ([#1039](https://github.com/gacela-project/gacela/issues/1039))
-
 - Merged-config caches inspect all properties of `__set_state()` objects and skip values containing closures, removing older cache files instead of writing files that cannot load ([#1035](https://github.com/gacela-project/gacela/issues/1035))
 - `cached()` calls through closures use the enclosing attributed method instead of throwing. Callback parameters keep individual results separate ([#1030](https://github.com/gacela-project/gacela/issues/1030))
 - `enableFileCache($appRoot)` accepts the root directly instead of appending it again ([#1000](https://github.com/gacela-project/gacela/issues/1000))
@@ -82,12 +79,9 @@
 
 - `init`, `doctor` and every command's help print `vendor/bin/gacela`, the path a project has, instead of `bin/gacela`
 - CS-Fixer skips ignored generated cache files in linked worktrees while retaining source and config fixtures ([#1073](https://github.com/gacela-project/gacela/issues/1073))
-
 - Benchmark CI logs the failing subject and original PHP exception while preserving failure exit codes and performance limits ([#1078](https://github.com/gacela-project/gacela/issues/1078))
-
 - Psalm rejects unknown module-rule XML fields and malformed module depths instead of silently ignoring or truncating them ([#1047](https://github.com/gacela-project/gacela/issues/1047))
 - Declared module dependency checks include anonymous-class parents and interfaces under PHPStan and Psalm ([#1046](https://github.com/gacela-project/gacela/issues/1046))
-
 - Module and event discovery read namespace declarations, including braced namespaces, instead of names quoted in docblocks ([#995](https://github.com/gacela-project/gacela/issues/995))
 - Module discovery, undiscovered-facade checks, project events and `migrate:service-map` accept names such as `myvendor`; directories named exactly `vendor` stay excluded ([#1004](https://github.com/gacela-project/gacela/issues/1004))
 - Discovery skips files PHP cannot compile or load. `doctor` reports the error's file and line; command errors retain their location and verbose trace ([#1026](https://github.com/gacela-project/gacela/issues/1026))
@@ -115,7 +109,6 @@
 #### Static analysis
 
 - ServiceMap migration checks ignore `@method` mentioned in prose while still reading real method tags ([#1050](https://github.com/gacela-project/gacela/issues/1050))
-
 - Psalm ignores `#[ServiceMap]` targets expressed with constants other than `X::class` instead of assigning the constant owner as the accessor's return type ([#1048](https://github.com/gacela-project/gacela/issues/1048))
 - Psalm's reference-app test filters diagnostics by file path, keeps stderr separate from JSON, and rejects failed analyses on Windows and POSIX ([#1082](https://github.com/gacela-project/gacela/issues/1082))
 - Cache attribute rules inspect only Gacela's `Cacheable` attribute and leave attributes from other libraries alone ([#1049](https://github.com/gacela-project/gacela/issues/1049))

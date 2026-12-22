@@ -1,6 +1,6 @@
 # Upgrading
 
-## Unreleased
+## 2.8 → 2.9
 
 `getProvidedDependency()` raises a deprecation when nothing provides the id. It still returns `null`; 3.0 will throw. Fix the id if it is a typo. If the dependency is optional, register it in the Provider with `$container->set('id', null)`, which is never reported.
 

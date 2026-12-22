@@ -387,9 +387,9 @@ followed. The <info>Dependencies</info> count is of distinct classes, so one
 pulled in by three parents counts once and is drawn three times.
 
 <info>Examples:</info>
-  bin/gacela debug:dependencies "App\MyModule\MyFactory"
-  bin/gacela debug:dependencies src/MyModule/MyFactory.php
-  bin/gacela debug:dependencies "App\MyModule\MyFactory" --tree
+  vendor/bin/gacela debug:dependencies "App\MyModule\MyFactory"
+  vendor/bin/gacela debug:dependencies src/MyModule/MyFactory.php
+  vendor/bin/gacela debug:dependencies "App\MyModule\MyFactory" --tree
 HELP;
     }
 }

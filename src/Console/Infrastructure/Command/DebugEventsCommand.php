@@ -557,19 +557,19 @@ GacelaEventInterface. The listener column names the target that covers it.
 
 <info>Examples:</info>
   # The whole catalog, the framework's events and yours
-  bin/gacela debug:events
+  vendor/bin/gacela debug:events
 
   # Only the events something listens to
-  bin/gacela debug:events --listened
+  vendor/bin/gacela debug:events --listened
 
   # Only the class-resolution events
-  bin/gacela debug:events ClassResolver
+  vendor/bin/gacela debug:events ClassResolver
 
   # Only your own, if they share a namespace
-  bin/gacela debug:events App\\
+  vendor/bin/gacela debug:events App\\
 
 <comment>Complements:</comment>
-  bin/gacela doctor                names a listener target no event can ever be
+  vendor/bin/gacela doctor                names a listener target no event can ever be
 HELP;
     }
 }

@@ -284,7 +284,7 @@ $profiler->stop('db-query', 'users');
 
 3. View the profiling report:
 ```bash
-bin/gacela profile:report
+vendor/bin/gacela profile:report
 ```
 
 <info>Options:</info>
@@ -300,16 +300,16 @@ bin/gacela profile:report
 
 <info>Examples:</info>
   # View detailed table
-  bin/gacela profile:report
+  vendor/bin/gacela profile:report
 
   # View only summary
-  bin/gacela profile:report --format=summary
+  vendor/bin/gacela profile:report --format=summary
 
   # Sort by memory usage
-  bin/gacela profile:report --sort=memory
+  vendor/bin/gacela profile:report --sort=memory
 
   # Export as JSON
-  bin/gacela profile:report --format=json > profile.json
+  vendor/bin/gacela profile:report --format=json > profile.json
 HELP;
     }
 }

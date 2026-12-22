@@ -245,7 +245,7 @@ final class InitCommandTest extends TestCase
 
         $tester = $this->init($this->appRoot, []);
 
-        self::assertStringContainsString('make:module Acme/YourModule', $tester->getDisplay());
+        self::assertStringContainsString('Next: vendor/bin/gacela make:module Acme/YourModule', $tester->getDisplay());
     }
 
     /**

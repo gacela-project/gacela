@@ -267,13 +267,13 @@ and populates the Gacela cache for optimal production performance.
 
 <info>Examples:</info>
   # Warm cache with existing data
-  bin/gacela cache:warm
+  vendor/bin/gacela cache:warm
 
   # Clear and warm cache from scratch
-  bin/gacela cache:warm --clear
+  vendor/bin/gacela cache:warm --clear
 
   # Warm cache with attribute pre-scanning (recommended for production)
-  bin/gacela cache:warm --clear --attributes
+  vendor/bin/gacela cache:warm --clear --attributes
 
 <comment>Note:</comment> This command requires file caching to be enabled in your gacela.php configuration.
 If file caching is disabled, the command will still run but won't create persistent cache files.

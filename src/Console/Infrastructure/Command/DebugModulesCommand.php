@@ -457,7 +457,7 @@ final class DebugModulesCommand extends Command
         ));
 
         if ($unresolvableTotal > 0) {
-            $output->writeln('<comment>Run bin/gacela debug:dependencies \<class> for a per-class view.</comment>');
+            $output->writeln('<comment>Run vendor/bin/gacela debug:dependencies \<class> for a per-class view.</comment>');
         }
 
         $output->writeln('');
@@ -472,17 +472,17 @@ any parameter that cannot be resolved.
 
 <info>Examples:</info>
   # Inspect every module
-  bin/gacela debug:modules
+  vendor/bin/gacela debug:modules
 
   # Limit to modules whose name contains "Checkout"
-  bin/gacela debug:modules Checkout
+  vendor/bin/gacela debug:modules Checkout
 
   # Show every parameter, not just the unresolvable ones
-  bin/gacela debug:modules --detail
+  vendor/bin/gacela debug:modules --detail
 
 <comment>Complements:</comment>
-  bin/gacela list:modules          list modules and their pillars
-  bin/gacela debug:dependencies    deep-dive into one class
+  vendor/bin/gacela list:modules          list modules and their pillars
+  vendor/bin/gacela debug:dependencies    deep-dive into one class
 HELP;
     }
 }

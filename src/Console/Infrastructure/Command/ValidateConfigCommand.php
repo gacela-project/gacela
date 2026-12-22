@@ -397,10 +397,10 @@ This command validates your Gacela configuration for common errors and potential
 
 <info>Examples:</info>
   # Validate configuration
-  bin/gacela validate:config
+  vendor/bin/gacela validate:config
 
   # Report it as a document, for a job that has to act on which check failed
-  bin/gacela validate:config --json
+  vendor/bin/gacela validate:config --json
 
 <comment>Best practices:</comment>
   - Run this command before deploying to production

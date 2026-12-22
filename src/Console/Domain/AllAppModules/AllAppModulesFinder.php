@@ -102,7 +102,7 @@ final class AllAppModulesFinder
         }
 
         if (ClassLoadFailures::reasonFor($fullyQualifiedClassName) !== null
-            || $this->facadeAncestry->rulesOut($fullyQualifiedClassName)
+            || $this->facadeAncestry->rulesOut($fullyQualifiedClassName, $realPath, $fileContent)
         ) {
             return null;
         }

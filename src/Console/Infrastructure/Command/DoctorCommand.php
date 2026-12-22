@@ -149,6 +149,13 @@ final class DoctorCommand extends Command
             $output->writeln($modules === []
                 ? sprintf('<comment>Filter: %s — matched no modules</comment>', $filter)
                 : sprintf('Filter: %s — %d module(s)', $filter, count($modules)));
+
+            $suggestions = $modules === []
+                ? ModuleSuggestions::for($filter, $this->getFacade()->findAllAppModules())
+                : '';
+            if ($suggestions !== '') {
+                $output->writeln($suggestions);
+            }
         }
 
         $output->writeln('');

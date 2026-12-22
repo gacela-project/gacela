@@ -7,6 +7,7 @@ namespace GacelaTest\Unit\Console\Domain\CommandArguments;
 use Gacela\Console\Domain\CommandArguments\CommandArgumentsException;
 use Gacela\Console\Domain\CommandArguments\CommandArgumentsParser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class CommandArgumentsParserTest extends TestCase
@@ -175,6 +176,39 @@ final class CommandArgumentsParserTest extends TestCase
 
         $parser = new CommandArgumentsParser($this->exampleComposerJsonWithVendorNamespace());
         $parser->parse('Unknown/Module');
+    }
+
+    #[DataProvider('suggestedPathProvider')]
+    public function test_an_unmatched_path_suggests_the_one_it_was_meant_to_be(string $path, string $suggested): void
+    {
+        $this->expectExceptionMessage('Did you mean ' . $suggested . '?');
+
+        (new CommandArgumentsParser($this->exampleComposerJsonWithVendorNamespace()))->parse($path);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function suggestedPathProvider(): iterable
+    {
+        yield 'no prefix' => ['Blog', 'App/Blog'];
+        yield 'prefix in the wrong case' => ['app/Blog', 'App/Blog'];
+        yield 'nested prefix in the wrong case' => ['vendor/package/Blog/Post', 'Vendor/Package/Blog/Post'];
+    }
+
+    #[TestWith(['Unknown/Module'])]
+    #[TestWith(['app'])]
+    public function test_a_path_with_no_obvious_meaning_gets_no_suggestion(string $path): void
+    {
+        try {
+            (new CommandArgumentsParser($this->exampleComposerJsonWithVendorNamespace()))->parse($path);
+        } catch (CommandArgumentsException $commandArgumentsException) {
+            self::assertStringNotContainsString('Did you mean', $commandArgumentsException->getMessage());
+
+            return;
+        }
+
+        self::fail('An unknown prefix must not resolve.');
     }
 
     /**

@@ -10,6 +10,7 @@ use function count;
 use function implode;
 use function sprintf;
 use function str_repeat;
+use function str_replace;
 
 /**
  * Renders the shared "section" banner used across the Gacela console commands,
@@ -66,6 +67,7 @@ final class ConsoleSection
      *
      * @param list<string> $scannedPaths
      * @param list<string> $unscannedPaths configured entries that are not directories
+     * @param string $suggestions what {@see ModuleSuggestions} answered for the filter
      */
     public static function noModulesFound(
         OutputInterface $output,
@@ -73,9 +75,14 @@ final class ConsoleSection
         string $indent = '',
         array $scannedPaths = [],
         array $unscannedPaths = [],
+        string $suggestions = '',
     ): void {
         if ($filter !== '') {
             $output->writeln(sprintf('%s<comment>No modules match filter "%s".</comment>', $indent, $filter));
+            if ($suggestions !== '') {
+                $output->writeln($indent . str_replace("\n", "\n" . $indent, $suggestions));
+            }
+
             self::writeScannedPaths($output, $indent, $scannedPaths, $unscannedPaths);
 
             return;

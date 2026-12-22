@@ -14,6 +14,10 @@
 - `Gacela::get()` and `getRequired()` throw `GacelaNotBootstrappedException` before bootstrap, matching `container()` ([#976](https://github.com/gacela-project/gacela/issues/976))
 - Health reports and `doctor` mark checks that cannot be built or named as unhealthy, then continue. Caught failures report the exception class and message without adding file or line metadata ([#1013](https://github.com/gacela-project/gacela/issues/1013), [#1014](https://github.com/gacela-project/gacela/issues/1014))
 
+### Added
+
+- A mistyped name gets close matches: the module in `debug:module`, `debug:modules`, `debug:graph`, `list:modules` and `doctor`, and the key in `debug:config`. `make:module` and `make:file` suggest the full path for a missing or wrongly cased prefix, such as `App/Blog` for `Blog`
+
 ### Fixed
 
 #### Bootstrap and configuration

@@ -174,6 +174,24 @@ final class DebugModuleCommandTest extends TestCase
         self::assertStringContainsString('No module matches "DoesNotExist".', $tester->getDisplay());
     }
 
+    public function test_a_mistyped_module_is_answered_with_the_one_it_resembles(): void
+    {
+        $tester = $this->debugModule(['module' => 'ChekoutModule']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString("Did you mean?\n  - CheckoutModule", $tester->getDisplay(true));
+    }
+
+    public function test_a_mistyped_path_is_answered_with_the_whole_name(): void
+    {
+        $tester = $this->debugModule(['module' => 'GacelaTest/Feature/Console/DebugModule/Fixtures/ChekoutModule']);
+
+        self::assertStringContainsString(
+            "Did you mean?\n  - GacelaTest\\Feature\\Console\\DebugModule\\Fixtures\\CheckoutModule",
+            $tester->getDisplay(true),
+        );
+    }
+
     public function test_unknown_module_with_json_reports_the_error_as_json(): void
     {
         $tester = $this->debugModule(['module' => 'DoesNotExist', '--json' => true]);

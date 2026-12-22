@@ -23,6 +23,8 @@ $finder = Finder::create()
 return (new Config())
     ->setFinder($finder)
     ->setRiskyAllowed(true)
+    // CI formats on PHP 8.3; this only lets a contributor on a newer PHP run the commit hook.
+    ->setUnsupportedPhpVersionAllowed(true)
     ->setRules([
         '@PSR12' => true,
         'array_syntax' => ['syntax' => 'short'],

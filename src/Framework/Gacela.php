@@ -44,7 +44,6 @@ use ReflectionMethod;
 use ReflectionNamedType;
 
 use function class_exists;
-use function get_debug_type;
 use function is_a;
 use function is_callable;
 use function is_object;
@@ -387,12 +386,13 @@ final class Gacela
 
     private static function resolvePlugin(string|callable $plugin, Container $container): Closure
     {
-        $current = is_string($plugin) && !is_callable($plugin)
-            ? self::instantiatePlugin($plugin, $container)
-            : $plugin;
+        if (is_callable($plugin)) {
+            return Closure::fromCallable($plugin);
+        }
 
+        $current = self::instantiatePlugin($plugin, $container);
         if (!is_callable($current)) {
-            throw PluginException::notCallable(is_string($plugin) ? $plugin : get_debug_type($plugin));
+            throw PluginException::notCallable($plugin);
         }
 
         return Closure::fromCallable($current);

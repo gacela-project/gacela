@@ -95,7 +95,6 @@ final class ConfigFactory
             return $memoized;
         }
 
-        $gacelaConfigFiles = [];
         $fileIo = $this->createFileIo();
 
         $gacelaPhpDefaultPath = $this->getGacelaPhpDefaultPath();

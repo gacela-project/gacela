@@ -684,13 +684,11 @@ final class Container implements ContainerInterface
 
     public function offsetExists(mixed $offset): bool
     {
-        /** @var string $offset */
         return $this->has($offset);
     }
 
     public function offsetGet(mixed $offset): mixed
     {
-        /** @var string $offset */
         return $this->get($offset);
     }
 

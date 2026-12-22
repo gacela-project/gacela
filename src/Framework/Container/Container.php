@@ -12,6 +12,7 @@ use Gacela\Container\ContainerInterface as GacelaContainerInterface;
 use Gacela\Container\ContainerStats;
 use Gacela\Container\ContextualBindingBuilder;
 use Gacela\Container\DependencyNode;
+use Gacela\Container\Exception\DependencyNotFoundException;
 use Gacela\Container\PlanCache;
 use Gacela\Container\ValidationReport;
 use Gacela\Framework\Bootstrap\ContainerConfigurationInterface;
@@ -174,8 +175,12 @@ final class Container implements ContainerInterface
 
     public function get(string $id): mixed
     {
-        /** @var mixed $service */
-        $service = $this->inner->get($id);
+        try {
+            /** @var mixed $service */
+            $service = $this->inner->get($id);
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            throw UnboundDependencyAdvice::applyTo($dependencyNotFoundException);
+        }
 
         // Guard first so a container with no listener pays nothing: no dedup-map
         // growth and no per-get work, keeping get() zero-cost when events are off.
@@ -193,8 +198,12 @@ final class Container implements ContainerInterface
 
     public function getOrFail(string $id): mixed
     {
-        /** @var mixed $service */
-        $service = $this->inner->getOrFail($id);
+        try {
+            /** @var mixed $service */
+            $service = $this->inner->getOrFail($id);
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            throw UnboundDependencyAdvice::applyTo($dependencyNotFoundException);
+        }
 
         if ($this->afterResolvingHooks !== []) {
             $this->fireAfterResolving($id, $service);
@@ -213,7 +222,11 @@ final class Container implements ContainerInterface
      */
     public function make(string $className, array $parameters = []): object
     {
-        $instance = $this->inner->make($className, $parameters);
+        try {
+            $instance = $this->inner->make($className, $parameters);
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            throw UnboundDependencyAdvice::applyTo($dependencyNotFoundException);
+        }
 
         if ($this->afterResolvingHooks !== []) {
             $this->fireAfterResolving($className, $instance);
@@ -227,7 +240,11 @@ final class Container implements ContainerInterface
      */
     public function resolve(callable $callable, array $parameters = []): mixed
     {
-        return $this->inner->resolve($callable, $parameters);
+        try {
+            return $this->inner->resolve($callable, $parameters);
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            throw UnboundDependencyAdvice::applyTo($dependencyNotFoundException);
+        }
     }
 
     public function has(string $id): bool
@@ -435,7 +452,7 @@ final class Container implements ContainerInterface
     {
         $this->joinAttributeTag($tag);
 
-        return $this->inner->tagged($tag);
+        return $this->advisingOnUnbound($this->inner->tagged($tag));
     }
 
     /**
@@ -447,7 +464,7 @@ final class Container implements ContainerInterface
     {
         $this->joinAttributeTag($tag);
 
-        return $this->inner->taggedByKey($tag, $key);
+        return UnboundDependencyAdvice::around(fn (): mixed => $this->inner->taggedByKey($tag, $key));
     }
 
     /**
@@ -764,6 +781,23 @@ final class Container implements ContainerInterface
         $decorator->attributeTagsRoot = $this->attributeTagsRoot;
 
         return $decorator;
+    }
+
+    /**
+     * A generator, because the tagged services are built while iterated: a
+     * try around the call that returns them would catch nothing.
+     *
+     * @param iterable<array-key, mixed> $services
+     *
+     * @return iterable<array-key, mixed>
+     */
+    private function advisingOnUnbound(iterable $services): iterable
+    {
+        try {
+            yield from $services;
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            throw UnboundDependencyAdvice::applyTo($dependencyNotFoundException);
+        }
     }
 
     /**

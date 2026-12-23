@@ -46,7 +46,7 @@ gacela:
 
 Every key is validated at compile time — a mistyped one fails the build instead of quietly configuring nothing. `cache_dir` and `file_cache` left unset leave Gacela's own defaults in place.
 
-`enabled: false` is how you keep the bundle registered while leaving Gacela un-bootstrapped: the extension returns before wiring anything, so no services are registered and no commands are added. Useful for an environment that loads the bundle from `config/bundles.php` under `['all' => true]` but should not run Gacela — removing the bundle per-environment is the alternative, and this is the one you can toggle from a config file.
+`enabled: false` is how you keep the bundle registered while leaving Gacela un-bootstrapped: the extension returns before wiring anything, so no services are registered and no commands are added. An `#[Inject]` parameter of a Symfony service is then autowired by Symfony. Useful for an environment that loads the bundle from `config/bundles.php` under `['all' => true]` but should not run Gacela — removing the bundle per-environment is the alternative, and this is the one you can toggle from a config file.
 
 ### External services
 

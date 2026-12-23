@@ -80,15 +80,22 @@ use Symfony\Component\Console\Application;
         // The project root, not the invoking directory: bootstrapping with a
         // subdirectory would resolve gacela.php, modules and caches against
         // the wrong root.
-        Gacela::bootstrap($projectRoot);
+        // The configuration of the project may turn notices on again, or print
+        // something itself.
+        ob_start();
+        try {
+            Gacela::bootstrap($projectRoot);
+        } finally {
+            fwrite(STDERR, (string) ob_get_clean());
+        }
 
-        // The configuration of the project may have turned them on again.
         $keepNoticesOffStdout();
 
         $bootstrap = new ConsoleBootstrap(name: 'Gacela', version: Gacela::version());
         $bootstrap->setCatchErrors(true);
         $bootstrap->run();
     } catch (Throwable $e) {
+        // Loose on purpose: a line too much on stdout hurts nobody here.
         $arguments = ' ' . implode(' ', array_slice($_SERVER['argv'] ?? [], 1)) . ' ';
         if (preg_match('/ (--json|--format[ =]json|-f ?json|-[a-z]*j[a-z]*) /', $arguments) === 1) {
             fwrite(STDOUT, json_encode(['error' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . PHP_EOL);

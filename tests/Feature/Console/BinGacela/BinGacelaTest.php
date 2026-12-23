@@ -73,12 +73,13 @@ final class BinGacelaTest extends TestCase
 
         self::assertSame(1, $exitCode, 'a PHP Error escaping bootstrap must still exit 1');
         self::assertStringContainsString('gacela script failed', $stderr);
-        self::assertStringNotContainsString('gacela script failed', $stdout);
+        self::assertSame('', $stdout);
         self::assertMatchesRegularExpression('/bin[\\\\\/]gacela:[0-9]+/', $stderr);
     }
 
     #[TestWith(['trigger_error("an old call", E_USER_DEPRECATED);'], 'before the bootstrap')]
-    #[TestWith(['ini_set("display_errors", "1"); register_shutdown_function(static fn () => trigger_error("an old call", E_USER_DEPRECATED));'], 'after the project turned them on again')]
+    #[TestWith(['ini_set("display_errors", "on"); register_shutdown_function(static fn () => trigger_error("an old call", E_USER_DEPRECATED));'], 'after the project turned them on again')]
+    #[TestWith(['spl_autoload_register(static function (string $class): void { if ($class === "Gacela\Framework\Config\ConfigLoader") { ini_set("display_errors", "1"); trigger_error("an old call", E_USER_DEPRECATED); } }, prepend: true);'], 'while the project boots')]
     public function test_a_php_notice_does_not_get_into_a_json_document(string $notice): void
     {
         $autoload = var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true);
@@ -117,7 +118,9 @@ final class BinGacelaTest extends TestCase
     #[TestWith([['list:modules', '--json']])]
     #[TestWith([['list:modules', '-vj']])]
     #[TestWith([['doctor', '--format', 'json']])]
+    #[TestWith([['doctor', '--format=json']])]
     #[TestWith([['debug:graph', '-fjson']])]
+    #[TestWith([['debug:graph', '-f', 'json']])]
     public function test_a_project_that_does_not_boot_answers_json_with_the_error_and_its_place(array $arguments): void
     {
         $stub = '<?php namespace Symfony\Component\Console; class Application {}';

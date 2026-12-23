@@ -35,6 +35,7 @@ final class CrossModuleViaFacadeRule extends InClassAnalyserRule
                 $sharedNamespaces,
                 $publicApiSegments,
             ),
+            alsoTraits: true,
         );
     }
 }

@@ -52,6 +52,62 @@ final class CrossModuleMethodCallRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * `?ShopService` is a union with null, and the null member hid the class.
+     * `run(...)` is a node of its own, which a rule for method calls never sees.
+     */
+    public function test_a_call_on_a_nullable_dependency_and_a_callable_of_it_are_reported(): void
+    {
+        $error = $this->expectedError('NullableCallFactory', 'Shop\Domain\ShopService', 'Shop');
+
+        $this->analyse(
+            [__DIR__ . '/Fixture/CrossModule/UserCalls/NullableCallFactory.php'],
+            [[$error, 23, $this->expectedTip('Shop')], [$error, 28, $this->expectedTip('Shop')]],
+        );
+    }
+
+    /**
+     * Only the trait of the calling module crosses. The one Shop owns runs a
+     * service of its own, whichever class uses the trait.
+     */
+    public function test_a_call_in_a_trait_is_judged_by_the_module_of_the_trait(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/Fixture/CrossModule/UserCalls/TraitCallFactory.php',
+                __DIR__ . '/Fixture/CrossModule/UserCalls/ReachesIntoTheShop.php',
+                __DIR__ . '/Fixture/CrossModule/Shop/Domain/RunsTheShop.php',
+            ],
+            [[$this->expectedError('ReachesIntoTheShop', 'Shop\Domain\ShopService', 'Shop'), 13, $this->expectedTip('Shop')]],
+        );
+    }
+
+    /**
+     * No module answers for a shared trait, so the class that uses it does.
+     */
+    public function test_a_call_in_a_shared_trait_is_judged_as_the_class_that_uses_it(): void
+    {
+        $this->sharedNamespaces = [self::ROOT . '\Shared'];
+
+        $this->analyse(
+            [
+                __DIR__ . '/Fixture/CrossModule/UserCalls/SharedTraitFactory.php',
+                __DIR__ . '/Fixture/CrossModule/Shared/RunsAnyShop.php',
+            ],
+            [[$this->expectedError('SharedTraitFactory', 'Shop\Domain\ShopService', 'Shop'), 13, $this->expectedTip('Shop')]],
+        );
+    }
+
+    public function test_a_call_on_a_union_with_a_member_that_is_no_object_is_reported(): void
+    {
+        $error = $this->expectedError('UnionCallFactory', 'Shop\Domain\ShopService', 'Shop');
+
+        $this->analyse(
+            [__DIR__ . '/Fixture/CrossModule/UserCalls/UnionCallFactory.php'],
+            [[$error, 13, $this->expectedTip('Shop')], [$error, 18, $this->expectedTip('Shop')]],
+        );
+    }
+
     public function test_a_call_on_a_facade_is_allowed(): void
     {
         $this->analyse([__DIR__ . '/Fixture/CrossModule/UserCalls/ViaFacadeFactory.php'], []);

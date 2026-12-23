@@ -35,6 +35,6 @@ final class DeclaredModuleDependencyRule extends InClassAnalyserRule
             ModuleRuleSet::fromFile($rulesFile),
             $modulePathSegments,
             $sharedNamespaces,
-        ));
+        ), alsoTraits: true);
     }
 }

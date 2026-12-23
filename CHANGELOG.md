@@ -28,6 +28,7 @@
 - `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, and then every command that looks for modules stopped
 - `dto:generate` writes a class that loads when the shape is named `PublicApi` or `MissingDtoPropertyException`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
+- The opt-in cross-module rules also check code in a trait, under PHPStan and Psalm, and under PHPStan calls on a nullable dependency or another union (`?Ledger`, `Ledger|false`) and first-class callables (`$ledger->total(...)`). Existing code may get new findings; PHPStan repeats one in a trait for every class that uses it
 - `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a file with a braced namespace (`namespace App { ... }`). They saw none, so a forbidden dependency passed the check
 - A module in a namespace with a letter outside ASCII, such as `App\Über`, shows in every command. So does a Facade with a comment between `class` and `extends`, or with keywords in capitals

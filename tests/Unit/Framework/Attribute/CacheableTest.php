@@ -19,6 +19,7 @@ use Gacela\Framework\Gacela;
 use PHPUnit\Framework\TestCase;
 
 use function count;
+use function http_build_query;
 use function sprintf;
 use function strlen;
 use function strrpos;
@@ -354,6 +355,17 @@ final class CacheableTest extends TestCase
             $facade->report(2024, $format),
         ]);
         self::assertSame(3, $facade->getCallCount());
+    }
+
+    /**
+     * PHP keys a named argument of a variadic method by its name.
+     */
+    public function test_a_named_argument_of_a_variadic_method_is_part_of_the_key(): void
+    {
+        $facade = new TestFacadeWithExplicitMethodOnly();
+
+        self::assertSame(['a=1', 'b=1', 'a=1'], [$facade->describe(a: 1), $facade->describe(b: 1), $facade->describe(a: 1)]);
+        self::assertSame(2, $facade->getCallCount());
     }
 
     public function test_explicit_method_works_when_cached_is_called_from_a_helper(): void
@@ -856,6 +868,15 @@ final class TestFacadeWithExplicitMethodOnly
     use CacheableTrait;
 
     private int $callCount = 0;
+
+    #[Cacheable(ttl: 3600)]
+    public function describe(int ...$parts): string
+    {
+        return $this->cached(function () use ($parts): string {
+            ++$this->callCount;
+            return http_build_query($parts);
+        }, __METHOD__);
+    }
 
     /**
      * @param Closure(int): string $format

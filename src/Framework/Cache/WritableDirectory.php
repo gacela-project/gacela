@@ -31,11 +31,13 @@ final class WritableDirectory
     public static function recreate(string $directory): bool
     {
         clearstatcache(true, $directory);
-        if (is_dir($directory)) {
+        if (is_dir($directory) || !self::probe($directory)) {
+            // A failure is not remembered: what blocks the directory now can be
+            // gone at the next write.
             return false;
         }
 
-        return self::$usableByDir[$directory] = self::probe($directory);
+        return self::$usableByDir[$directory] = true;
     }
 
     /**

@@ -27,6 +27,7 @@ use function scandir;
 use function set_error_handler;
 use function sys_get_temp_dir;
 use function uniqid;
+use function unlink;
 
 final class FileCacheTest extends TestCase
 {
@@ -533,6 +534,24 @@ final class FileCacheTest extends TestCase
         DirectoryUtil::removeDir($this->cacheDir);
         new FileCache($this->cacheDir);
         self::assertDirectoryExists($this->cacheDir);
+    }
+
+    /**
+     * The way back can be blocked for a moment. Remembering that would keep
+     * every later entry of this process off the disk.
+     */
+    public function test_a_directory_that_cannot_come_back_yet_is_tried_again(): void
+    {
+        $this->cache->put('before', 1);
+        DirectoryUtil::removeDir($this->cacheDir);
+        file_put_contents($this->cacheDir, 'in the way');
+
+        $this->cache->put('lost', 2);
+        self::assertTrue($this->cache->isPersistent());
+
+        unlink($this->cacheDir);
+        $this->cache->put('after', 3);
+        self::assertSame(3, (new FileCache($this->cacheDir))->get('after'));
     }
 
     public function test_commit_without_begin_is_noop(): void

@@ -339,7 +339,7 @@ trait CacheableTrait
     }
 
     /**
-     * @param list<mixed> $args
+     * @param array<array-key, mixed> $args
      */
     private function hashArgs(array $args): string
     {
@@ -348,8 +348,9 @@ trait CacheableTrait
         }
 
         if (count($args) === 1) {
+            // A named argument of a variadic method has its name as the key.
             /** @var mixed $first */
-            $first = $args[0];
+            $first = $args[0] ?? null;
             if (is_int($first) || is_string($first)) {
                 return (string) $first;
             }

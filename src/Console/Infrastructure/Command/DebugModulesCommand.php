@@ -97,6 +97,7 @@ final class DebugModulesCommand extends Command
                 $this->getFacade()->scannedModulePaths(),
                 $this->getFacade()->unscannedModulePaths(),
                 $namespaceFilter === '' ? '' : ModuleSuggestions::for($namespaceFilter, $this->getFacade()->findAllAppModules()),
+                $filter === '' ? $this->getFacade()->findUndiscoveredFacadeFiles() : [],
             );
             $output->writeln('');
             return Command::SUCCESS;

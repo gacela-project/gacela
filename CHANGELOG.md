@@ -56,6 +56,7 @@
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
 - `debug:graph <module>` shows what the module uses and who uses it, and `--check` fails on a cycle that it is in. It looked at the matched modules only, so it showed no dependency and passed the cycle. A name that matches no module fails `--check` too, and `--rules` works with a name. Write a baseline for `--compare-to` again when you made it with a name
+- `cache:warm` names a Facade that stops with a PHP error, such as a syntax error or a missing parent class, with its line. So do `list:modules`, `debug:modules` and `debug:graph` when they find no module. `cache:warm` reported success, the others "No modules found". A syntax error makes `cache:warm` and `doctor` exit with 1, except in the namespaces of tests
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
 
 #### Code generation

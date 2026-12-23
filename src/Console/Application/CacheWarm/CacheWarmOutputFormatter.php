@@ -57,6 +57,12 @@ final class CacheWarmOutputFormatter
         $this->output->writeln('');
     }
 
+    public function writeFacadeNotLoaded(string $description): void
+    {
+        $this->output->writeln(sprintf('<fg=red>✗ Not warmed:</> %s', $description));
+        $this->output->writeln('');
+    }
+
     public function writeModuleName(string $moduleName): void
     {
         $this->output->writeln(sprintf('<comment>Processing:</> %s', $moduleName));

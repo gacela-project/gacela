@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\ClassLoading;
 
+use ParseError;
 use Throwable;
 
 use function sprintf;
@@ -13,9 +14,28 @@ final class ClassLoadFailures
     /** @var array<string, string> Survives framework resets because PHP cannot unload these failed declarations before the process ends. */
     private static array $definedFailures = [];
 
+    /** @var array<string, true> the ones among them that PHP could not parse, by the same key */
+    private static array $syntaxErrors = [];
+
+    private static bool $haveHappened = false;
+
     public static function reasonFor(string $className): ?string
     {
         return self::$definedFailures[strtolower($className)] ?? null;
+    }
+
+    public static function isSyntaxError(string $className): bool
+    {
+        return isset(self::$syntaxErrors[strtolower($className)]);
+    }
+
+    /**
+     * Whether any class of a search has failed to load, so that a project where
+     * none does need not be searched for them.
+     */
+    public static function haveHappened(): bool
+    {
+        return self::$haveHappened;
     }
 
     /**
@@ -24,12 +44,17 @@ final class ClassLoadFailures
      */
     public static function capture(string $className, Throwable $error, string $realPath): void
     {
+        self::$haveHappened = true;
+
         if (class_exists($className, false)
             || interface_exists($className, false)
             || trait_exists($className, false)
             || !ScannedClass::canBeLoaded($className, $realPath)
         ) {
             self::$definedFailures[strtolower($className)] = self::describe($error);
+            if ($error instanceof ParseError) {
+                self::$syntaxErrors[strtolower($className)] = true;
+            }
         }
     }
 

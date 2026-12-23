@@ -8,6 +8,7 @@ use Gacela\Console\Application\Doctor\Check\UndiscoveredFacadeCheck;
 use Gacela\Console\Application\Doctor\CheckStatus;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFile;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeProblem;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class UndiscoveredFacadeCheckTest extends TestCase
@@ -83,11 +84,34 @@ final class UndiscoveredFacadeCheckTest extends TestCase
         $result = (new UndiscoveredFacadeCheck([$this->notLoadable(), $this->notAFacade()]))->run();
 
         self::assertSame(
-            'for the unloadable ones check the psr-4 prefix and `composer dump-autoload`; '
-            . 'for the rest extend AbstractFacade, or rename the class if it was never meant to be a module',
+            'no reason on the line: check the psr-4 prefix covers the directory and the namespace declaration '
+            . 'matches the path, then `composer dump-autoload`; '
+            . 'no AbstractFacade: extend AbstractFacade, or rename the class if it was never meant to be a module',
             $result->remediation,
         );
         self::assertCount(2, $result->details);
+    }
+
+    /**
+     * It is wrong whatever the class was meant to be, unless a test keeps it so.
+     */
+    #[TestWith([UndiscoveredFacadeProblem::SyntaxError, false, CheckStatus::Error, 'fix it in that file'])]
+    #[TestWith([UndiscoveredFacadeProblem::SyntaxError, true, CheckStatus::Warn, 'fix it in that file'])]
+    #[TestWith([UndiscoveredFacadeProblem::Failed, false, CheckStatus::Warn, 'fix it in that file'])]
+    #[TestWith([UndiscoveredFacadeProblem::DeclaresOthers, false, CheckStatus::Warn, 'give the class and its file the same name'])]
+    public function test_only_a_file_that_php_cannot_parse_is_an_error(
+        UndiscoveredFacadeProblem $problem,
+        bool $isInTests,
+        CheckStatus $status,
+        string $remediation,
+    ): void {
+        $result = (new UndiscoveredFacadeCheck([
+            new UndiscoveredFacadeFile('/app/BlogFacade.php', 'App\\BlogFacade', $problem, 'the reason in BlogFacade.php:3', $isInTests),
+        ]))->run();
+
+        self::assertSame($status, $result->status);
+        self::assertSame(['App\\BlogFacade — php cannot load this class: the reason in BlogFacade.php:3 (/app/BlogFacade.php)'], $result->details);
+        self::assertSame($remediation, $result->remediation);
     }
 
     private function notLoadable(): UndiscoveredFacadeFile

@@ -217,6 +217,7 @@ final class ConsoleFactory extends AbstractFactory
         return new UndiscoveredFacadeFinder(
             $this->createModuleScanIterator(),
             $this->facadeSuffixes(),
+            ComposerPackage::devPrefixesOf($this->rootComposerJson()),
         );
     }
 
@@ -537,10 +538,15 @@ final class ConsoleFactory extends AbstractFactory
      */
     private function rootPsr4Prefixes(): array
     {
-        $rootDir = Config::getInstance()->getAppRootDir();
-        $decoded = JsonFile::decode($rootDir . DIRECTORY_SEPARATOR . 'composer.json');
+        return ComposerPackage::psr4PrefixesOf($this->rootComposerJson());
+    }
 
-        return $decoded === null ? [] : ComposerPackage::psr4PrefixesOf($decoded);
+    /**
+     * @return array<array-key, mixed> empty without a readable composer.json
+     */
+    private function rootComposerJson(): array
+    {
+        return JsonFile::decode(Config::getInstance()->getAppRootDir() . DIRECTORY_SEPARATOR . 'composer.json') ?? [];
     }
 
     private function createFileContentIo(): FileContentIoInterface

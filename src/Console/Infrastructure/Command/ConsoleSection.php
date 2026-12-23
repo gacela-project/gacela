@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Gacela\Console\Infrastructure\Command;
 
 use Composer\Autoload\ClassLoader;
+use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFile;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_filter;
 use function count;
 use function implode;
 use function pathinfo;
@@ -72,6 +74,7 @@ final class ConsoleSection
      * @param list<string> $scannedPaths
      * @param list<string> $unscannedPaths configured entries that are not directories
      * @param string $suggestions what {@see ModuleSuggestions} answered for the filter
+     * @param list<UndiscoveredFacadeFile> $undiscovered the files named like a Facade, asked for without a filter
      */
     public static function noModulesFound(
         OutputInterface $output,
@@ -80,6 +83,7 @@ final class ConsoleSection
         array $scannedPaths = [],
         array $unscannedPaths = [],
         string $suggestions = '',
+        array $undiscovered = [],
     ): void {
         if ($filter !== '') {
             $output->writeln(sprintf('%s<comment>No modules match filter "%s".</comment>', $indent, $filter));
@@ -94,6 +98,16 @@ final class ConsoleSection
 
         $output->writeln(sprintf('%s<comment>No modules found.</comment>', $indent));
         self::writeScannedPaths($output, $indent, $scannedPaths, $unscannedPaths);
+
+        $explained = array_filter($undiscovered, static fn (UndiscoveredFacadeFile $facade): bool => $facade->isExplained());
+        foreach ($explained as $facade) {
+            $output->writeln(sprintf('%s<fg=red>✗</> %s', $indent, $facade->describe()));
+        }
+
+        if ($explained !== []) {
+            return;
+        }
+
         $output->writeln(sprintf(
             '%sA module is found by its Facade: a class extending AbstractFacade, named after the file that'
             . ' declares it, and autoloadable. The suffix is not what decides it.'

@@ -113,8 +113,21 @@ final class ComposerPackage
     }
 
     /**
-     * `autoload-dev` is deliberately absent: it is not installed for a consumer,
-     * so an import reachable only from it cannot break a standalone install.
+     * The namespaces of the tests of a project.
+     *
+     * @param array<array-key, mixed> $decoded
+     *
+     * @return list<string>
+     */
+    public static function devPrefixesOf(array $decoded): array
+    {
+        return array_keys(self::prefixesOf($decoded['autoload-dev'] ?? null));
+    }
+
+    /**
+     * An import is held against `autoload` alone: `autoload-dev` is not installed
+     * for a consumer, so what is reachable only from it cannot break a standalone
+     * install.
      *
      * @return array<string, string>
      */

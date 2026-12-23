@@ -239,6 +239,7 @@ final class DebugGraphCommand extends Command
             $this->getFacade()->scannedModulePaths(),
             $this->getFacade()->unscannedModulePaths(),
             $filter === '' ? '' : ModuleSuggestions::for($filter, $modules),
+            $filter === '' ? $this->getFacade()->findUndiscoveredFacadeFiles() : [],
         );
     }
 

@@ -81,7 +81,7 @@ final class UndiscoveredFacadeFinderTest extends TestCase
      * it and nothing anywhere says why.
      */
     #[DataProvider('unloadableBodies')]
-    public function test_reports_the_php_error_and_location(string $body): void
+    public function test_reports_the_php_error_and_location(string $body, UndiscoveredFacadeProblem $problem): void
     {
         $namespace = 'Unloadable' . bin2hex(random_bytes(4));
         $path = $this->writeModuleFile('Broken', 'BrokenFacade', $namespace);
@@ -98,8 +98,8 @@ final class UndiscoveredFacadeFinderTest extends TestCase
         try {
             $found = $this->find($path);
             self::assertCount(1, $found);
-            self::assertSame(UndiscoveredFacadeProblem::NotLoadable, $found[0]->problem);
-            self::assertNotSame('', $found[0]->reason);
+            self::assertSame($problem, $found[0]->problem);
+            self::assertTrue($found[0]->isExplained());
             self::assertStringContainsString($realPath . ':3', $found[0]->reason);
             self::assertSame($found[0]->reason, $this->find($path)[0]->reason);
         } finally {
@@ -121,7 +121,7 @@ final class UndiscoveredFacadeFinderTest extends TestCase
         spl_autoload_register($autoload);
 
         try {
-            self::assertSame(UndiscoveredFacadeProblem::NotLoadable, $this->find($path)[0]->problem);
+            self::assertSame(UndiscoveredFacadeProblem::Failed, $this->find($path)[0]->problem);
             file_put_contents($path, '<?php namespace ' . $namespace . '; class BrokenFacade extends \\Gacela\\Framework\\AbstractFacade {}');
             self::assertSame([], $this->find($path));
             self::assertTrue(class_exists($class, false));
@@ -154,18 +154,18 @@ final class UndiscoveredFacadeFinderTest extends TestCase
 
         self::assertSame(1, $asked);
         self::assertCount(1, $found);
-        self::assertSame(UndiscoveredFacadeProblem::NotLoadable, $found[0]->problem);
+        self::assertSame(UndiscoveredFacadeProblem::DeclaresOthers, $found[0]->problem);
         self::assertSame('its file declares other classes, not this one', $found[0]->reason);
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, UndiscoveredFacadeProblem}>
      */
     public static function unloadableBodies(): iterable
     {
-        yield 'syntax error' => ['class BrokenFacade extends \\Gacela\\Framework\\AbstractFacade { public function x(): void { if ( } }'];
-        yield 'missing parent' => ['class BrokenFacade extends MissingParent {}'];
-        yield 'load-time type error' => ['strlen([]); class BrokenFacade extends \\Gacela\\Framework\\AbstractFacade {}'];
+        yield 'syntax error' => ['class BrokenFacade extends \\Gacela\\Framework\\AbstractFacade { public function x(): void { if ( } }', UndiscoveredFacadeProblem::SyntaxError];
+        yield 'missing parent' => ['class BrokenFacade extends MissingParent {}', UndiscoveredFacadeProblem::Failed];
+        yield 'load-time type error' => ['strlen([]); class BrokenFacade extends \\Gacela\\Framework\\AbstractFacade {}', UndiscoveredFacadeProblem::Failed];
     }
 
     public function test_reports_a_facade_php_cannot_load(): void

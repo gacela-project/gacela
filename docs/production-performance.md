@@ -30,7 +30,7 @@ vendor/bin/gacela cache:warm      # add --attributes to pre-scan #[ServiceMap], 
 vendor/bin/gacela cache:clear     # drop the caches (run before re-warming)
 ```
 
-Run `cache:warm` as a deploy step, after `composer install` and before traffic is routed to the new release.
+Run `cache:warm` as a deploy step, after `composer install` and before traffic is routed to the new release. It exits with `1` when a Factory, Config or Provider cannot be loaded, when a Facade has a syntax error, or when a cache file cannot be written. A Facade with a missing parent class is named and does not fail the run.
 
 `cache:warm` warms *one bootstrap*: the class-name cache file is keyed by the bootstrap's `projectNamespaces` and suffix types, so a deploy with several entrypoints that bootstrap differently runs it once per entrypoint — each writes its own file, and none answers for another.
 

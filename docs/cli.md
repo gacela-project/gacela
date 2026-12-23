@@ -1,6 +1,6 @@
 # CLI commands
 
-Gacela ships a console binary. In your project it is `vendor/bin/gacela` (or `<vendor-dir>/bin/gacela` when `config.vendor-dir` is set); run it with no arguments (or `list`) to see everything with its options.
+Gacela ships a console binary. It needs `symfony/console`: install it with `composer require symfony/console`. In your project it is `vendor/bin/gacela` (or `<vendor-dir>/bin/gacela` when `config.vendor-dir` is set); run it with no arguments (or `list`) to see everything with its options.
 
 ```bash
 vendor/bin/gacela               # list every command
@@ -60,7 +60,7 @@ Nothing ships for such a kind, so its stub is one you write: `stubs/gacela/expor
 
 | Command | What it does |
 |---|---|
-| `migrate:service-map` | Writes the `#[ServiceMap]` attribute the `gacela.serviceMapMissing` analysis reports as missing, for every class at once. Resolving a pillar accessor from its `@method` docblock is deprecated in 2.x and removed in 3.0, and the runtime notice only fires for accessors a run actually reaches, on a cold resolve, so a migration driven by notices covers the code paths your tests happen to execute. `--dry-run` reports what would change and writes nothing; an optional argument narrows to paths containing it. Only the attribute and, when missing, the import are added, the import in the sorted position `ordered_imports` expects; nothing else in the file moves, and running it twice changes nothing. A file is replaced only once its new content is fully written; a failed write leaves that file as it was |
+| `migrate:service-map` | Needs `nikic/php-parser` 5 as a dev dependency. Writes the `#[ServiceMap]` attribute the `gacela.serviceMapMissing` analysis reports as missing, for every class at once. Resolving a pillar accessor from its `@method` docblock is deprecated in 2.x and removed in 3.0, and the runtime notice only fires for accessors a run actually reaches, on a cold resolve, so a migration driven by notices covers the code paths your tests happen to execute. `--dry-run` reports what would change and writes nothing; an optional argument narrows to paths containing it. Only the attribute and, when missing, the import are added, the import in the sorted position `ordered_imports` expects; nothing else in the file moves, and running it twice changes nothing. A file is replaced only once its new content is fully written; a failed write leaves that file as it was |
 | `list:modules` | Renders every module found. `--detailed` for one block per module; `--json` for the whole inventory with every pillar, filter and all. Text output names configured paths that are not directories |
 | `debug:modules` | Dependency resolvability of every module pillar. `--detail` for every parameter rather than only the unresolvable ones; `--check` exits non-zero when the container cannot satisfy one, for CI; `--json` for the same report as a document |
 | `debug:module App/Blog` | One module: resolved classes, the ids its Provider declares with `#[Provides]`, the classes it exports as [public API](module-boundaries.md#what-a-module-exports), container bindings, dependency tree. `--tree` prints only the dependency tree; `--json` for a script |

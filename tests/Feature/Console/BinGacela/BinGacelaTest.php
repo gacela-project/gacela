@@ -36,8 +36,27 @@ final class BinGacelaTest extends TestCase
         [$exitCode, $stdout, $stderr] = $this->runBinGacela(autoloadStub: '<?php');
 
         self::assertSame(1, $exitCode, 'bin/gacela must exit 1 when symfony/console is not installed');
-        self::assertStringContainsString('gacela script failed', $stderr);
-        self::assertStringNotContainsString('gacela script failed', $stdout);
+        self::assertSame('gacela needs symfony/console. Install it: composer require symfony/console' . PHP_EOL, $stderr);
+        self::assertSame('', $stdout);
+    }
+
+    public function test_the_migration_names_the_package_to_install_when_the_parser_is_missing(): void
+    {
+        $autoload = var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true);
+        $stub = '<?php $loader = require ' . $autoload . ';' . <<<'PHP'
+            $loader->unregister();
+            spl_autoload_register(static function (string $class) use ($loader): void {
+                if (!str_starts_with($class, 'PhpParser\\')) {
+                    $loader->loadClass($class);
+                }
+            });
+            PHP;
+
+        [$exitCode, $stdout] = $this->runBinGacela($stub, arguments: ['migrate:service-map']);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('migrate:service-map needs nikic/php-parser 5 to read your code.', $stdout);
+        self::assertStringContainsString('composer require --dev "nikic/php-parser:^5.4"', $stdout);
     }
 
     public function test_it_exits_1_when_a_php_error_escapes_bootstrap(): void

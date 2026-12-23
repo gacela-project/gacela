@@ -6,7 +6,10 @@ This short guide shows how to add **Gacela** to a fresh PHP project and build yo
 
 ```bash
 composer require gacela-project/gacela
+composer require symfony/console
 ```
+
+The framework itself does not need `symfony/console`; the `vendor/bin/gacela` commands used below do.
 
 ## 2. Create the `gacela.php` bootstrap file
 

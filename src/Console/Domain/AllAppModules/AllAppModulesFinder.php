@@ -7,6 +7,7 @@ namespace Gacela\Console\Domain\AllAppModules;
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\AbstractFacade;
+use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
 use OuterIterator;
 use ReflectionClass;
 use SplFileInfo;
@@ -110,7 +111,12 @@ final class AllAppModulesFinder
         }
 
         try {
-            if (!class_exists($fullyQualifiedClassName)) {
+            // Through the memory of the resolver, under the name it uses. It asks
+            // for the pillars of a module next, and a second question would run
+            // a file without the class a second time.
+            if (!(new ClassValidator())->isClassNameValid('\\' . $fullyQualifiedClassName)
+                || !class_exists($fullyQualifiedClassName, false)
+            ) {
                 return null;
             }
         } catch (Throwable $throwable) {

@@ -9,6 +9,7 @@ use Gacela\Console\Application\Debug\ConstructorInspector;
 use Gacela\Console\Application\Debug\ParameterInspection;
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use ReflectionClass;
@@ -388,7 +389,8 @@ final class DebugModulesCommand extends Command
 
         $candidate = substr($facadeClass, 0, -strlen('Facade')) . $suffix;
 
-        return class_exists($candidate) ? $candidate : null;
+        // The resolver was here before, and remembers a file without the class.
+        return (new ClassValidator())->isClassNameValid('\\' . $candidate) && class_exists($candidate, false) ? $candidate : null;
     }
 
     private function writeHeader(OutputInterface $output, string $filter): void

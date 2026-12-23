@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\PublicApi;
 
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\StaticAnalysis\ModuleBoundary;
 use Gacela\StaticAnalysis\PublicApiSurface;
 use RecursiveDirectoryIterator;
@@ -101,8 +102,11 @@ final class ModulePublicApiScanner
             }
 
             $relative = substr($fileInfo->getPathname(), strlen($directory) + 1, -strlen('.php'));
+            $class = $namespace . '\\' . str_replace(DIRECTORY_SEPARATOR, '\\', $relative);
 
-            yield $namespace . '\\' . str_replace(DIRECTORY_SEPARATOR, '\\', $relative);
+            if (ScannedClass::canBeLoaded($class, (string) $fileInfo->getRealPath())) {
+                yield $class;
+            }
         }
     }
 

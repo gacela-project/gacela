@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`

@@ -86,8 +86,8 @@ final class ErrorSuggestionHelper
                 '  • Ensure the service class exists and is autoloadable',
 
             'config_error' => "\n\nTips:\n" .
-                "  • Check your gacela.php configuration file\n" .
-                "  • Ensure all configuration values are valid\n" .
+                "  • Run 'vendor/bin/gacela debug:config' to list every loaded key\n" .
+                "  • Check that a path given to addAppConfig() in gacela.php matches the file\n" .
                 '  • Review the documentation: https://gacela-project.com/docs/',
 
             default => '',

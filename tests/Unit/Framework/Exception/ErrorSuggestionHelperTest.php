@@ -175,8 +175,8 @@ final class ErrorSuggestionHelperTest extends TestCase
     public function test_add_helpful_tip_for_config_error(): void
     {
         $expected = "\n\nTips:\n"
-            . "  • Check your gacela.php configuration file\n"
-            . "  • Ensure all configuration values are valid\n"
+            . "  • Run 'vendor/bin/gacela debug:config' to list every loaded key\n"
+            . "  • Check that a path given to addAppConfig() in gacela.php matches the file\n"
             . '  • Review the documentation: https://gacela-project.com/docs/';
 
         self::assertSame($expected, ErrorSuggestionHelper::addHelpfulTip('config_error'));

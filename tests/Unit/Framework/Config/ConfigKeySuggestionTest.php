@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GacelaTest\Unit\Framework\Config;
 
+use Gacela\Framework\AbstractConfig;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Config\Config;
 use Gacela\Framework\Exception\ConfigException;
@@ -67,6 +68,49 @@ final class ConfigKeySuggestionTest extends TestCase
         $this->expectExceptionMessage("Did you mean?\n  - database");
 
         $read(Config::getInstance(), 'databse');
+    }
+
+    /**
+     * @param callable(Config, string): mixed $read
+     */
+    #[DataProvider('getters')]
+    public function test_a_key_read_directly_names_the_project_config(callable $read): void
+    {
+        $this->expectExceptionMessage('Could not find config key "databse" in "' . Config::class . '"');
+
+        $read(Config::getInstance(), 'databse');
+    }
+
+    #[DataProvider('moduleGetters')]
+    public function test_a_key_read_by_a_module_names_the_config_class_of_that_module(string $getter): void
+    {
+        $moduleConfig = new class() extends AbstractConfig {
+            public function read(string $getter, string $key): mixed
+            {
+                return $this->{$getter}($key);
+            }
+        };
+
+        $this->expectExceptionMessage('Could not find config key "databse" in "' . $moduleConfig::class . '"');
+
+        $moduleConfig->read($getter, 'databse');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function moduleGetters(): iterable
+    {
+        foreach (['get', 'getString', 'getInt', 'getFloat', 'getBool', 'getArray'] as $getter) {
+            yield $getter => [$getter];
+        }
+    }
+
+    public function test_a_missing_key_says_how_to_list_the_loaded_ones(): void
+    {
+        $this->expectExceptionMessage('vendor/bin/gacela debug:config');
+
+        Config::getInstance()->get('zzzzzzzzzz');
     }
 
     /**

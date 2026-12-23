@@ -40,7 +40,7 @@ final class BuilderExecutor
 
         ($this->properties->bindingsFn)(
             $builder,
-            array_merge($this->properties->externalServices ?? [], $externalServices)
+            array_replace($this->properties->externalServices ?? [], $externalServices)
         );
 
         return $builder;

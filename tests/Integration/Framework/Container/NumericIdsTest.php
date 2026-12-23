@@ -6,15 +6,22 @@ namespace GacelaTest\Integration\Framework\Container;
 
 use ArrayObject;
 use Closure;
+use Countable;
+use Gacela\Console\Infrastructure\Command\DoctorCommand;
+use Gacela\Console\Infrastructure\Command\ValidateConfigCommand;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Bootstrap\SetupGacela;
 use Gacela\Framework\Container\Container;
 use Gacela\Framework\Exception\AliasLoopException;
+use Gacela\Framework\Exception\ServiceNotFoundException;
 use Gacela\Framework\Gacela;
+use GacelaTest\Integration\Framework\Container\NumericIdsFixture\FromFile\Declared;
 use GacelaTest\Integration\Framework\Container\NumericIdsFixture\Page\PageFacade;
 use GacelaTest\Integration\Framework\Container\NumericIdsFixture\Page\PageProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
 
 use function iterator_to_array;
 
@@ -26,6 +33,7 @@ final class NumericIdsTest extends TestCase
 {
     protected function tearDown(): void
     {
+        Declared::$byTheTest = null;
         Gacela::resetCache();
     }
 
@@ -36,9 +44,8 @@ final class NumericIdsTest extends TestCase
     #[DataProvider('declarations')]
     public function test_an_id_can_be_a_numeric_string(Closure $declare, Closure $read, mixed $expected): void
     {
-        $container = $this->bootstrap($declare);
-
-        self::assertEquals($expected, $read($container));
+        self::assertEquals($expected, $read($this->bootstrap($declare)));
+        self::assertEquals($expected, $read($this->bootstrapFromTheFile($declare)));
     }
 
     /**
@@ -68,6 +75,22 @@ final class NumericIdsTest extends TestCase
             static fn (Container $container): array => iterator_to_array($container->tagged('404'), false),
             [$service()],
         ];
+        yield 'extension' => [
+            static fn (GacelaConfig $config): GacelaConfig => $config->addLazy('404', $service)->extendService(
+                '404',
+                static fn (ArrayObject $built): ArrayObject => new ArrayObject([...$built, 'extended']),
+            ),
+            $get,
+            new ArrayObject(['service', 'extended']),
+        ];
+        yield 'external service' => [
+            static function (GacelaConfig $config) use ($service): void {
+                $config->addExternalService('404', $service());
+                $config->addBinding('page', $config->getExternalService('404'));
+            },
+            static fn (Container $container): mixed => $container->get('page'),
+            $service(),
+        ];
         yield 'hook' => [
             static fn (GacelaConfig $config): GacelaConfig => $config->addLazy('404', $service)->afterResolving(
                 '404',
@@ -86,12 +109,16 @@ final class NumericIdsTest extends TestCase
     #[DataProvider('extensionsOfAProviderId')]
     public function test_an_id_a_provider_registers_can_be_extended(Closure $extend, string $id, string $own): void
     {
-        $this->bootstrap(static fn (GacelaConfig $config): mixed => $extend(
+        $declare = static fn (GacelaConfig $config): mixed => $extend(
             $config,
             $id,
             static fn (ArrayObject $service): ArrayObject => new ArrayObject([...$service, 'extended']),
-        ));
+        );
 
+        $this->bootstrap($declare);
+        self::assertSame([$own, 'extended'], (new PageFacade())->page($id)->getArrayCopy());
+
+        $this->bootstrapFromTheFile($declare);
         self::assertSame([$own, 'extended'], (new PageFacade())->page($id)->getArrayCopy());
     }
 
@@ -107,6 +134,44 @@ final class NumericIdsTest extends TestCase
         yield 'extendService() and #[Provides]' => [$everywhere, '501', 'provided'];
         yield 'extendProviderService() and set()' => [$oneProvider, '500', 'set'];
         yield 'extendProviderService() and #[Provides]' => [$oneProvider, '501', 'provided'];
+    }
+
+    /**
+     * @param Closure(): Command $command
+     */
+    #[DataProvider('commandsThatReadIds')]
+    public function test_a_command_that_reads_the_ids_does_not_stop(Closure $command): void
+    {
+        $this->bootstrapFromTheFile(static function (GacelaConfig $config): void {
+            $config->addBinding('404', ArrayObject::class);
+            $config->addLazy('405', static fn (): ArrayObject => new ArrayObject());
+            $config->extendService('405', static fn (ArrayObject $service): ArrayObject => $service);
+            $config->addHandlerRegistry(Countable::class, ['1' => ArrayObject::class]);
+            $config->addHandlerRegistry('408', ['1' => ArrayObject::class]);
+        });
+        $tester = new CommandTester($command());
+        $tester->execute([]);
+
+        self::assertStringNotContainsString('must be of type', $tester->getDisplay());
+    }
+
+    /**
+     * @return iterable<string, array{Closure(): Command}>
+     */
+    public static function commandsThatReadIds(): iterable
+    {
+        yield 'doctor' => [static fn (): Command => new DoctorCommand()];
+        yield 'validate:config' => [static fn (): Command => new ValidateConfigCommand()];
+    }
+
+    public function test_a_missing_service_is_compared_with_numeric_ids(): void
+    {
+        $this->bootstrap(static fn (GacelaConfig $config): GacelaConfig => $config->addBinding('404', ArrayObject::class));
+
+        $this->expectException(ServiceNotFoundException::class);
+        $this->expectExceptionMessage('404');
+
+        Gacela::getRequired('405');
     }
 
     public function test_a_contextual_binding_can_need_a_numeric_id(): void
@@ -153,6 +218,21 @@ final class NumericIdsTest extends TestCase
         yield 'aliases' => [static fn (GacelaConfig $config, string $id): GacelaConfig => $config->addAlias($id, 'page'), static fn (SetupGacela $setup): array => $setup->getAliases()];
         yield 'lazy services' => [static fn (GacelaConfig $config, string $id): GacelaConfig => $config->addLazy($id, $service), static fn (SetupGacela $setup): array => $setup->getLazyServices()];
         yield 'external services' => [static fn (GacelaConfig $config, string $id): GacelaConfig => $config->addExternalService($id, $service), static fn (SetupGacela $setup): array => $setup->externalServices()];
+    }
+
+    /**
+     * @param Closure(GacelaConfig): mixed $declare
+     */
+    private function bootstrapFromTheFile(Closure $declare): Container
+    {
+        // A closure as well, so the two sources have to be merged.
+        Declared::$byTheTest = $declare;
+        Gacela::bootstrap(__DIR__ . '/NumericIdsFixture/FromFile', static function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->addBinding('7', static fn (): ArrayObject => new ArrayObject(['from the closure']));
+        });
+
+        return Gacela::container();
     }
 
     /**

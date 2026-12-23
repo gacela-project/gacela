@@ -186,7 +186,8 @@ final class ValidateConfigCommand extends Command
                 count($bindings) === 1 ? '' : 's',
             );
 
-            foreach ($bindings as $key => $value) {
+            foreach ($bindings as $id => $value) {
+                $key = Container::idOfKey($id);
                 $findings[] = $this->inspectBinding($key, $value);
             }
         } catch (Throwable $throwable) {
@@ -238,7 +239,8 @@ final class ValidateConfigCommand extends Command
     {
         $findings = [];
 
-        foreach ($container->getBindings() as $key => $value) {
+        foreach ($container->getBindings() as $id => $value) {
+            $key = Container::idOfKey($id);
             if (!is_string($value)) {
                 if (is_callable($value)) {
                     $findings[] = ValidationFinding::info(

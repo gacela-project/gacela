@@ -6,6 +6,7 @@ namespace Gacela\Console\Application\Doctor\Check;
 
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Framework\Container\Container;
 
 use function class_exists;
 use function interface_exists;
@@ -57,7 +58,7 @@ final class HandlerRegistryCheck implements HealthCheck
             foreach ($handlers as $key => $handler) {
                 ++$checked;
 
-                $problem = $this->problemWith($handler, $contract, $key);
+                $problem = $this->problemWith($handler, Container::idOfKey($contract), $key);
                 if ($problem !== null) {
                     $problems[] = $problem;
                 }

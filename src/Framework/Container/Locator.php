@@ -148,7 +148,7 @@ final class Locator implements LocatorInterface
         $services = $this->container->getRegisteredServices();
         $bindingKeys = array_keys($this->container->getBindings());
 
-        return array_keys(array_flip([...$services, ...$bindingKeys]));
+        return array_map(strval(...), array_keys(array_flip([...$services, ...$bindingKeys])));
     }
 
     /**

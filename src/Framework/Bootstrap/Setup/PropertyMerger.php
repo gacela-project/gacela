@@ -48,7 +48,7 @@ final class PropertyMerger
     public function mergeExternalServices(array $list): void
     {
         $current = $this->setup->externalServices();
-        $this->setup->setExternalServices(array_merge($current, $list));
+        $this->setup->setExternalServices(array_replace($current, $list));
     }
 
     /**
@@ -172,7 +172,7 @@ final class PropertyMerger
     public function mergeFactories(array $list): void
     {
         $current = $this->setup->getFactories();
-        $this->setup->setFactories(array_merge($current, $list));
+        $this->setup->setFactories(array_replace($current, $list));
     }
 
     /**
@@ -181,7 +181,7 @@ final class PropertyMerger
     public function mergeProtectedServices(array $list): void
     {
         $current = $this->setup->getProtectedServices();
-        $this->setup->setProtectedServices(array_merge($current, $list));
+        $this->setup->setProtectedServices(array_replace($current, $list));
     }
 
     /**
@@ -190,7 +190,7 @@ final class PropertyMerger
     public function mergeAliases(array $list): void
     {
         $current = $this->setup->getAliases();
-        $this->setup->setAliases(array_merge($current, $list));
+        $this->setup->setAliases(array_replace($current, $list));
     }
 
     /**
@@ -317,7 +317,7 @@ final class PropertyMerger
     public function mergeLazyServices(array $list): void
     {
         $current = $this->setup->getLazyServices();
-        $this->setup->setLazyServices(array_merge($current, $list));
+        $this->setup->setLazyServices(array_replace($current, $list));
     }
 
     /**

@@ -763,6 +763,17 @@ final class Container implements ContainerInterface
     }
 
     /**
+     * PHP stores an array key such as `'404'` as the int `404`, and every id
+     * declared in `gacela.php` is an array key first.
+     *
+     * @internal
+     */
+    public static function idOfKey(string|int $key): string
+    {
+        return (string) $key;
+    }
+
+    /**
      * The `#[AsListener]` members of the bootstrapped application.
      *
      * @internal read by the dispatcher on the first application event
@@ -948,27 +959,31 @@ final class Container implements ContainerInterface
         $container->attributeTagsRoot = $container;
 
         foreach (array_keys($bindings) as $id) {
-            self::notifyBindingRegistered($id, $announce);
+            self::notifyBindingRegistered(self::idOfKey($id), $announce);
         }
 
-        foreach ($containerConfig->getFactories() as $id => $factory) {
+        foreach ($containerConfig->getFactories() as $key => $factory) {
+            $id = self::idOfKey($key);
             $container->set($id, $container->factory($factory));
             self::notifyBindingRegistered($id, $announce);
         }
 
-        foreach ($containerConfig->getProtectedServices() as $id => $service) {
+        foreach ($containerConfig->getProtectedServices() as $key => $service) {
+            $id = self::idOfKey($key);
             $container->set($id, $container->protect($service));
             self::notifyBindingRegistered($id, $announce);
         }
 
-        foreach ((new AliasMap($containerConfig->getAliases()))->resolved() as $alias => $id) {
+        foreach ((new AliasMap($containerConfig->getAliases()))->resolved() as $key => $id) {
+            $alias = self::idOfKey($key);
             $container->alias($alias, $id);
             self::notifyBindingRegistered($alias, $announce);
         }
 
         foreach ($containerConfig->getContextualBindings() as $concrete => $needs) {
             /** @var mixed $implementation */
-            foreach ($needs as $abstract => $implementation) {
+            foreach ($needs as $key => $implementation) {
+                $abstract = self::idOfKey($key);
                 /** @var class-string $concrete */
                 $container->when($concrete)->needs($abstract)->give($implementation);
                 self::notifyBindingRegistered($abstract, $announce);
@@ -977,7 +992,7 @@ final class Container implements ContainerInterface
 
         foreach ($containerConfig->getHandlerRegistries() as $registryKey => $handlers) {
             $container->set(
-                $registryKey,
+                self::idOfKey($registryKey),
                 static fn (): LazyHandlerRegistry => new LazyHandlerRegistry($handlers, $container),
             );
         }
@@ -985,12 +1000,13 @@ final class Container implements ContainerInterface
         // After the ids they name are registered, so a tagged binding is already
         // resolvable; before lazy services only because tagging never resolves.
         foreach ($containerConfig->getTags() as $tag => $ids) {
-            $container->tag($ids, $tag);
+            $container->tag($ids, self::idOfKey($tag));
         }
 
         $container->afterResolvingHooks = $containerConfig->getAfterResolvingCallbacks();
 
-        foreach ($containerConfig->getLazyServices() as $id => $lazyFactory) {
+        foreach ($containerConfig->getLazyServices() as $key => $lazyFactory) {
+            $id = self::idOfKey($key);
             $container->set($id, $container->factory(static fn (): mixed => $lazyFactory($container)));
             self::notifyBindingRegistered($id, $announce);
         }
@@ -1078,7 +1094,8 @@ final class Container implements ContainerInterface
             return;
         }
 
-        foreach ($this->afterResolvingHooks as $hookId => $callbacks) {
+        foreach ($this->afterResolvingHooks as $key => $callbacks) {
+            $hookId = self::idOfKey($key);
             if ($hookId !== $id && !$instance instanceof $hookId) {
                 continue;
             }

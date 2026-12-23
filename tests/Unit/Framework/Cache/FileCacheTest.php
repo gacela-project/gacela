@@ -8,6 +8,7 @@ use Gacela\Framework\Cache\CacheFilePath;
 use Gacela\Framework\Cache\FileCache;
 use Gacela\Framework\Cache\FileCacheStats;
 use GacelaTest\Feature\Util\DirectoryUtil;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -516,6 +517,37 @@ final class FileCacheTest extends TestCase
 
         self::assertSame(10, $fresh->get('x'));
         self::assertSame(20, $fresh->get('y'));
+    }
+
+    /**
+     * PHP stores `'2024'` as an int array key. It stopped the commit, and every
+     * entry after it was lost.
+     */
+    #[DataProvider('commitPaths')]
+    public function test_batch_commit_persists_a_numeric_key_and_the_entries_after_it(bool $lockable): void
+    {
+        if (!$lockable) {
+            mkdir($this->cacheDir . DIRECTORY_SEPARATOR . '.gacela-filecache.lock');
+        }
+
+        $this->cache->beginBatch();
+        $this->cache->put('2024', 'year');
+        $this->cache->put('after', 'kept');
+        $this->cache->commitBatch();
+
+        $fresh = new FileCache($this->cacheDir);
+
+        self::assertSame('year', $fresh->get('2024'));
+        self::assertSame('kept', $fresh->get('after'));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function commitPaths(): iterable
+    {
+        yield 'under the lock' => [true];
+        yield 'without a lock file' => [false];
     }
 
     /**

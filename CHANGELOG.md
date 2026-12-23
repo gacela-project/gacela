@@ -26,6 +26,8 @@
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
 - A second bootstrap in one process finds config files added since the first
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
+- An id in `gacela.php` can be a numeric string, such as `addLazy('404', ...)`. PHP turns it into an int array key, and the bootstrap stopped with a `TypeError`. Merging two config files also renumbered such ids. `loadDefinitions()` still refuses one, as it takes a number for a list
+- `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there, and the entries after it were lost
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
 - `migrate:service-map` writes files that load. It broke a file with another class named `ServiceMap`, or with `namespace App` and `{` on separate lines, and in a file without a namespace it wrote an attribute that nobody reads. It also adds no second attribute when `method` is a constant of the class
 - `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, and then every command that looks for modules stopped

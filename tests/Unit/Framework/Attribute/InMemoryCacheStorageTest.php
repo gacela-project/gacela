@@ -68,4 +68,20 @@ final class InMemoryCacheStorageTest extends TestCase
         self::assertSame('fallback', $storage->get('brief', 'fallback'));
         self::assertTrue($storage->has('forever'));
     }
+
+    public function test_a_numeric_key_does_not_stop_a_deletion_by_prefix(): void
+    {
+        $storage = new InMemoryCacheStorage();
+        $storage->set('2024', 'year', 0);
+        $storage->set('report:1', 'first', 0);
+
+        $storage->deleteByPrefix('report:');
+
+        self::assertTrue($storage->has('2024'));
+        self::assertFalse($storage->has('report:1'));
+
+        $storage->deleteByPrefix('20');
+
+        self::assertFalse($storage->has('2024'));
+    }
 }

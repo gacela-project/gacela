@@ -7,7 +7,9 @@ namespace Gacela\Framework\Attribute;
 use Gacela\Framework\Cache\CacheExpiry;
 
 use function array_keys;
+use function array_map;
 use function str_starts_with;
+use function strval;
 use function time;
 
 final class InMemoryCacheStorage implements CacheStorageInterface
@@ -61,7 +63,7 @@ final class InMemoryCacheStorage implements CacheStorageInterface
 
     public function deleteByPrefix(string $prefix): void
     {
-        foreach (array_keys($this->cache) as $key) {
+        foreach (array_map(strval(...), array_keys($this->cache)) as $key) {
             if (str_starts_with($key, $prefix)) {
                 unset($this->cache[$key]);
             }

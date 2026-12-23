@@ -6,6 +6,7 @@ namespace Gacela\Framework\Bootstrap\Setup;
 
 use Closure;
 use Gacela\Framework\Bootstrap\SetupGacela;
+use Gacela\Framework\Container\Container;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 
 /**
@@ -112,7 +113,7 @@ final class SetupMerger
     {
         if ($other->isPropertyChanged(SetupGacela::servicesToExtend)) {
             foreach ($other->getServicesToExtend() as $serviceId => $otherServiceToExtend) {
-                $this->original->addServicesToExtend($serviceId, $otherServiceToExtend);
+                $this->original->addServicesToExtend(Container::idOfKey($serviceId), $otherServiceToExtend);
             }
         }
     }

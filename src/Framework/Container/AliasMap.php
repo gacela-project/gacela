@@ -7,6 +7,8 @@ namespace Gacela\Framework\Container;
 use Gacela\Framework\Exception\AliasLoopException;
 
 use function array_keys;
+use function array_map;
+use function strval;
 
 final readonly class AliasMap
 {
@@ -23,7 +25,7 @@ final readonly class AliasMap
     public function resolved(): array
     {
         $resolved = [];
-        foreach (array_keys($this->aliases) as $alias) {
+        foreach (array_map(strval(...), array_keys($this->aliases)) as $alias) {
             $resolved[$alias] = $this->targetOf($alias);
         }
 
@@ -35,7 +37,7 @@ final readonly class AliasMap
         $seen = [];
         while (isset($this->aliases[$alias])) {
             if (isset($seen[$alias])) {
-                throw AliasLoopException::detected([...array_keys($seen), $alias]);
+                throw AliasLoopException::detected([...array_map(strval(...), array_keys($seen)), $alias]);
             }
 
             $seen[$alias] = true;

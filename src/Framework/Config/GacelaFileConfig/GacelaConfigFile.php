@@ -118,7 +118,8 @@ final class GacelaConfigFile implements GacelaConfigFileInterface
         // Either side asking for it is enough: a trusted file would ignore the
         // sources the other side asked to be checked.
         $new->warmedConfigCacheVerified = $this->warmedConfigCacheVerified || $other->isWarmedConfigCacheVerified();
-        $new->bindings = [...$this->bindings, ...$other->getBindings()];
+        // Not a spread, which would renumber an id such as '404'.
+        $new->bindings = array_replace($this->bindings, $other->getBindings());
         // Every kind either side declared, not the four that used to be the
         // only ones: a project-declared kind pushed in through setSuffixTypes()
         // did not survive a merge, which made it unusable in a gacela.php that

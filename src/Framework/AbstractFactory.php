@@ -339,7 +339,8 @@ abstract class AbstractFactory
     {
         $parent = $this->appContainer();
 
-        foreach (Config::getInstance()->getSetupGacela()->getServicesToExtend() as $id => $extensions) {
+        foreach (Config::getInstance()->getSetupGacela()->getServicesToExtend() as $key => $extensions) {
+            $id = Container::idOfKey($key);
             if ($parent->provides($id)) {
                 continue;
             }
@@ -365,9 +366,9 @@ abstract class AbstractFactory
     {
         $byId = Config::getInstance()->getSetupGacela()->getProviderServicesToExtend()[$providerClass] ?? [];
 
-        foreach ($byId as $id => $extensions) {
+        foreach ($byId as $key => $extensions) {
             foreach ($extensions as $extension) {
-                $scope->extend($id, $extension);
+                $scope->extend(Container::idOfKey($key), $extension);
             }
         }
     }

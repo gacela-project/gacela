@@ -52,6 +52,7 @@
 - A file named like a Facade or an event that holds other classes and was loaded before no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class"
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
+- `debug:graph <module>` shows what the module uses and who uses it, and `--check` fails on a cycle that it is in. It looked at the matched modules only, so it showed no dependency and passed the cycle. A name that matches no module fails `--check` too, and `--rules` works with a name. Write a baseline for `--compare-to` again when you made it with a name
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
 
 #### Code generation

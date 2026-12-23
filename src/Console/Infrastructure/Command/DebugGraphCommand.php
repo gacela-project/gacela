@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Gacela\Console\Infrastructure\Command;
 
 use Gacela\Console\ConsoleFacade;
+use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\ModuleGraph\CycleAllowList;
 use Gacela\Console\Domain\ModuleGraph\CycleCheckResult;
 use Gacela\Console\Domain\ModuleGraph\MalformedCycleAllowListException;
+use Gacela\Console\Domain\ModuleGraph\ModuleNeighbourhood;
 use Gacela\Console\Domain\ModuleGraph\ModuleRuleCheckResult;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
@@ -45,7 +47,7 @@ final class DebugGraphCommand extends Command
     {
         $this->setName('debug:graph')
             ->setDescription('Show the module dependency graph (which module imports which)')
-            ->addArgument('filter', InputArgument::OPTIONAL, 'Only include modules matching this filter', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
+            ->addArgument('filter', InputArgument::OPTIONAL, 'A module name (or a part of it): show what it uses and who uses it', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'Output format: text, mermaid, graphviz, or json', 'text')
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Shorthand for --format=json')
             ->addOption('compare-to', 'c', InputOption::VALUE_REQUIRED, 'Path to a JSON graph (from --format=json) to diff the current graph against')
@@ -65,7 +67,7 @@ final class DebugGraphCommand extends Command
         }
 
         $filter = ConsoleInput::argument($input, 'filter');
-        $graph = $this->getFacade()->buildModuleGraph($filter);
+        $modules = $this->getFacade()->findAllAppModules();
 
         $compareTo = ConsoleInput::option($input, 'compare-to');
         if ($compareTo !== '') {
@@ -95,11 +97,11 @@ final class DebugGraphCommand extends Command
                 return self::FAILURE;
             }
 
-            return $this->writeDiff($compareTo, $graph, $output);
+            return $this->writeDiff($compareTo, $modules, $filter, $output);
         }
 
         if ($input->getOption('check') === true) {
-            return $this->check($graph, $filter, $format, $input, $output);
+            return $this->check($modules, $filter, $format, $input, $output);
         }
 
         // Both files are only read by --check, and a CI job that passes one
@@ -119,15 +121,9 @@ final class DebugGraphCommand extends Command
             return self::FAILURE;
         }
 
+        $graph = $this->getFacade()->buildModuleGraph($filter, $modules);
         if ($graph === [] && $format === 'text') {
-            ConsoleSection::noModulesFound(
-                $output,
-                $filter,
-                '',
-                $this->getFacade()->scannedModulePaths(),
-                $this->getFacade()->unscannedModulePaths(),
-                $filter === '' ? '' : ModuleSuggestions::for($filter, $this->getFacade()->findAllAppModules()),
-            );
+            $this->writeNoModulesFound($filter, $modules, $output);
 
             return self::SUCCESS;
         }
@@ -144,10 +140,11 @@ final class DebugGraphCommand extends Command
      * "no comment to post". A missing or unparseable baseline is a setup error,
      * not a graph change, so it fails loudly instead of reporting no changes.
      *
-     * @param array<string, list<string>> $graph
+     * @param list<AppModule> $modules
      */
-    private function writeDiff(string $baselinePath, array $graph, OutputInterface $output): int
+    private function writeDiff(string $baselinePath, array $modules, string $filter, OutputInterface $output): int
     {
+        $graph = $this->getFacade()->buildModuleGraph($filter, $modules);
         /** @var array<string, list<string>>|null $base */
         $base = $this->readJsonFile($baselinePath, 'graph to compare to', $output);
         if ($base === null) {
@@ -155,6 +152,10 @@ final class DebugGraphCommand extends Command
         }
 
         $diff = $this->getFacade()->diffModuleGraph($base, $graph);
+        if ($filter !== '') {
+            $diff = ModuleNeighbourhood::of($filter, $modules)->diff($diff, $filter);
+        }
+
         if (!$diff->hasChanges()) {
             return self::SUCCESS;
         }
@@ -174,15 +175,20 @@ final class DebugGraphCommand extends Command
      * the check is still watching. A module rule about a module nobody has any
      * more reads exactly the same way.
      *
-     * @param array<string, list<string>> $graph
+     * Cycles are looked for in the graph of every module: one that a filtered
+     * module is in goes through modules that the filter leaves out.
+     *
+     * @param list<AppModule> $modules
      */
-    private function check(array $graph, string $filter, string $format, InputInterface $input, OutputInterface $output): int
+    private function check(array $modules, string $filter, string $format, InputInterface $input, OutputInterface $output): int
     {
-        $rulesPath = ConsoleInput::option($input, 'rules');
-        if ($rulesPath !== '' && $filter !== '') {
-            $output->writeln(
-                '<error>--rules cannot be combined with a filter: in a narrowed graph, a rule about a filtered-out module is indistinguishable from a rule about a module that no longer exists.</error>',
-            );
+        $asked = ModuleNeighbourhood::of($filter, $modules);
+        if ($filter !== '' && $asked->isEmpty()) {
+            if ($format === 'json') {
+                $output->writeln(json_encode(['error' => sprintf('No modules match filter "%s"', $filter)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            } else {
+                $this->writeNoModulesFound($filter, $modules, $output);
+            }
 
             return self::FAILURE;
         }
@@ -192,14 +198,24 @@ final class DebugGraphCommand extends Command
             return self::FAILURE;
         }
 
-        $rules = $this->readRuleSet($rulesPath, $output);
+        $rules = $this->readRuleSet(ConsoleInput::option($input, 'rules'), $output);
         if (!$rules instanceof ModuleRuleSet) {
             return self::FAILURE;
         }
 
+        $graph = $this->getFacade()->buildModuleGraph('', $modules);
         $cycles = $this->getFacade()->detectModuleCycles($graph);
         $cycleResult = $allowList->check($cycles);
         $ruleResult = $this->getFacade()->checkModuleRules($graph, $rules);
+        if ($filter !== '') {
+            $cycles = $asked->cycles($cycles);
+            $cycleResult = new CycleCheckResult(
+                $asked->cycles($cycleResult->undeclaredCycles),
+                $asked->cycles($cycleResult->staleAllowances),
+            );
+            // A rule for a namespace without a module says nothing about this one.
+            $ruleResult = new ModuleRuleCheckResult($asked->violations($ruleResult->violations), []);
+        }
 
         if ($format === 'json') {
             $output->writeln($this->checkReportAsJson($cycleResult, $ruleResult));
@@ -209,6 +225,21 @@ final class DebugGraphCommand extends Command
         }
 
         return $cycleResult->isClean() && $ruleResult->isClean() ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * @param list<AppModule> $modules
+     */
+    private function writeNoModulesFound(string $filter, array $modules, OutputInterface $output): void
+    {
+        ConsoleSection::noModulesFound(
+            $output,
+            $filter,
+            '',
+            $this->getFacade()->scannedModulePaths(),
+            $this->getFacade()->unscannedModulePaths(),
+            $filter === '' ? '' : ModuleSuggestions::for($filter, $modules),
+        );
     }
 
     /**

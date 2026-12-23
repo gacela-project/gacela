@@ -58,7 +58,7 @@ Run these before you say a change is done. Each answers "is this right?" in one 
 
 ```bash
 vendor/bin/gacela doctor --only-problems   # wiring, config, cache and module health; exit 1 on errors
-vendor/bin/gacela debug:graph --check      # fails on a module dependency cycle
+vendor/bin/gacela debug:graph --check      # fails on a module dependency cycle; with a module name instead: what it uses, who uses it
 vendor/bin/gacela list:modules --json      # every module and its pillars, machine-readable
 vendor/bin/gacela debug:module App/Billing # one module: resolved pillars, provided ids, public API
 vendor/bin/gacela debug:plugins            # plugin stacks, tags and #[AsListener] methods, with where each is declared

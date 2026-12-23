@@ -7,6 +7,7 @@ namespace GacelaTest\Feature\Console\DebugGraphRules;
 use Gacela\Console\Infrastructure\Command\DebugGraphCommand;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Gacela;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -121,19 +122,32 @@ final class DebugGraphRulesTest extends TestCase
     }
 
     /**
-     * A filtered graph cannot tell a stale rule from a module the filter
-     * removed, so the two are not allowed to look alike.
+     * From either end: the module that must not depend, and the one that must
+     * not be depended on.
      */
-    public function test_rules_cannot_be_combined_with_a_filter(): void
+    #[TestWith(['Payment'])]
+    #[TestWith(['Admin'])]
+    public function test_with_a_module_name_the_rules_about_it_apply(string $module): void
     {
         $rules = $this->writeRules([
             ['from' => self::PAYMENT, 'deny' => [self::ADMIN], 'reason' => 'reviewed'],
         ]);
 
-        $exitCode = $this->command->execute(['--check' => true, '--rules' => $rules, 'filter' => 'Payment']);
+        $exitCode = $this->command->execute(['--check' => true, '--rules' => $rules, 'filter' => $module]);
 
         self::assertSame(1, $exitCode);
-        self::assertStringContainsString('--rules cannot be combined with a filter', $this->command->getDisplay());
+        self::assertStringContainsString(self::PAYMENT . ' -> ' . self::ADMIN, $this->command->getDisplay());
+    }
+
+    public function test_with_a_module_name_a_rule_that_governs_nothing_is_not_its_problem(): void
+    {
+        $rules = $this->writeRules([
+            ['from' => 'App\\Gone', 'deny' => [self::ADMIN], 'reason' => 'this module was deleted long ago'],
+        ]);
+
+        $exitCode = $this->command->execute(['--check' => true, '--rules' => $rules, 'filter' => 'Payment']);
+
+        self::assertSame(0, $exitCode, $this->command->getDisplay());
     }
 
     /**

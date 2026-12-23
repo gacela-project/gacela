@@ -71,6 +71,7 @@
 
 - Without a psr-4 mapping, `make:module` shows the `composer.json` entry to add. A mapping in `autoload-dev` alone is enough now
 - `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, which stopped every command that looks for modules
+- `make:module --with-tests` says when a plain `phpunit` leaves out the directory of the new test, and how to run it
 - `dto:generate` writes a class that loads for a shape named `PublicApi` or `MissingDtoPropertyException`
 - `migrate:service-map` writes an attribute that works when `{` is on the line below the namespace, when there is no namespace, and beside another class named `ServiceMap`. It adds no second one when `method` is a constant of the class
 

@@ -16,6 +16,7 @@ use Symfony\Component\Console\Input\InputOption;
 
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function dirname;
 use function implode;
 use function in_array;
 use function sprintf;
@@ -29,6 +30,8 @@ final class MakeModuleCommand extends Command
     use ServiceResolverAwareTrait;
 
     private const TEMPLATES = ['basic', 'service', 'minimal'];
+
+    private const TESTS_DIRECTORY = 'Tests';
 
     protected function configure(): void
     {
@@ -141,6 +144,7 @@ final class MakeModuleCommand extends Command
         }
 
         $facadePath = null;
+        $testDirectory = null;
         foreach ($files as [$filename, $subDirectory]) {
             $fullPath = match ($template) {
                 'service' => $this->getFacade()->generateServiceFileContent($commandArguments, $filename, $shortName, $subDirectory),
@@ -150,12 +154,35 @@ final class MakeModuleCommand extends Command
 
             $output->writeln(sprintf("> Path '%s' created successfully", $fullPath));
             $facadePath ??= $fullPath;
+            if ($subDirectory === self::TESTS_DIRECTORY) {
+                $testDirectory = dirname($fullPath);
+            }
         }
 
         $output->writeln(sprintf("Module '%s' created successfully", $commandArguments->basename()));
         ConsoleSection::autoloadHint($output, $commandArguments->namespace(), (string) $facadePath);
+        if ($testDirectory !== null) {
+            $this->testSuiteHint($output, $testDirectory);
+        }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Most projects keep their tests in `tests/`, and a run that leaves the new
+     * one out is as green as a run that passes it.
+     */
+    private function testSuiteHint(OutputInterface $output, string $testDirectory): void
+    {
+        $file = $this->getFacade()->testSuiteFileWithout($testDirectory);
+        if ($file !== null) {
+            $output->writeln(sprintf(
+                '<comment>With %s, phpunit leaves out %s. Add that directory to a test suite it runs, or run: vendor/bin/phpunit %s</comment>',
+                $file,
+                $testDirectory,
+                $testDirectory,
+            ));
+        }
     }
 
     /**
@@ -186,7 +213,7 @@ final class MakeModuleCommand extends Command
 
         $files[] = ['Service', 'Domain'];
         if ($withTests) {
-            $files[] = ['FacadeTest', 'Tests'];
+            $files[] = ['FacadeTest', self::TESTS_DIRECTORY];
         }
 
         return $files;

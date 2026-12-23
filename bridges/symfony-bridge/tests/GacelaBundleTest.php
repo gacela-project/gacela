@@ -185,6 +185,27 @@ final class GacelaBundleTest extends SymfonyBridgeTestCase
         self::assertFalse($kernel->getContainer()->has(GacelaExtension::BOOTSTRAPPER_ID));
     }
 
+    /**
+     * The pass runs whether the bundle is on or off. Off, there is no Gacela
+     * container to point an argument at, and Symfony autowires it.
+     */
+    public function test_a_disabled_bundle_leaves_inject_to_symfony(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.project_dir', __DIR__);
+        $container->registerExtension(new GacelaExtension());
+        (new GacelaBundle())->build($container);
+        $container->loadFromExtension('gacela', ['enabled' => false]);
+        $container->register(CountingService::class)->setArguments(['autowired']);
+        $container->register('app.consumer', InjectedCountingConsumer::class)->setAutowired(true)->setPublic(true);
+
+        $container->compile();
+
+        $consumer = $container->get('app.consumer');
+        self::assertInstanceOf(InjectedCountingConsumer::class, $consumer);
+        self::assertSame('autowired', $consumer->counting->name());
+    }
+
     private function kernelWithCountingService(): TestKernel
     {
         return new TestKernel(

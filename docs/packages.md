@@ -100,11 +100,12 @@ Two things a package should not reach for:
   which the package knows nothing about. Declare the key with a default instead:
   `declareConfigSchema(['audit.enabled' => ConfigType::bool()->default(true)])`.
   The application's config files override it. They do not override a value set
-  with `addAppConfigKeyValue()`: only `gacela.php` does.
+  with `addAppConfigKeyValue()`: only `gacela.php` and `gacela-{APP_ENV}.php` do.
 - **`setProjectNamespaces()` / `setAppModulePaths()`** — these describe the
   application. The merger *replaces* the module paths rather than appending, so
   a package setting them would take away the list of a bootstrap closure. The
-  namespaces of a package are searched after the application's.
+  namespaces of a package are searched after the ones the application sets, but
+  before a module's own: where the application sets none, the package comes first.
 
 ## Merge order
 

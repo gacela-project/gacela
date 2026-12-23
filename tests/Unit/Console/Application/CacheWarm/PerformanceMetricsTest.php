@@ -8,6 +8,7 @@ use Gacela\Console\Application\CacheWarm\PerformanceMetrics;
 use PHPUnit\Framework\TestCase;
 
 use function memory_get_usage;
+use function str_repeat;
 
 final class PerformanceMetricsTest extends TestCase
 {
@@ -26,6 +27,15 @@ final class PerformanceMetricsTest extends TestCase
         $metrics = new PerformanceMetrics();
 
         self::assertLessThan(memory_get_usage(true), $metrics->getMemoryUsed());
+    }
+
+    public function test_memory_used_counts_memory_that_was_already_freed(): void
+    {
+        $metrics = new PerformanceMetrics();
+        $block = str_repeat('x', 100_000);
+        unset($block);
+
+        self::assertGreaterThanOrEqual(100_000, $metrics->getMemoryUsed());
     }
 
     public function test_elapsed_time_is_formatted_with_three_decimals(): void

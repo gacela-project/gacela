@@ -98,7 +98,8 @@ final class CacheWarmCommandTest extends TestCase
         }
 
         self::assertSame(Command::FAILURE, $exit);
-        self::assertStringContainsString('Cache file was not created', $command->getDisplay());
+        self::assertStringContainsString('Cache file was not created.', $command->getDisplay());
+        self::assertStringNotContainsString('enableFileCache', $command->getDisplay());
         self::assertStringContainsString('could not write the membership cache', $command->getDisplay());
     }
 
@@ -336,8 +337,7 @@ final class CacheWarmCommandTest extends TestCase
 
         $output = $this->command->getDisplay();
 
-        self::assertStringContainsString('Found', $output);
-        self::assertStringContainsString('modules', $output);
+        self::assertMatchesRegularExpression('/^Found 1 module$/m', $output);
     }
 
     public function test_cache_warm_displays_statistics(): void
@@ -458,7 +458,7 @@ final class CacheWarmCommandTest extends TestCase
             $display = $command->getDisplay();
 
             self::assertStringContainsString(
-                'Warning: Cache file was not created. File caching might be disabled.',
+                'Warning: Cache file was not created: file caching is disabled.',
                 $display,
             );
             self::assertSame(Command::SUCCESS, $command->getStatusCode());

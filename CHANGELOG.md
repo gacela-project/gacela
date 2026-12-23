@@ -64,6 +64,7 @@
 #### Static analysis
 
 - The `#[ServiceMap]` migration rule accepts a constant as `method`, and no longer takes another library's attribute of that name for Gacela's
+- PHPStan 2.1.2 and later notices an edited `module-rules.json` in the directory you run it from. It repeated the findings of the old rules until `clear-result-cache`. For another file, [register the watcher](docs/module-boundaries.md)
 
 #### Testing
 

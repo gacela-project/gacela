@@ -757,6 +757,17 @@ final class Container implements ContainerInterface
     }
 
     /**
+     * PHP stores an array key such as `'404'` as the int `404`, and every id
+     * declared in `gacela.php` is an array key first.
+     *
+     * @internal
+     */
+    public static function idOfKey(string|int $key): string
+    {
+        return (string) $key;
+    }
+
+    /**
      * Added on the first read of a tag rather than when the container is built,
      * so an application that reads no tag never loads the members. They follow
      * what `gacela.php` tagged; `tag()` skips an id already there.
@@ -878,7 +889,8 @@ final class Container implements ContainerInterface
 
         foreach ($containerConfig->getContextualBindings() as $concrete => $needs) {
             /** @var mixed $implementation */
-            foreach ($needs as $abstract => $implementation) {
+            foreach ($needs as $key => $implementation) {
+                $abstract = self::idOfKey($key);
                 /** @var class-string $concrete */
                 $container->when($concrete)->needs($abstract)->give($implementation);
                 self::notifyBindingRegistered($abstract, $announce);
@@ -996,15 +1008,6 @@ final class Container implements ContainerInterface
                 }
             }
         }
-    }
-
-    /**
-     * PHP stores an array key such as `'404'` as the int `404`, and every id
-     * here was one.
-     */
-    private static function idOfKey(string|int $key): string
-    {
-        return (string) $key;
     }
 
     private static function notifyBindingRegistered(string $id, bool $announce): void

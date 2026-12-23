@@ -11,6 +11,8 @@ use Gacela\Framework\Bootstrap\SetupGacela;
 use Gacela\Framework\Container\Container;
 use Gacela\Framework\Exception\AliasLoopException;
 use Gacela\Framework\Gacela;
+use GacelaTest\Integration\Framework\Container\NumericIdsFixture\Page\PageFacade;
+use GacelaTest\Integration\Framework\Container\NumericIdsFixture\Page\PageProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -76,6 +78,44 @@ final class NumericIdsTest extends TestCase
             $get,
             new ArrayObject(['service', 'hooked']),
         ];
+    }
+
+    /**
+     * @param Closure(GacelaConfig, string, Closure): mixed $extend
+     */
+    #[DataProvider('extensionsOfAProviderId')]
+    public function test_an_id_a_provider_registers_can_be_extended(Closure $extend, string $id, string $own): void
+    {
+        $this->bootstrap(static fn (GacelaConfig $config): mixed => $extend(
+            $config,
+            $id,
+            static fn (ArrayObject $service): ArrayObject => new ArrayObject([...$service, 'extended']),
+        ));
+
+        self::assertSame([$own, 'extended'], (new PageFacade())->page($id)->getArrayCopy());
+    }
+
+    /**
+     * @return iterable<string, array{Closure(GacelaConfig, string, Closure): mixed, string, string}>
+     */
+    public static function extensionsOfAProviderId(): iterable
+    {
+        $everywhere = static fn (GacelaConfig $config, string $id, Closure $extension): GacelaConfig => $config->extendService($id, $extension);
+        $oneProvider = static fn (GacelaConfig $config, string $id, Closure $extension): GacelaConfig => $config->extendProviderService(PageProvider::class, $id, $extension);
+
+        yield 'extendService() and set()' => [$everywhere, '500', 'set'];
+        yield 'extendService() and #[Provides]' => [$everywhere, '501', 'provided'];
+        yield 'extendProviderService() and set()' => [$oneProvider, '500', 'set'];
+        yield 'extendProviderService() and #[Provides]' => [$oneProvider, '501', 'provided'];
+    }
+
+    public function test_a_contextual_binding_can_need_a_numeric_id(): void
+    {
+        $container = $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->when(ArrayObject::class)->needs('404')->give('page');
+        });
+
+        self::assertInstanceOf(ArrayObject::class, $container->get(ArrayObject::class));
     }
 
     public function test_an_alias_loop_names_numeric_ids(): void

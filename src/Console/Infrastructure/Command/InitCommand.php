@@ -88,6 +88,7 @@ final class InitCommand extends Command
             'Next: <comment>vendor/bin/gacela make:module %s/YourModule --minimal</comment>',
             $this->projectNamespaces()[0] ?? 'App',
         ));
+        $output->writeln('Using a coding agent? <comment>vendor/bin/gacela agents:install</comment> points it at the Gacela guide');
 
         return self::SUCCESS;
     }

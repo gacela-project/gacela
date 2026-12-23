@@ -6,6 +6,7 @@
 
 - `debug:provides` suggests the closest ids for one it cannot find, and Tab completes ids, except class names with a namespace
 - `make:module` and `make:file` say when the new class needs `composer dump-autoload` first
+- `agents:install` also adds its block to a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` that the project has, which Claude Code reads instead of `AGENTS.md`. The block names the command that wrote it, so the next run updates it. `init` mentions the command
 
 ### Changed
 

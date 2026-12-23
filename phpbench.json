@@ -1,5 +1,5 @@
 {
-  "runner.bootstrap": "vendor/autoload.php",
+  "runner.bootstrap": "tests/Benchmark/bootstrap.php",
   "runner.path": "tests/Benchmark/",
   "runner.retry_threshold": 5,
   "runner.iterations": 10,

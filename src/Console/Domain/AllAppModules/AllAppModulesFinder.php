@@ -105,14 +105,22 @@ final class AllAppModulesFinder
 
         if (ClassLoadFailures::reasonFor($fullyQualifiedClassName) !== null
             || $this->facadeAncestry->rulesOut($fullyQualifiedClassName, $realPath, $fileContent)
-            || !ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)
         ) {
+            return null;
+        }
+
+        // Which of the two comes first depends on the disk: this search, or the
+        // resolver asking for the pillars of a module. It asks again after a reset.
+        if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
+            if (ScannedClass::wouldRunAgain($fullyQualifiedClassName)) {
+                ClassValidator::rememberFileWithoutClass($fullyQualifiedClassName);
+            }
+
             return null;
         }
 
         try {
             if (!class_exists($fullyQualifiedClassName)) {
-                // The resolver asks for the pillars of the module next.
                 if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
                     ClassValidator::rememberFileWithoutClass($fullyQualifiedClassName);
                 }

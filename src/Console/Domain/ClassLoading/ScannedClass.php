@@ -72,14 +72,24 @@ final class ScannedClass
      */
     public static function exists(string $name): bool
     {
+        $name = ltrim($name, '\\');
+
+        return $name !== '' && !self::wouldRunAgain($name) && (class_exists($name) || interface_exists($name, false));
+    }
+
+    /**
+     * Whether Composer has a file for the class that ran and declares others.
+     */
+    public static function wouldRunAgain(string $className): bool
+    {
         foreach (ClassLoader::getRegisteredLoaders() as $classLoader) {
-            $file = $classLoader->findFile(ltrim($name, '\\'));
-            if ($file !== false && !self::canBeLoaded($name, (string) realpath($file))) {
-                return false;
+            $file = $classLoader->findFile($className);
+            if ($file !== false && !self::canBeLoaded($className, (string) realpath($file))) {
+                return true;
             }
         }
 
-        return class_exists($name) || interface_exists($name, false);
+        return false;
     }
 
     private static function isDeclared(string $className): bool

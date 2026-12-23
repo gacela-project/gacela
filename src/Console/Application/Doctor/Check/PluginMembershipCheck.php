@@ -17,7 +17,6 @@ use Throwable;
 
 use function array_key_exists;
 use function array_map;
-use function class_exists;
 use function count;
 use function in_array;
 use function is_a;
@@ -80,7 +79,7 @@ final class PluginMembershipCheck implements HealthCheck
         // What the application really reads, when it reads the cache: a class
         // listed there and gone since fails the stack on its first use.
         foreach ($this->cachedClasses() as $class) {
-            if (!class_exists($class)) {
+            if (!ScannedClass::exists($class)) {
                 $problems[] = sprintf('%s — listed in the attribute membership cache, and no such class exists', $class);
             }
         }

@@ -4,18 +4,27 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Console\RenamedPillar;
 
+use ArrayIterator;
 use Composer\Autoload\ClassLoader;
+use Gacela\Console\Domain\AllAppModules\AllAppModulesFinder;
+use Gacela\Console\Domain\AllAppModules\AppModuleCreator;
 use Gacela\Console\Infrastructure\Command\DebugModuleCommand;
 use Gacela\Console\Infrastructure\Command\DebugModulesCommand;
 use Gacela\Console\Infrastructure\Command\DoctorCommand;
 use Gacela\Framework\Bootstrap\GacelaConfig;
+use Gacela\Framework\ClassResolver\Config\ConfigResolver;
+use Gacela\Framework\ClassResolver\Factory\FactoryResolver;
+use Gacela\Framework\ClassResolver\Provider\ProviderResolver;
 use Gacela\Framework\Gacela;
 use GacelaTest\Feature\Util\DirectoryUtil;
+use IteratorIterator;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use SplFileInfo;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
+use function array_map;
 use function basename;
 use function bin2hex;
 use function file_put_contents;
@@ -84,14 +93,28 @@ final class RenamedPillarTest extends TestCase
     }
 
     /**
-     * As two tests of one class do, each with its own bootstrap.
+     * As two tests of one class do, each with its own bootstrap. The order of
+     * the files is the one of the disk: with the Facade first, the resolver is
+     * the one that runs the file of the Factory.
+     *
+     * @param list<string> $order
      */
-    public function test_the_next_search_after_a_reset_does_not_run_it_again(): void
+    #[TestWith([['ShopFacade.php', 'ShopFactory.php']])]
+    #[TestWith([['ShopFactory.php', 'ShopFacade.php']])]
+    public function test_the_next_search_after_a_reset_does_not_run_it_again(array $order): void
     {
-        (new CommandTester(new DebugModulesCommand()))->execute([]);
-        $this->bootstrap();
+        $files = new ArrayIterator(array_map(
+            fn (string $name): SplFileInfo => new SplFileInfo($this->root . DIRECTORY_SEPARATOR . 'Shop' . DIRECTORY_SEPARATOR . $name),
+            $order,
+        ));
+        $search = static fn (): array => (new AllAppModulesFinder(
+            new IteratorIterator($files),
+            new AppModuleCreator(new FactoryResolver(), new ConfigResolver(), new ProviderResolver()),
+        ))->findAllAppModules('');
 
-        (new CommandTester(new DebugModulesCommand()))->execute([]);
+        self::assertCount(1, $search());
+        $this->bootstrap();
+        self::assertCount(1, $search());
 
         self::assertSame(1, $this->asked['ShopFactory.php'] ?? 0);
     }

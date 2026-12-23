@@ -219,7 +219,7 @@ services:
 </pluginClass>
 ```
 
-PHPStan keeps its results as long as the analysed files stay the same. `phpstan-gacela.neon` watches `module-rules.json` in the directory you run PHPStan from, so an edit of the rules counts, with PHPStan 2.1.2 and later. For another file, or without that include, register the watcher yourself:
+PHPStan keeps its results as long as the analysed files stay the same. `phpstan-gacela.neon` watches `module-rules.json` in the directory you run PHPStan from, so an edit of the rules counts, with PHPStan 2.1.2 and later. For another file, or without that include, register the watcher yourself. An older PHPStan does not start with this block:
 
 ```neon
 # phpstan.neon

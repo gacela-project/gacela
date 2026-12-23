@@ -100,7 +100,6 @@ final class StaticStateCoverageTest extends TestCase
         'ProvidesScanner::$cache' => 'pure memoization: a provider class to the #[Provides] methods reflected off it. The class cannot gain a method mid-process',
         'ReflectionClassPool::$cache' => 'pure memoization: reflection of a loaded class, which cannot change once loaded',
         'ClassLoadFailures::$definedFailures' => 'process lifetime: scalar diagnostics for failed loads that irreversibly defined a class, interface or trait. PHP cannot unload those symbols; undefined failures and Throwable objects are not retained',
-        'ClassLoadFailures::$haveHappened' => 'process lifetime: one flag that spares a second walk through the project, and true costs only that walk',
         'ClassLoadFailures::$syntaxErrors' => 'process lifetime: the kind of the failures in ClassLoadFailures::$definedFailures',
         'ScannedClass::$ranFiles' => 'process lifetime: the real paths of the files PHP has included, which only grows and cannot be undone',
         'ScannedClass::$readFromTheList' => 'process lifetime: how much of that list was read, so each path is resolved once',

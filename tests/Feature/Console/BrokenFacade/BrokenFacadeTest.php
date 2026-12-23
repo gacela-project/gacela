@@ -34,6 +34,9 @@ final class BrokenFacadeTest extends TestCase
 {
     private const SYNTAX_ERROR = 'final class ShopFacade extends \\Gacela\\Framework\\AbstractFacade { public function x( {} }';
 
+    /** The search for modules does not load this one: nothing in it extends a class. */
+    private const ERROR_IN_THE_HEADER = 'final class ShopFacade extend AbstractFacade {}';
+
     private const MISSING_PARENT = 'final class ShopFacade extends \\NotInstalled\\BaseFacade {}';
 
     private string $root = '';
@@ -73,6 +76,7 @@ final class BrokenFacadeTest extends TestCase
     #[TestWith([DebugGraphCommand::class, self::SYNTAX_ERROR, 'syntax error', Command::SUCCESS])]
     #[TestWith([ListModulesCommand::class, self::MISSING_PARENT, 'NotInstalled\\BaseFacade', Command::SUCCESS])]
     #[TestWith([CacheWarmCommand::class, self::SYNTAX_ERROR, 'syntax error', Command::FAILURE])]
+    #[TestWith([CacheWarmCommand::class, self::ERROR_IN_THE_HEADER, 'syntax error', Command::FAILURE])]
     #[TestWith([CacheWarmCommand::class, self::MISSING_PARENT, 'NotInstalled\\BaseFacade', Command::SUCCESS])]
     #[TestWith([DoctorCommand::class, self::SYNTAX_ERROR, 'syntax error', Command::FAILURE])]
     public function test_the_command_names_the_facade_and_the_place(string $command, string $code, string $reason, int $exitCode): void
@@ -108,6 +112,20 @@ final class BrokenFacadeTest extends TestCase
         self::assertStringNotContainsString('Not warmed', $warm->getDisplay());
         self::assertSame(Command::SUCCESS, $doctor->execute([]));
         self::assertStringContainsString('syntax error', $doctor->getDisplay());
+    }
+
+    /**
+     * Tests in the namespace of the code are common, and the code still counts.
+     */
+    public function test_a_namespace_that_tests_share_is_not_a_test(): void
+    {
+        file_put_contents($this->root . DIRECTORY_SEPARATOR . 'composer.json', sprintf(
+            '{"autoload": {"psr-4": {"%1$s\\\\": "src/"}}, "autoload-dev": {"psr-4": {"%1$s\\\\": "tests/"}}}',
+            $this->namespace,
+        ));
+        $this->writeFacade('Shop', self::SYNTAX_ERROR);
+
+        self::assertSame(Command::FAILURE, (new CommandTester(new CacheWarmCommand()))->execute([]));
     }
 
     /**

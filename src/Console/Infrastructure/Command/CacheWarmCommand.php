@@ -13,7 +13,6 @@ use Gacela\Console\Application\CacheWarm\PerformanceMetrics;
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeProblem;
-use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Framework\Bootstrap\Package\PackageDiscoveryRegistry;
 use Gacela\Framework\Cache\FileCache;
 use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
@@ -221,12 +220,6 @@ final class CacheWarmCommand extends Command
      */
     private function reportFacadesThatStop(CacheWarmOutputFormatter $formatter): int
     {
-        // The search for modules has just loaded them all. Where none failed, a
-        // second walk through the project finds nothing.
-        if (!ClassLoadFailures::haveHappened()) {
-            return 0;
-        }
-
         $broken = 0;
         foreach ($this->getFacade()->findUndiscoveredFacadeFiles() as $facade) {
             if ($facade->isInTests) {

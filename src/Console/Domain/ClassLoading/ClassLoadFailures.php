@@ -17,8 +17,6 @@ final class ClassLoadFailures
     /** @var array<string, true> the ones among them that PHP could not parse, by the same key */
     private static array $syntaxErrors = [];
 
-    private static bool $haveHappened = false;
-
     public static function reasonFor(string $className): ?string
     {
         return self::$definedFailures[strtolower($className)] ?? null;
@@ -30,22 +28,11 @@ final class ClassLoadFailures
     }
 
     /**
-     * Whether any class of a search has failed to load, so that a project where
-     * none does need not be searched for them.
-     */
-    public static function haveHappened(): bool
-    {
-        return self::$haveHappened;
-    }
-
-    /**
      * Kept only when the file cannot run a second time, because it declared the
      * class or another one before it failed. Any other failure shows up again.
      */
     public static function capture(string $className, Throwable $error, string $realPath): void
     {
-        self::$haveHappened = true;
-
         if (class_exists($className, false)
             || interface_exists($className, false)
             || trait_exists($className, false)

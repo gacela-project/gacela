@@ -17,7 +17,9 @@ use function class_exists;
 use function dirname;
 use function enum_exists;
 use function interface_exists;
+use function max;
 use function str_starts_with;
+use function strlen;
 use function trait_exists;
 
 /**
@@ -36,11 +38,13 @@ final class UndiscoveredFacadeFinder
     /**
      * @param OuterIterator<array-key, SplFileInfo> $fileIterator
      * @param list<string> $facadeSuffixes
-     * @param list<string> $devPrefixes the namespaces in `autoload-dev` of the project
+     * @param list<string> $prefixes the namespaces in `autoload` of the project
+     * @param list<string> $devPrefixes the ones in `autoload-dev`
      */
     public function __construct(
         private readonly OuterIterator $fileIterator,
         private readonly array $facadeSuffixes,
+        private readonly array $prefixes = [],
         private readonly array $devPrefixes = [],
     ) {
     }
@@ -167,17 +171,31 @@ final class UndiscoveredFacadeFinder
 
     /**
      * The default scan covers the whole project, and a test may keep a broken
-     * file on purpose.
+     * file on purpose. Tests that share the namespace of the code do not make
+     * the code a test.
      */
     private function isInTests(string $className): bool
     {
-        foreach ($this->devPrefixes as $prefix) {
-            if ($prefix !== '' && str_starts_with($className, $prefix)) {
-                return true;
+        if (TestNamespace::contains($className)) {
+            return true;
+        }
+
+        return $this->longestMatch($className, $this->devPrefixes) > $this->longestMatch($className, $this->prefixes);
+    }
+
+    /**
+     * @param list<string> $prefixes
+     */
+    private function longestMatch(string $className, array $prefixes): int
+    {
+        $longest = 0;
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($className, $prefix)) {
+                $longest = max($longest, strlen($prefix));
             }
         }
 
-        return TestNamespace::contains($className);
+        return $longest;
     }
 
     /**

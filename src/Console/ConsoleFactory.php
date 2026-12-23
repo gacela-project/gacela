@@ -217,6 +217,7 @@ final class ConsoleFactory extends AbstractFactory
         return new UndiscoveredFacadeFinder(
             $this->createModuleScanIterator(),
             $this->facadeSuffixes(),
+            array_keys(ComposerPackage::autoloadPrefixesOf($this->rootComposerJson())),
             ComposerPackage::devPrefixesOf($this->rootComposerJson()),
         );
     }

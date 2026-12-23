@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+
 ## [2.9.0](https://github.com/gacela-project/gacela/compare/2.8.0...2.9.0) - 2026-12-22
 
 ### Added

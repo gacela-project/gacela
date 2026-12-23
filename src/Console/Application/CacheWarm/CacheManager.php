@@ -45,6 +45,10 @@ final class CacheManager
             }
         }
 
+        // `put()` skips an entry it already holds, so the entries read from the
+        // removed files would never be written back.
+        AbstractPhpFileCache::resetCache();
+
         // Prevent the shutdown handler from writing the removed plan cache back.
         SharedPlanCache::resetCache();
 

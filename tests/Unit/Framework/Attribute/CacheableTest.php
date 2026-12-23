@@ -311,6 +311,22 @@ final class CacheableTest extends TestCase
         self::assertSame(2, $facade->getCallCount());
     }
 
+    /**
+     * `cached($callback, __METHOD__)` names the method and forgets its
+     * arguments. Every call then shared one entry, and user 2 got user 1.
+     */
+    public function test_an_explicit_method_without_arguments_still_tells_them_apart(): void
+    {
+        $facade = new TestFacadeWithExplicitMethodOnly();
+
+        self::assertSame('loaded-7', $facade->load(7));
+        self::assertSame('loaded-8', $facade->load(8));
+        self::assertSame('loaded-7', $facade->load(7));
+        self::assertSame('named-7', $facade->loadByTemplate(7));
+        self::assertSame('named-8', $facade->loadByTemplate(8));
+        self::assertSame(4, $facade->getCallCount());
+    }
+
     public function test_explicit_method_works_when_cached_is_called_from_a_helper(): void
     {
         $facade = new TestFacadeWithHelperCached();
@@ -771,6 +787,36 @@ final class TestFacadeWithStaticKey
             ++$this->callCount;
             return 'item-' . $id;
         });
+    }
+
+    public function getCallCount(): int
+    {
+        return $this->callCount;
+    }
+}
+
+final class TestFacadeWithExplicitMethodOnly
+{
+    use CacheableTrait;
+
+    private int $callCount = 0;
+
+    #[Cacheable(ttl: 3600)]
+    public function load(int $id): string
+    {
+        return $this->cached(function () use ($id): string {
+            ++$this->callCount;
+            return 'loaded-' . $id;
+        }, __METHOD__);
+    }
+
+    #[Cacheable(ttl: 3600, key: 'user:{0}')]
+    public function loadByTemplate(int $id): string
+    {
+        return $this->cached(function () use ($id): string {
+            ++$this->callCount;
+            return 'named-' . $id;
+        }, __METHOD__);
     }
 
     public function getCallCount(): int

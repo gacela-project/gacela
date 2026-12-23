@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\Cache;
 
+use function clearstatcache;
 use function is_dir;
 use function is_writable;
 use function mkdir;
@@ -20,6 +21,21 @@ final class WritableDirectory
     public static function isUsable(string $directory): bool
     {
         return self::$usableByDir[$directory] ??= self::probe($directory);
+    }
+
+    /**
+     * For a caller that found the directory missing: a deploy or a test can
+     * remove it while the process runs, and the remembered verdict would keep
+     * it from ever being created again.
+     */
+    public static function isUsableAgain(string $directory): bool
+    {
+        clearstatcache(true, $directory);
+        if (is_dir($directory)) {
+            return false;
+        }
+
+        return self::$usableByDir[$directory] = self::probe($directory);
     }
 
     /**

@@ -158,6 +158,8 @@ Calls through helpers or closures use the nearest attributed method on the same 
 - The method takes very large arguments (frame-construction cost scales with arg count).
 - `cached()` is called from a private helper or a closure and you want to avoid the stack walk to the attributed method.
 
+Pass both. With `__METHOD__` alone the arguments are read from the stack when the method itself makes the call; from a helper or a closure they are unknown, and every call shares one entry.
+
 ```php
 #[Cacheable(ttl: 3600)]
 public function getUser(int $id): array

@@ -517,6 +517,24 @@ final class FileCacheTest extends TestCase
         self::assertSame(20, $fresh->get('y'));
     }
 
+    /**
+     * A deploy script or a test empties `var/cache` while the process runs. The
+     * directory counted as usable, was never created again, and no entry
+     * reached the disk after that.
+     */
+    public function test_a_directory_removed_while_the_process_runs_is_created_again(): void
+    {
+        $this->cache->put('before', 1);
+        DirectoryUtil::removeDir($this->cacheDir);
+
+        $this->cache->put('after', 2);
+        self::assertSame(2, (new FileCache($this->cacheDir))->get('after'));
+
+        DirectoryUtil::removeDir($this->cacheDir);
+        new FileCache($this->cacheDir);
+        self::assertDirectoryExists($this->cacheDir);
+    }
+
     public function test_commit_without_begin_is_noop(): void
     {
         $this->cache->put('key', 'val');

@@ -29,6 +29,7 @@ use function preg_replace_callback;
 use function serialize;
 use function sprintf;
 use function str_contains;
+use function strcasecmp;
 
 /**
  * Enables #[Cacheable] support for facade methods.
@@ -120,7 +121,7 @@ trait CacheableTrait
                 $method = end($parts);
             }
 
-            $args ??= [];
+            $args ??= $this->argumentsOfCaller($method);
         }
 
         $attribute = $this->resolveCacheableAttribute($method);
@@ -192,6 +193,27 @@ trait CacheableTrait
         }
 
         return $result;
+    }
+
+    /**
+     * For `cached($callback, __METHOD__)`: without them, every call of a method
+     * that takes arguments would share the entry of the first one. From a
+     * helper or a closure the caller is not that method, and its arguments say
+     * nothing about it.
+     *
+     * @return list<mixed>
+     */
+    private function argumentsOfCaller(string $method): array
+    {
+        $frame = debug_backtrace(0, 3)[2] ?? null;
+        if ($frame === null || strcasecmp($frame['function'], $method) !== 0) {
+            return [];
+        }
+
+        /** @var list<mixed> $args */
+        $args = $frame['args'] ?? [];
+
+        return $args;
     }
 
     /**

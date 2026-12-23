@@ -87,7 +87,7 @@ final class PluginStackCheck implements HealthCheck
             return sprintf('%s — registered in the "%s" stack, and no such class exists', $plugin, $contract);
         }
 
-        if (!interface_exists($contract) && !class_exists($contract)) {
+        if (!interface_exists($contract) && !class_exists($contract, false)) {
             return sprintf('%s — the "%s" stack names a contract that does not exist', $plugin, $contract);
         }
 

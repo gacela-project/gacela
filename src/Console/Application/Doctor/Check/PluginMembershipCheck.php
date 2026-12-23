@@ -158,7 +158,7 @@ final class PluginMembershipCheck implements HealthCheck
     private function listenerProblemWith(ListenerMember $member): ?string
     {
         $listener = sprintf('%s::%s()', $member->class, $member->method);
-        if (!class_exists($member->event) && !interface_exists($member->event)) {
+        if (!class_exists($member->event) && !interface_exists($member->event, false)) {
             return sprintf('%s — #[AsListener] listens to "%s", and no such class or interface exists', $listener, $member->event);
         }
 

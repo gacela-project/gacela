@@ -49,7 +49,7 @@
 
 #### CLI and discovery
 
-- A file named like a Facade or an event that holds other classes and was loaded before no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class"
+- A file named like a Facade or an event that holds other classes no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class". `doctor` names the file and the reason
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing

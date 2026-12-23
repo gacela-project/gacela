@@ -74,7 +74,7 @@ final class Preloader
 
         foreach (self::classNames($gacelaRoot) as $className) {
             try {
-                if (class_exists($className) || interface_exists($className) || trait_exists($className)) {
+                if (class_exists($className) || interface_exists($className, false) || trait_exists($className, false)) {
                     $linked[] = $className;
                 } else {
                     $skipped[] = $className;

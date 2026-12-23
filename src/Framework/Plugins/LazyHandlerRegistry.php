@@ -90,7 +90,7 @@ final class LazyHandlerRegistry implements HandlerRegistry
 
     private function ensureHandlerClassExists(string|int $key, string $className): void
     {
-        if (!$this->container->has($className) && !class_exists($className) && !interface_exists($className)) {
+        if (!$this->container->has($className) && !class_exists($className) && !interface_exists($className, false)) {
             throw HandlerRegistryException::classDoesNotExist($key, $className);
         }
     }

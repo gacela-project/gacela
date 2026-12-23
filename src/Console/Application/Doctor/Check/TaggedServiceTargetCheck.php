@@ -80,7 +80,7 @@ final class TaggedServiceTargetCheck implements HealthCheck
                     continue;
                 }
 
-                if (interface_exists($id)) {
+                if (interface_exists($id, false)) {
                     continue;
                 }
 

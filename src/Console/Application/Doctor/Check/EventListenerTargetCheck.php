@@ -118,7 +118,7 @@ final class EventListenerTargetCheck implements HealthCheck
 
     private function whyItCanNeverFire(string $target): ?string
     {
-        if (!class_exists($target) && !interface_exists($target)) {
+        if (!class_exists($target) && !interface_exists($target, false)) {
             return 'names no class or interface';
         }
 

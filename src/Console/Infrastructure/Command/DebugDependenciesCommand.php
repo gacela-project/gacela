@@ -59,7 +59,7 @@ final class DebugDependenciesCommand extends Command
         // Inline rather than inside the helper below: this pair is what narrows
         // `string` to `class-string` for the inspectors, and the project's
         // static-analysis rules forbid doing that with an inline `@var`.
-        if (!class_exists($className) && !interface_exists($className)) {
+        if (!class_exists($className) && !interface_exists($className, false)) {
             $this->writeError($output, sprintf('Class "%s" does not exist', $className), $asJson);
 
             return Command::FAILURE;

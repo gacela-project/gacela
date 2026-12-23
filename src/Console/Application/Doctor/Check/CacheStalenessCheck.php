@@ -35,7 +35,7 @@ final class CacheStalenessCheck implements HealthCheck
         private readonly string $classNameFingerprint = '',
     ) {
         $this->sourceFileResolver = $sourceFileResolver ?? static function (string $className): ?string {
-            if (!class_exists($className) && !interface_exists($className)) {
+            if (!class_exists($className) && !interface_exists($className, false)) {
                 return null;
             }
 

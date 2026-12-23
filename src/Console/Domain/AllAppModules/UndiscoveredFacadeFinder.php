@@ -29,6 +29,8 @@ use function trait_exists;
  */
 final class UndiscoveredFacadeFinder
 {
+    private const string DECLARES_OTHER_CLASSES = 'its file declares other classes, not this one';
+
     /**
      * @param OuterIterator<array-key, SplFileInfo> $fileIterator
      * @param list<string> $facadeSuffixes
@@ -94,7 +96,7 @@ final class UndiscoveredFacadeFinder
                 $realPath,
                 $fullyQualifiedClassName,
                 UndiscoveredFacadeProblem::NotLoadable,
-                'its file ran already and declared other classes, not this one',
+                self::DECLARES_OTHER_CLASSES,
             );
         }
 
@@ -116,9 +118,11 @@ final class UndiscoveredFacadeFinder
         if (!class_exists($fullyQualifiedClassName)) {
             // An interface, trait or enum named like a Facade is loadable and
             // simply not a module. Reporting it would be reporting a decision.
-            if (interface_exists($fullyQualifiedClassName)
-                || trait_exists($fullyQualifiedClassName)
-                || enum_exists($fullyQualifiedClassName)
+            // Without the autoloader: class_exists() made it run the file, and a
+            // second run of a file with another class ends the process.
+            if (interface_exists($fullyQualifiedClassName, false)
+                || trait_exists($fullyQualifiedClassName, false)
+                || enum_exists($fullyQualifiedClassName, false)
             ) {
                 return null;
             }
@@ -127,6 +131,7 @@ final class UndiscoveredFacadeFinder
                 $realPath,
                 $fullyQualifiedClassName,
                 UndiscoveredFacadeProblem::NotLoadable,
+                ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath) ? '' : self::DECLARES_OTHER_CLASSES,
             );
         }
 

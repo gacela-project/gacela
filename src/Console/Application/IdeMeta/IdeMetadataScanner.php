@@ -86,7 +86,7 @@ final class IdeMetadataScanner
                 continue;
             }
 
-            if (interface_exists($id)) {
+            if (interface_exists($id, false)) {
                 continue;
             }
 
@@ -121,7 +121,7 @@ final class IdeMetadataScanner
 
         $name = $this->resolveRelativeType($returnType->getName(), $method->getDeclaringClass());
 
-        return class_exists($name) || interface_exists($name) ? $name : null;
+        return class_exists($name) || interface_exists($name, false) ? $name : null;
     }
 
     /**

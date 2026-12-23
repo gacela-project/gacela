@@ -94,7 +94,7 @@ final class HandlerRegistryCheck implements HealthCheck
             return sprintf('%s — registered as "%s" in the "%s" registry, and no such class exists', $handler, $key, $contract);
         }
 
-        if (!interface_exists($contract) && !class_exists($contract)) {
+        if (!interface_exists($contract) && !class_exists($contract, false)) {
             return sprintf('%s — the "%s" registry names a contract that does not exist', $handler, $contract);
         }
 

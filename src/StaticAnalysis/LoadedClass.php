@@ -25,7 +25,7 @@ final class LoadedClass
     public static function exists(string $class): bool
     {
         try {
-            return class_exists($class) || interface_exists($class);
+            return class_exists($class) || interface_exists($class, false);
         } catch (Throwable) {
             return false;
         }

@@ -4,47 +4,72 @@
 
 ### Added
 
-- `make:module` and `make:file` say to run `composer dump-autoload` when Composer cannot load the new class yet
-- `debug:provides` suggests the closest ids for one it cannot find, and Tab completes them
+- `debug:provides` suggests the closest ids for one it cannot find, and Tab completes ids, except class names with a namespace
+- `make:module` and `make:file` say when the new class needs `composer dump-autoload` first
 
-### Fixed
+### Changed
 
-- `list:modules`, `doctor` and every other command that looks for modules no longer stop with "Cannot redeclare class" when a file named like a Facade or an event holds several other classes and was loaded before the search
-- `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored without a word, and the others stopped the test with a `TypeError`
-- `bootstrapModule()` refuses the name of a class that does not fit the type it replaces, as it already did for an object, and refuses `null`, which had no effect
-- `swapModuleConfig()` works after the module was used in the same test
-- `extendService()` receives a string or a number that a Provider sets. The container refused it with "The passed instance is not extendable"
-- `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
-- `$this->cached($callback, __METHOD__)` without arguments keeps one entry per argument. Every call returned the result of the first one, so user 2 got user 1. A method with an argument that cannot be serialized, such as a closure, is not cached this way: pass the arguments that matter, `cached($callback, __METHOD__, [$id])`
-- A cache directory that is removed while the process runs is created again on the next write. After that, nothing reached the disk
-- The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
-- Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build with "non-existent service `gacela.container`". Symfony autowires the parameter
-- `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
-- An interface can have one registered implementation and a plugin stack. The stack took the id, so `get(Interface::class)` answered with the collection. `getPluginStack()` still answers with the stack. An `extendService()` on such an interface decorates the implementation, not the stack. To replace the stack, pass a `PluginStack` object to `Container::set()`: one that `addLazy()` returns no longer does
-- `doctor` warns about an `extendService()` on an id that `addBinding()` declares, which never applies. It said that the id matched when a Provider also sets it
-- A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
-- `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
-- `gacela.php` has the last word over an installed package when `Gacela::bootstrap()` gets no closure, as `docs/packages.md` says. The package won, also in every `vendor/bin/gacela` command
-- A second `dontDiscover()` in one file adds to the first. It replaced it, and the code of a refused package ran
-- A second `addHandlerRegistry()` for one registry adds to it, and a class added twice to a plugin stack appears once. Both held between two files only, not within one or through `extendGacelaConfig()`
-- A `gacela.php` that calls `resetInMemoryCache()` runs once per bootstrap, and so do the closure and the package files. They ran twice when the bootstrap got a closure, and `PackageConfigMergedEvent` fired twice. A `Gacela::addGlobal()` in one of them is dropped by that reset, as it already was without a closure
-- A second bootstrap in one process finds config files added since the first
-- The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
-- An id in `gacela.php` can be a numeric string, such as `addLazy('404', ...)`. PHP turns it into an int array key, and the bootstrap stopped with a `TypeError`. Merging two config files also renumbered such ids. `loadDefinitions()` still refuses one, as it takes a number for a list
-- `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there, and the entries after it were lost
-- `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
-- `migrate:service-map` writes files that load. It broke a file with another class named `ServiceMap`, or with `namespace App` and `{` on separate lines, and in a file without a namespace it wrote an attribute that nobody reads. It also adds no second attribute when `method` is a constant of the class
-- `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, and then every command that looks for modules stopped
-- `dto:generate` writes a class that loads when the shape is named `PublicApi` or `MissingDtoPropertyException`
-- `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
-- The opt-in cross-module rules also check code in a trait, under PHPStan and Psalm, and under PHPStan calls on a nullable dependency or another union (`?Ledger`, `Ledger|false`) and first-class callables (`$ledger->total(...)`). Existing code may get new findings; PHPStan repeats one in a trait for every class that uses it
-- `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
-- `debug:graph`, its `--rules` check and `doctor` read the imports of a file with a braced namespace (`namespace App { ... }`). They saw none, so a forbidden dependency passed the check
-- A module in a namespace with a letter outside ASCII, such as `App\Über`, shows in every command. So does a Facade with a comment between `class` and `extends`, or with keywords in capitals
+- `gacela.php` has the last word over installed packages, also when `Gacela::bootstrap()` gets no closure, as in every `vendor/bin/gacela` command. Without a closure, the package won
+- Without a closure, what a package adds to a list, such as a plugin stack, a tag or the event listeners, comes before what `gacela.php` adds. It came after
+- An interface can have both an implementation and a plugin stack. Then `get()` and `extendService()` mean the implementation, and `getPluginStack()` the stack. One used to hide the other. To replace a stack, pass a `PluginStack` object to `Container::set()`: an `addLazy()` closure that returns one no longer does it
+- With a bootstrap closure, `resetInMemoryCache()` in `gacela.php` drops a `Gacela::addGlobal()` made in that file or in the closure. It survived
+- The opt-in cross-module rules also report `new`, static calls and constants of another module in a trait, where they saw only method calls. Under PHPStan they also report calls on `?Ledger` or `Ledger|false`, and first-class callables (`$ledger->total(...)`). Existing code may get new findings
 
 ### Performance
 
-- `doctor` takes about 20% less time and `debug:graph` about 15% in a project of 200 modules. `doctor` no longer looks for every module a second time to check the generated IDE metadata, and only the part of a file that can hold imports is parsed
+- `doctor` and `debug:graph` take about 15% less time in a project of 200 modules
+
+### Fixed
+
+#### Bootstrap and configuration
+
+- A second `dontDiscover()` in one file adds to the first. It replaced it, so the code of a refused package ran
+- A second `addHandlerRegistry()` for one registry in one file adds to the first. It replaced it. A class added twice to a plugin stack appears once
+- With `resetInMemoryCache()` in `gacela.php` and a bootstrap closure, the closure, `gacela.php` and the package files run once. They ran twice
+- A package can read a service that `gacela.php` declares with `addExternalService()`, also with a bootstrap closure. That stopped the bootstrap
+- A second bootstrap in one process reads files added to `config/` since the first. It missed them
+- The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
+
+#### Caching
+
+- `cached($callback, __METHOD__)` in the `#[Cacheable]` method itself keeps one result per argument. Every call got the first result, so user 2 got user 1. In a helper or a closure that is still so: pass the arguments, `cached($callback, __METHOD__, [$id])`. With an argument that cannot be serialized, the call is not cached unless you do
+- A cache directory removed while the process runs is created again. Until now, every later write was lost
+- `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there and lost the entries after it
+- `cache:warm --clear` writes the class-name cache on every run. Every second run removed it and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+- `cache:warm` advises `enableFileCache()` only when the file cache is off. "Memory used" shows the peak; in small projects it was `0 B`
+
+#### Container and service resolution
+
+- An id in `gacela.php` can be a numeric string, as in `addLazy('404', ...)`. The bootstrap stopped with a `TypeError`. `loadDefinitions()` still refuses one, and `debug:container` still stops on one
+- `extendService()` receives a string or a number that a Provider sets. It failed with "The passed instance is not extendable"
+- After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
+- `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
+- `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
+- Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build. Symfony autowires the parameter
+
+#### CLI and discovery
+
+- A file named like a Facade or an event that holds other classes and was loaded before no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class"
+- Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
+- `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
+- `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
+
+#### Code generation
+
+- Without a psr-4 mapping, `make:module` shows the `composer.json` entry to add. A mapping in `autoload-dev` alone is enough now
+- `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, which stopped every command that looks for modules
+- `dto:generate` writes a class that loads for a shape named `PublicApi` or `MissingDtoPropertyException`
+- `migrate:service-map` writes an attribute that works when `{` is on the line below the namespace, when there is no namespace, and beside another class named `ServiceMap`. It adds no second one when `method` is a constant of the class
+
+#### Static analysis
+
+- The `#[ServiceMap]` migration rule accepts a constant as `method`, and no longer takes another library's attribute of that name for Gacela's
+
+#### Testing
+
+- `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored, the others threw a `TypeError`
+- `bootstrapModule()` refuses `null` and a class name that does not fit the type it replaces, with a message that names the id. `null` threw a `TypeError`, and the class name was accepted
+- `swapModuleConfig()` works after the module was used in the same test
 
 ## [2.9.0](https://github.com/gacela-project/gacela/compare/2.8.0...2.9.0) - 2026-12-22
 

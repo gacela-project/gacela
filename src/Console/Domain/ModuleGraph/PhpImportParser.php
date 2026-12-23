@@ -82,7 +82,7 @@ final class PhpImportParser
      */
     private function topLevelUseStatements(string $phpSource): array
     {
-        $tokens = token_get_all($this->upToTheLastImport($phpSource));
+        $tokens = $this->tokensUpToTheLastImport($phpSource);
         $statements = [];
         $depth = 0;
 
@@ -114,29 +114,31 @@ final class PhpImportParser
 
     /**
      * Tokenizing is nearly the whole cost here, and the class bodies after the
-     * imports are most of a file. The match is loose: the word in a comment or
-     * a string only moves the cut further down, never in front of an import.
+     * imports are most of a file, so the source is cut after the last import.
+     * The match is loose: the word in a comment or a string only moves the cut
+     * further down, never in front of an import.
+     *
+     * @return list<array{0: int, 1: string, 2: int}|string>
      */
-    private function upToTheLastImport(string $phpSource): string
+    private function tokensUpToTheLastImport(string $phpSource): array
     {
         $count = preg_match_all('/\buse\b(?!\s*\()/i', $phpSource, $uses, PREG_OFFSET_CAPTURE);
-        if ($count === false) {
-            return $phpSource;
+        if ($count === 0) {
+            return [];
         }
 
-        if ($count < 1) {
-            return '';
+        $end = $count === false ? false : strpos($phpSource, ';', $uses[0][$count - 1][1]);
+        if ($end !== false) {
+            $tokens = token_get_all(substr($phpSource, 0, $end + 1));
+
+            // Any other last token was split by the cut: that `;` belongs to a
+            // comment or a string, and the statement may go on after it.
+            if (end($tokens) === ';') {
+                return $tokens;
+            }
         }
 
-        $lastUse = $uses[0][$count - 1][1];
-        $end = strpos($phpSource, ';', $lastUse);
-
-        // A comment inside the statement can hold a `;` of its own.
-        if ($end === false || preg_match('~/[*/]|#~', substr($phpSource, $lastUse, $end - $lastUse)) === 1) {
-            return $phpSource;
-        }
-
-        return substr($phpSource, 0, $end + 1);
+        return token_get_all($phpSource);
     }
 
     /**

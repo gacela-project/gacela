@@ -495,7 +495,7 @@ final class Config implements ConfigInterface
             return self::class;
         }
 
-        return $frames[3]['function'] === $frames[2]['function'] ? $frames[3]['object']::class : self::class;
+        return $frames[3]['function'] === $frames[2]['function'] ? get_debug_type($frames[3]['object']) : self::class;
     }
 
     /**

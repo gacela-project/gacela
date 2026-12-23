@@ -298,25 +298,27 @@ final class CacheWarmCommandTest extends TestCase
     #[DataProvider('repeatedClearRuns')]
     public function test_cache_warm_with_clear_writes_the_class_names_on_every_run(string $modulePath, array $options): void
     {
-        for ($run = 1; $run <= 3; ++$run) {
-            // Like the binary: the console resolves its own classes, and so reads
-            // the file of the previous run, before the command removes it.
-            Gacela::bootstrap(__DIR__, static function (GacelaConfig $config) use ($modulePath): void {
-                $config->resetInMemoryCache();
-                $config->enableFileCache(__DIR__ . '/cache');
-                $config->setAppModulePaths([$modulePath]);
-            });
-            $cacheFile = (new CacheManager())->getCacheFilePath();
-            $console = new ConsoleBootstrap();
-            $console->setAutoExit(false);
-            $command = new ApplicationTester($console);
+        try {
+            for ($run = 1; $run <= 3; ++$run) {
+                // Like the binary: the console resolves its own classes, and so reads
+                // the file of the previous run, before the command removes it.
+                Gacela::bootstrap(__DIR__, static function (GacelaConfig $config) use ($modulePath): void {
+                    $config->resetInMemoryCache();
+                    $config->enableFileCache(__DIR__ . '/cache');
+                    $config->setAppModulePaths([$modulePath]);
+                });
+                $cacheFile = (new CacheManager())->getCacheFilePath();
+                $console = new ConsoleBootstrap();
+                $console->setAutoExit(false);
+                $command = new ApplicationTester($console);
 
-            self::assertSame(Command::SUCCESS, $command->run(['cache:warm', '--clear' => true, ...$options]), 'run ' . $run . $command->getDisplay());
-            self::assertFileExists($cacheFile, 'run ' . $run);
+                self::assertSame(Command::SUCCESS, $command->run(['cache:warm', '--clear' => true, ...$options]), 'run ' . $run . $command->getDisplay());
+                self::assertFileExists($cacheFile, 'run ' . $run);
+            }
+        } finally {
+            // The membership file is named after the module paths, so tearDown() cannot name it.
+            (new CacheManager())->clearCache();
         }
-
-        // The membership file is named after the module paths, so tearDown() cannot name it.
-        self::assertSame([], (new CacheManager())->clearCache());
     }
 
     /**

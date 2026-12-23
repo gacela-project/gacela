@@ -41,7 +41,7 @@ final class MigrateServiceMapCommand extends Command
         // PhpVersion is new in php-parser 5; version 4 has no parser this command can use.
         if (!class_exists(PhpVersion::class)) {
             $output->writeln('<error>migrate:service-map needs nikic/php-parser 5 to read your code.</error>');
-            $output->writeln('Install it: composer require --dev "nikic/php-parser:^5.4"');
+            $output->writeln('Install it: composer require --dev "nikic/php-parser:^5.0"');
 
             return Command::FAILURE;
         }

@@ -178,7 +178,7 @@ final class IdeMetaCommandTest extends TestCase
 
         $doctor = new CommandTester(new DoctorCommand());
         $doctor->execute(['filter' => $filter]);
-        self::assertStringContainsString('matches the #[Provides] attributes', $doctor->getDisplay());
+        self::assertStringContainsString("    matches the #[Provides] attributes\n", $doctor->getDisplay(true));
 
         file_put_contents(IdeMetadataPath::fileIn(__DIR__), '<?php');
         $doctor->execute(['filter' => $filter]);

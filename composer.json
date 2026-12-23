@@ -59,7 +59,7 @@
         "gacela-project/gacela-env-config-reader": "Allows to read .env config files",
         "gacela-project/gacela-yaml-config-reader": "Allows to read yml/yaml config files",
         "illuminate/support": "Allows to register Gacela\\LaravelBridge\\GacelaServiceProvider in a Laravel application",
-        "nikic/php-parser": "Allows to use the migrate:service-map command (^5.4)",
+        "nikic/php-parser": "Allows to use the migrate:service-map command (^5.0)",
         "phpunit/phpunit": "Allows to extend Gacela\\Framework\\Testing\\GacelaTestCase in your tests",
         "symfony/console": "Allows to use vendor/bin/gacela script",
         "symfony/http-kernel": "Allows to register Gacela\\SymfonyBridge\\GacelaBundle in a Symfony application"

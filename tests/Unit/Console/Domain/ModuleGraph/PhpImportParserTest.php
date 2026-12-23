@@ -247,6 +247,9 @@ final class PhpImportParserTest extends TestCase
         yield 'a separator in a comment inside the last import' => ['use App\Billing\Invoice, /* first; */ App\Orders\Order;'];
         yield 'a separator in a line comment inside the last import' => ["use App\Billing\Invoice, // first;\n App\Orders\Order;"];
         yield 'a separator in a hash comment inside the last import' => ["use App\Billing\Invoice, # first;\n App\Orders\Order;"];
+        yield 'the word and a separator in a line comment inside the last import' => ["use App\\Billing\\Invoice, // we use it; for now\n App\\Orders\\Order;"];
+        yield 'the word and a separator in a comment inside the last group' => ["use App\\{\n  Billing\\Invoice,\n  // no longer in use; remove it\n  Orders\\Order,\n};\nfinal class A {}"];
+        yield 'a second comment after the word inside the last import' => ['use App\Billing\Invoice /* in use */, /* first; */ App\Orders\Order;'];
         yield 'a separator in a comment inside the last group' => ['use App\{Billing\Invoice, /* first; */ Orders\Order};'];
     }
 

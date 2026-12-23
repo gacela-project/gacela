@@ -56,7 +56,7 @@ final class BinGacelaTest extends TestCase
 
         self::assertSame(1, $exitCode);
         self::assertStringContainsString('migrate:service-map needs nikic/php-parser 5 to read your code.', $stdout);
-        self::assertStringContainsString('composer require --dev "nikic/php-parser:^5.4"', $stdout);
+        self::assertStringContainsString('composer require --dev "nikic/php-parser:^5.0"', $stdout);
     }
 
     public function test_it_exits_1_when_a_php_error_escapes_bootstrap(): void

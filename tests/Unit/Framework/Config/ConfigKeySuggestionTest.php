@@ -84,16 +84,23 @@ final class ConfigKeySuggestionTest extends TestCase
     #[DataProvider('moduleGetters')]
     public function test_a_key_read_by_a_module_names_the_config_class_of_that_module(string $getter): void
     {
+        $this->expectExceptionMessage('Could not find config key "databse" in "' . ReadingConfig::class . '"');
+
+        (new ReadingConfig())->read($getter, 'databse');
+    }
+
+    public function test_an_anonymous_module_config_is_named_without_its_file(): void
+    {
         $moduleConfig = new class() extends AbstractConfig {
-            public function read(string $getter, string $key): mixed
+            public function url(): string
             {
-                return $this->{$getter}($key);
+                return $this->getString('databse');
             }
         };
 
-        $this->expectExceptionMessage('Could not find config key "databse" in "' . $moduleConfig::class . '"');
+        $this->expectExceptionMessage('Could not find config key "databse" in "' . AbstractConfig::class . '@anonymous"');
 
-        $moduleConfig->read($getter, 'databse');
+        $moduleConfig->url();
     }
 
     /**

@@ -8,6 +8,7 @@ use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\StaticAnalysis\Rules\ServiceMapMissingAnalyser;
 use PhpParser\Node;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Namespace_;
@@ -22,6 +23,7 @@ use Throwable;
 use function count;
 use function explode;
 use function implode;
+use function ltrim;
 use function sprintf;
 use function str_replace;
 use function strcasecmp;
@@ -247,7 +249,8 @@ final class ServiceMapMigrator
      * and a place to go. Without them the attribute is written in full: another
      * `ServiceMap` in the file makes the import a fatal error, and a file with
      * no namespace and no imports would keep an attribute that names a global
-     * class nobody reads.
+     * class nobody reads. A `ServiceMap` of the same namespace needs no import,
+     * so its short name anywhere in the file takes the name as well.
      *
      * @param array<array-key, Node> $ast
      * @param list<ClassLike> $classes
@@ -270,6 +273,14 @@ final class ServiceMapMigrator
                 if ($this->importsAClass($import, $item) && strcasecmp($item->getAlias()->toString(), self::SHORT_NAME) === 0) {
                     return self::FULL_NAME;
                 }
+            }
+        }
+
+        $namespace = $this->nodeFinder->findFirstInstanceOf($ast, Namespace_::class);
+        $neighbour = ltrim(($namespace instanceof Namespace_ ? (string) $namespace->name : '') . '\\' . self::SHORT_NAME, '\\');
+        foreach ($this->nodeFinder->findInstanceOf($ast, FullyQualified::class) as $name) {
+            if (strcasecmp($name->toString(), $neighbour) === 0) {
+                return self::FULL_NAME;
             }
         }
 

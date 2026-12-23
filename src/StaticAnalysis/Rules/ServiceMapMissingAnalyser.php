@@ -139,6 +139,10 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
         $docBlock = $node->getDocComment()?->getText() ?? '';
 
         $declared = $this->accessorsDeclaredByAttribute($node);
+        if ($declared === null) {
+            return [];
+        }
+
         $missing = [];
 
         foreach ($this->accessorsDocumented($docBlock) as $method => $type) {
@@ -220,9 +224,13 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
      * Attributes are read off this class only, never its parents -- which is
      * what the runtime does, because PHP does not inherit attributes.
      *
-     * @return list<string>
+     * Null when an attribute takes the name from somewhere this file does not
+     * show, such as a constant of an interface: it can be any accessor, and
+     * declaring one twice is worse than not reporting it.
+     *
+     * @return list<string>|null
      */
-    private function accessorsDeclaredByAttribute(ClassLike $node): array
+    private function accessorsDeclaredByAttribute(ClassLike $node): ?array
     {
         $declared = [];
 
@@ -234,10 +242,18 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
                     continue;
                 }
 
-                $method = $this->methodArgument($attribute->args, $node);
+                $argument = $this->methodArgument($attribute->args);
+                if (!$argument instanceof Expr) {
+                    continue;
+                }
 
-                if ($method !== null) {
-                    $declared[] = $method;
+                $value = $this->valueOf($argument, $node);
+                if (!$value instanceof Expr) {
+                    return null;
+                }
+
+                if ($value instanceof String_) {
+                    $declared[] = $value->value;
                 }
             }
         }
@@ -252,7 +268,7 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
      *
      * @param list<Arg> $args
      */
-    private function methodArgument(array $args, ClassLike $node): ?string
+    private function methodArgument(array $args): ?Expr
     {
         foreach ($args as $position => $arg) {
             // Named, it is whichever argument says `method:` -- which need not
@@ -262,7 +278,7 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
                 : $position === 0;
 
             if ($isMethod) {
-                return $this->stringValue($arg->value, $node);
+                return $arg->value;
             }
         }
 
@@ -270,30 +286,37 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * A literal, or a constant of this class: `method: self::ACCESSOR`.
+     * The expression itself, or what a constant of this class holds:
+     * `method: self::ACCESSOR`. Null for a constant declared elsewhere.
      */
-    private function stringValue(Expr $value, ClassLike $node): ?string
+    private function valueOf(Expr $value, ClassLike $node): ?Expr
     {
-        if ($value instanceof String_) {
-            return $value->value;
+        if (!$value instanceof ClassConstFetch) {
+            return $value;
         }
 
-        if (!$value instanceof ClassConstFetch
-            || !$value->class instanceof Name
-            || !$value->name instanceof Identifier
-            || !in_array(strtolower($value->class->toString()), ['self', 'static'], true)
-        ) {
+        if (!$value->class instanceof Name || !$value->name instanceof Identifier || !$this->names($value->class, $node)) {
             return null;
         }
 
         foreach ($node->getConstants() as $constants) {
             foreach ($constants->consts as $constant) {
-                if ($constant->name->toString() === $value->name->toString() && $constant->value instanceof String_) {
-                    return $constant->value->value;
+                if ($constant->name->toString() === $value->name->toString()) {
+                    return $constant->value;
                 }
             }
         }
 
         return null;
+    }
+
+    private function names(Name $name, ClassLike $node): bool
+    {
+        if (in_array(strtolower($name->toString()), ['self', 'static'], true)) {
+            return true;
+        }
+
+        return $node->namespacedName instanceof Name
+            && strcasecmp(ResolvedName::of($name), $node->namespacedName->toString()) === 0;
     }
 }

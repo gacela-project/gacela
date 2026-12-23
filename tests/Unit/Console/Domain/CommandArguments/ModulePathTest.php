@@ -96,7 +96,13 @@ final class ModulePathTest extends TestCase
     #[DataProvider('namesOfTheBaseClasses')]
     public function test_a_module_named_abstract_clashes_with_the_base_classes(string $path, bool $withShortName, bool $clashes): void
     {
-        self::assertSame($clashes, ModulePath::clashesWithTheBaseClasses($path, $withShortName));
+        self::assertSame($clashes ? 'AbstractFacade' : null, ModulePath::clashWithABaseClass($path, $withShortName, ['Facade', 'Config']));
+    }
+
+    public function test_only_a_file_with_a_base_class_of_its_own_clashes(): void
+    {
+        self::assertNull(ModulePath::clashWithABaseClass('App/Abstract', false, ['Exporter']));
+        self::assertSame('AbstractConfig', ModulePath::clashWithABaseClass('App/Abstract', false, ['Exporter', 'Config']));
     }
 
     /**

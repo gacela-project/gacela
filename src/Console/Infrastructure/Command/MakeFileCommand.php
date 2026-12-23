@@ -83,10 +83,13 @@ final class MakeFileCommand extends Command
         }
 
         $shortName = $input->getOption('short-name') === true;
-        if (ModulePath::clashesWithTheBaseClasses($path, $shortName)) {
+        $clash = ModulePath::clashWithABaseClass($path, $shortName, $filenames);
+        if ($clash !== null) {
             $output->writeln(sprintf(
-                '<error>"%s" cannot be a module: its AbstractFacade would extend Gacela\'s AbstractFacade.</error>',
+                '<error>"%s" cannot be a module: its %s would extend Gacela\'s %s.</error>',
                 $path,
+                $clash,
+                $clash,
             ));
             $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
 

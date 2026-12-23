@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\CommandArguments;
 
+use Gacela\Framework\ClassResolver\ResolvableTypes;
+
 use function explode;
 use function preg_match;
 use function str_replace;
@@ -49,9 +51,23 @@ final class ModulePath
      * `App/Abstract` becomes `final class AbstractFacade extends AbstractFacade`
      * under an import of that name, which PHP refuses. Every command that looks
      * for modules then stops on the file.
+     *
+     * @param list<string> $kinds the files to generate
+     *
+     * @return string|null the first class that would extend its own name
      */
-    public static function clashesWithTheBaseClasses(string $path, bool $withShortName): bool
+    public static function clashWithABaseClass(string $path, bool $withShortName, array $kinds): ?string
     {
-        return !$withShortName && preg_match('~(?:^|[/\\\\])abstract[/\\\\]*$~i', $path) === 1;
+        if ($withShortName || preg_match('~(?:^|[/\\\\])abstract[/\\\\]*$~i', $path) !== 1) {
+            return null;
+        }
+
+        foreach ($kinds as $kind) {
+            if (isset(ResolvableTypes::BUILT_IN[$kind])) {
+                return 'Abstract' . $kind;
+            }
+        }
+
+        return null;
     }
 }

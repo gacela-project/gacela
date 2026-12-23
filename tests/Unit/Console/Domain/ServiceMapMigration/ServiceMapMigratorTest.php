@@ -863,6 +863,7 @@ final class ServiceMapMigratorTest extends TestCase
         yield 'an import takes that name as its alias' => ["<?php\n\nnamespace App;\n\nuse App\\Maps\\RouteMap as serviceMap;\n" . sprintf($class, 'Wallet')];
         yield 'the class has that name' => ["<?php\n\nnamespace App;\n" . sprintf($class, 'ServiceMap')];
         yield 'no namespace and no imports' => ["<?php\n" . sprintf($class, 'Wallet')];
+        yield 'a neighbour of that name is used without an import' => ["<?php\n\nnamespace App;\n" . sprintf($class, 'Wallet') . "\n\nfunction maps(): serviceMap\n{\n    return new ServiceMap();\n}\n"];
     }
 
     /**

@@ -545,6 +545,10 @@ final class ServiceMapMissingAnalyserTest extends TestCase
         }
     }
 
+    /**
+     * A constant this file does not show can name any accessor, so nothing is
+     * reported: following the report would declare one twice.
+     */
     #[DataProvider('constantMethodNames')]
     public function test_the_method_name_can_be_a_constant_of_the_class(string $reference, int $violations): void
     {
@@ -556,6 +560,19 @@ final class ServiceMapMissingAnalyserTest extends TestCase
         ));
     }
 
+    public function test_the_class_can_name_itself_to_reach_its_constant(): void
+    {
+        $source = '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade()' . "\n" . ' * @method WalletFactory getFactory() */'
+            . ' #[ServiceMap(method: WalletCommand::FACADE, className: WalletFacade::class)]'
+            . " final class WalletCommand { use ServiceResolverAwareTrait; const FACADE = 'getFacade'; }";
+
+        self::assertSame(
+            ['getFactory' => 'WalletFactory'],
+            (new ServiceMapMissingAnalyser())->missingAccessors(ParseSource::classInAsPhpStanResolves($source)),
+        );
+    }
+
     /**
      * @return iterable<string, array{string, int}>
      */
@@ -565,7 +582,8 @@ final class ServiceMapMissingAnalyserTest extends TestCase
         yield 'static, in capitals' => ['STATIC::FACADE', 0];
         yield 'a constant that names another method' => ['self::OTHER', 1];
         yield 'a constant that is no string' => ['self::NUMBER', 1];
-        yield 'a constant of another class' => ['Names::FACADE', 1];
+        yield 'a constant of another class' => ['Names::FACADE', 0];
+        yield 'an inherited constant' => ['self::INHERITED', 0];
     }
 
     /**

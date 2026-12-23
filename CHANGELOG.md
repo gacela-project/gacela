@@ -32,6 +32,7 @@
 
 #### Caching
 
+- With the file cache on, an object as the default value of a constructor parameter, such as `Money $price = new Money(5)`, no longer stops every process after the first one. Gacela now needs `gacela-project/container` 2.3.1, which has the fix
 - `cached($callback, __METHOD__)` in the `#[Cacheable]` method itself keeps one result per argument. Every call got the first result, so user 2 got user 1. In a helper or a closure that is still so: pass the arguments, `cached($callback, __METHOD__, [$id])`. With an argument that cannot be serialized, the call is not cached unless you do
 - A cache directory removed while the process runs is created again. Until now, every later write was lost
 - `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there and lost the entries after it

@@ -191,7 +191,10 @@ final class PackageDiscovery
 
         if ($deferCache) {
             $this->deferredCacheWrite = static function (PackageConfigCache $cache) use ($fingerprint, $declarations): void {
-                $cache->write($fingerprint, $declarations);
+                // Every boot with an environment file gets here.
+                if ($cache->read($fingerprint) === null) {
+                    $cache->write($fingerprint, $declarations);
+                }
             };
         } else {
             $cache?->write($fingerprint, $declarations);

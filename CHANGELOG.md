@@ -10,7 +10,7 @@
 ### Fixed
 
 - `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
-- `$this->cached($callback, __METHOD__)` without arguments keeps one entry per argument. Every call returned the result of the first one, so user 2 got user 1
+- `$this->cached($callback, __METHOD__)` without arguments keeps one entry per argument. Every call returned the result of the first one, so user 2 got user 1. A method with an argument that cannot be serialized, such as a closure, is not cached this way: pass the arguments that matter, `cached($callback, __METHOD__, [$id])`
 - A cache directory that is removed while the process runs is created again on the next write. After that, nothing reached the disk
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))

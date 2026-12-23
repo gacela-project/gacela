@@ -151,7 +151,9 @@ trait CacheableTrait
         try {
             $cacheKey = $this->buildCacheKey($method, $args, $attribute);
         } catch (Throwable $throwable) {
-            if (!$throughClosure || $argsGiven) {
+            // Arguments nobody chose to put in the key: the call was never told
+            // that they have to be serializable.
+            if ($argsGiven || ($inferred && !$throughClosure)) {
                 throw $throwable;
             }
 
@@ -206,7 +208,7 @@ trait CacheableTrait
     private function argumentsOfCaller(string $method): array
     {
         $frame = debug_backtrace(0, 3)[2] ?? null;
-        if ($frame === null || strcasecmp($frame['function'], $method) !== 0) {
+        if ($frame === null || !$this->isTheSameMethod($frame['function'], $method)) {
             return [];
         }
 
@@ -214,6 +216,28 @@ trait CacheableTrait
         $args = $frame['args'] ?? [];
 
         return $args;
+    }
+
+    /**
+     * A trait method runs under the alias a class gives it, while `__METHOD__`
+     * keeps the name the trait wrote.
+     */
+    private function isTheSameMethod(string $caller, string $method): bool
+    {
+        if (strcasecmp($caller, $method) === 0) {
+            return true;
+        }
+
+        if (!method_exists($this, $caller) || !method_exists($this, $method)) {
+            return false;
+        }
+
+        $running = new ReflectionMethod($this, $caller);
+        $named = new ReflectionMethod($this, $method);
+
+        return $running->getFileName() === $named->getFileName()
+            && $running->getStartLine() === $named->getStartLine()
+            && $running->getEndLine() === $named->getEndLine();
     }
 
     /**

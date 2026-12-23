@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GacelaTest\Unit\Framework\Attribute;
 
+use Closure;
 use Gacela\Framework\AbstractFacade;
 use Gacela\Framework\Attribute\Cacheable;
 use Gacela\Framework\Attribute\CacheableConfig;
@@ -325,6 +326,34 @@ final class CacheableTest extends TestCase
         self::assertSame('named-7', $facade->loadByTemplate(7));
         self::assertSame('named-8', $facade->loadByTemplate(8));
         self::assertSame(4, $facade->getCallCount());
+    }
+
+    /**
+     * `__METHOD__` keeps the name the trait wrote, the stack has the alias.
+     */
+    public function test_a_trait_method_under_an_alias_tells_its_arguments_apart(): void
+    {
+        $facade = new TestFacadeWithAliasedMethod();
+
+        self::assertSame(['loaded-7', 'loaded-8', 'loaded-7'], [$facade->fetch(7), $facade->fetch(8), $facade->load(7)]);
+        self::assertSame(2, $facade->getCallCount());
+    }
+
+    /**
+     * Nobody asked for these arguments in the key, so one that cannot be
+     * serialized must not stop the call.
+     */
+    public function test_an_explicit_method_with_an_argument_that_cannot_be_serialized_runs_uncached(): void
+    {
+        $facade = new TestFacadeWithExplicitMethodOnly();
+        $format = static fn (int $year): string => 'y' . $year;
+
+        self::assertSame(['y2024', 'y2025', 'y2024'], [
+            $facade->report(2024, $format),
+            $facade->report(2025, $format),
+            $facade->report(2024, $format),
+        ]);
+        self::assertSame(3, $facade->getCallCount());
     }
 
     public function test_explicit_method_works_when_cached_is_called_from_a_helper(): void
@@ -795,11 +824,50 @@ final class TestFacadeWithStaticKey
     }
 }
 
+trait TestLoadsById
+{
+    private int $callCount = 0;
+
+    #[Cacheable(ttl: 3600)]
+    public function load(int $id): string
+    {
+        return $this->cached(function () use ($id): string {
+            ++$this->callCount;
+            return 'loaded-' . $id;
+        }, __METHOD__);
+    }
+
+    public function getCallCount(): int
+    {
+        return $this->callCount;
+    }
+}
+
+final class TestFacadeWithAliasedMethod
+{
+    use CacheableTrait;
+    use TestLoadsById {
+        load as fetch;
+    }
+}
+
 final class TestFacadeWithExplicitMethodOnly
 {
     use CacheableTrait;
 
     private int $callCount = 0;
+
+    /**
+     * @param Closure(int): string $format
+     */
+    #[Cacheable(ttl: 3600)]
+    public function report(int $year, Closure $format): string
+    {
+        return $this->cached(function () use ($year, $format): string {
+            ++$this->callCount;
+            return $format($year);
+        }, __METHOD__);
+    }
 
     #[Cacheable(ttl: 3600)]
     public function load(int $id): string

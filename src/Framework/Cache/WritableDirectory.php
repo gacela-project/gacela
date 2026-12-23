@@ -24,11 +24,11 @@ final class WritableDirectory
     }
 
     /**
-     * For a caller that found the directory missing: a deploy or a test can
-     * remove it while the process runs, and the remembered verdict would keep
-     * it from ever being created again.
+     * Creates a directory that is gone, and says whether it did. A deploy or a
+     * test can remove it while the process runs, and the remembered verdict
+     * would keep it from ever being created again.
      */
-    public static function isUsableAgain(string $directory): bool
+    public static function recreate(string $directory): bool
     {
         clearstatcache(true, $directory);
         if (is_dir($directory)) {

@@ -89,7 +89,7 @@ final class FileCache
         // Probe eagerly so a usable directory exists right after construction,
         // also when it was removed since an earlier cache used it.
         WritableDirectory::isUsable($this->directory);
-        WritableDirectory::isUsableAgain($this->directory);
+        WritableDirectory::recreate($this->directory);
     }
 
     public function isPersistent(): bool
@@ -343,7 +343,7 @@ final class FileCache
         $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
 
         if (!self::writePrivateFile($tmp, $content)
-            && (!WritableDirectory::isUsableAgain(dirname($file)) || !self::writePrivateFile($tmp, $content))
+            && (!WritableDirectory::recreate(dirname($file)) || !self::writePrivateFile($tmp, $content))
         ) {
             @unlink($tmp);
 

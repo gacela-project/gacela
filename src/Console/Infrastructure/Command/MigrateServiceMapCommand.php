@@ -8,12 +8,14 @@ use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\ServiceMapMigration\MigrationResult;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
+use PhpParser\PhpVersion;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function class_exists;
 use function count;
 use function sprintf;
 
@@ -36,6 +38,14 @@ final class MigrateServiceMapCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        // PhpVersion is new in php-parser 5; version 4 has no parser this command can use.
+        if (!class_exists(PhpVersion::class)) {
+            $output->writeln('<error>migrate:service-map needs nikic/php-parser 5 to read your code.</error>');
+            $output->writeln('Install it: composer require --dev "nikic/php-parser:^5.4"');
+
+            return Command::FAILURE;
+        }
+
         $filter = ConsoleInput::argument($input, 'filter');
         $dryRun = $input->getOption('dry-run') === true;
 

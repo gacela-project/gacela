@@ -57,12 +57,12 @@ use Symfony\Component\Console\Application;
         require $projectRoot . '/vendor/autoload.php';
     }
 
-    try {
-        if (!class_exists(Application::class)) {
-            $error = 'Cannot find class: %s. Did you forgot to require `%s` in your composer?';
-            throw new RuntimeException(\sprintf($error, Application::class, 'symfony/console'));
-        }
+    if (!class_exists(Application::class)) {
+        fwrite(STDERR, 'gacela needs symfony/console. Install it: composer require symfony/console' . PHP_EOL);
+        exit(1);
+    }
 
+    try {
         // The project root, not the invoking directory: bootstrapping with a
         // subdirectory would resolve gacela.php, modules and caches against
         // the wrong root.

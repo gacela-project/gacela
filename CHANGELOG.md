@@ -6,6 +6,7 @@
 
 - `debug:provides` suggests the closest ids for one it cannot find, and Tab completes ids, except class names with a namespace
 - `make:module` and `make:file` say when the new class needs `composer dump-autoload` first
+- `agents:install` also adds its block to a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` that the project has, which Claude Code reads instead of `AGENTS.md`. The block names the command that wrote it, so the next run updates it. `init` mentions the command
 
 ### Changed
 
@@ -32,6 +33,7 @@
 - The namespaces that `gacela.php` sets are searched before those of a package, also with a bootstrap closure. The package's came first there
 - A second bootstrap in one process reads files added to `config/` since the first. It missed them
 - The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
+- After a bootstrap with the wrong directory, such as `public/`, the errors for a missing config key, plugin stack or dependency name it and the directory of `gacela.php`
 
 #### Caching
 
@@ -50,7 +52,8 @@
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
-- `doctor` fails on a binding to a class that does not exist, as its help says, so a build that passed can fail. For a class that Composer does not load, bind a closure. It also warns about a pillar under a name nobody looks for, such as `BillingDependencyProvider`. It passed both
+- `doctor` fails on a binding to a class that does not exist, as its help says, so a build that passed can fail. For a class that Composer does not load, bind a closure
+- The notice for a dependency that nothing provides names the fix: for an interface, the `addBinding()` line. It also appears for a binding to something that is not a class, such as one with a forgotten `use`, which gave `null` without a word
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build. Symfony autowires the parameter
 
 #### CLI and discovery
@@ -58,6 +61,7 @@
 - A file that holds another class than its name says, such as a Facade, a Factory or an event after a rename, no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class". For a Facade, `doctor` names the file and the reason
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
+- A PHP notice or deprecation in the project no longer makes `--json` output unreadable: `vendor/bin/gacela` shows it on the error output. When `gacela.php` or a config file does not load, `--json` answers with the error and its place
 - `debug:graph <module>` shows what the module uses and who uses it, and `--check` fails on a cycle that it is in. It looked at the matched modules only, so it showed no dependency and passed the cycle. A name that matches no module fails `--check` too, and `--rules` works with a name. Write a baseline for `--compare-to` again when you made it with a name
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
 - `validate:config` names the binding and the file when a class cannot be loaded, and goes on with the other bindings. It stopped at the first
@@ -72,6 +76,7 @@
 #### Static analysis
 
 - The `#[ServiceMap]` migration rule accepts a constant as `method`, and no longer takes another library's attribute of that name for Gacela's
+- PHPStan 2.1.2 and later notices an edited `module-rules.json` in the directory you run it from. It repeated the findings of the old rules until `clear-result-cache`. For another file, [register the watcher](docs/module-boundaries.md)
 
 #### Testing
 

@@ -311,7 +311,11 @@ final class DoctorCommand extends Command
             new UndiscoveredFacadeCheck($this->getFacade()->findUndiscoveredFacadeFiles()),
             new UnresolvedPillarFileCheck($modules, $suffixTypes),
             new CacheableStorageCheck($modules, CacheableConfig::hasUserSuppliedStorage()),
-            new BindingTargetCheck($gacelaFileConfig->getBindings(), Gacela::container()->getRegisteredServices()),
+            // As the container holds them: a definitions file overrides gacela.php.
+            new BindingTargetCheck(Gacela::container()->getBindings(), [
+                ...Gacela::container()->getRegisteredServices(),
+                ...array_map(strval(...), array_keys($config->getSetupGacela()->getAliases())),
+            ]),
             new PluginStackCheck($config->getSetupGacela()->getPluginStacks()),
             new PluginMembershipCheck(
                 $config->getSetupGacela()->getPluginStacks(),

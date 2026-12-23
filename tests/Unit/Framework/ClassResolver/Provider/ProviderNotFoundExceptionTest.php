@@ -37,6 +37,18 @@ EOT;
     }
 
     /**
+     * Something does provide it, so the reader has to look at the module.
+     */
+    public function test_an_id_that_the_application_has_needs_only_a_provider(): void
+    {
+        $message = (new ProviderNotFoundException(new FakeFacade(), 'CLOCK', true))->getMessage();
+
+        self::assertStringStartsWith('"CLOCK" is registered for the application', $message);
+        self::assertStringContainsString('an empty Provider is enough', $message);
+        self::assertStringNotContainsString('Nothing provides', $message);
+    }
+
+    /**
      * The tips used to be a fixed `facade_not_found` text, so this message named
      * `Provider` four times and then advised on a `Facade` -- and this exception
      * is never raised for a Facade, which is constructed rather than resolved.

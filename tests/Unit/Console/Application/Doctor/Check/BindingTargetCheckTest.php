@@ -21,6 +21,7 @@ use function implode;
 use function random_bytes;
 use function spl_autoload_register;
 use function spl_autoload_unregister;
+use function sprintf;
 use function substr;
 
 final class BindingTargetCheckTest extends TestCase
@@ -64,12 +65,45 @@ final class BindingTargetCheckTest extends TestCase
         self::assertSame(CheckStatus::Ok, $result->status);
     }
 
+    /**
+     * `Foo::class` in gacela.php loads nothing, and the container does.
+     */
     public function test_a_binding_of_a_class_that_builds_itself_is_a_warning(): void
     {
-        $result = (new BindingTargetCheck([stdClass::class => 'FakeObject']))->run();
+        $class = 'BuildsItself' . bin2hex(random_bytes(4));
+        $load = static function (string $name) use ($class): void {
+            if ($name === $class) {
+                eval('final class ' . $class . ' {}');
+            }
+        };
+        spl_autoload_register($load);
+
+        try {
+            $result = (new BindingTargetCheck([$class => 'FakeObject']))->run();
+        } finally {
+            spl_autoload_unregister($load);
+        }
 
         self::assertSame(CheckStatus::Warn, $result->status);
-        self::assertStringContainsString('stdClass -> FakeObject. The container builds stdClass itself instead', $result->details[0]);
+        self::assertStringContainsString(sprintf('%1$s -> FakeObject. The container builds %1$s itself instead', $class), $result->details[0]);
+    }
+
+    /**
+     * Then the container asks for the class and stops, so it builds nothing.
+     */
+    public function test_a_class_that_stops_while_it_loads_is_an_error_for_any_id(): void
+    {
+        $class = 'Stops' . bin2hex(random_bytes(4));
+        $load = static fn (string $name): mixed => $name === $class ? throw new Error('no parent') : null;
+        spl_autoload_register($load);
+
+        try {
+            $result = (new BindingTargetCheck([stdClass::class => $class]))->run();
+        } finally {
+            spl_autoload_unregister($load);
+        }
+
+        self::assertSame(CheckStatus::Error, $result->status);
     }
 
     /**

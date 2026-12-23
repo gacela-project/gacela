@@ -1,3 +1,7 @@
+includes:
+    # Drops the result cache when the declared module rules change.
+    - src/PHPStan/ResultCache/module-rules-file.php
+
 services:
     # Types getFacade()/getFactory()/getConfig() from the #[ServiceMap] attribute
     # that already declares the method name and the class it resolves to.

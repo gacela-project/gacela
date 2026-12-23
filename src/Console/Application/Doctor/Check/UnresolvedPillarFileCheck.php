@@ -5,42 +5,23 @@ declare(strict_types=1);
 namespace Gacela\Console\Application\Doctor\Check;
 
 use Closure;
-use FilesystemIterator;
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\AllAppModules\PillarResolutionFailure;
-use Gacela\Console\Domain\ClassLoading\ScannedClass;
-use Gacela\Framework\AbstractConfig;
-use Gacela\Framework\AbstractFactory;
-use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use ReflectionClass;
-use SplFileInfo;
 use Throwable;
 
-use function array_filter;
-use function array_map;
 use function array_unique;
 use function array_values;
 use function basename;
 use function class_exists;
 use function dirname;
-use function file_get_contents;
-use function in_array;
 use function is_file;
-use function is_subclass_of;
-use function levenshtein;
-use function preg_match;
-use function preg_quote;
 use function preg_replace;
-use function realpath;
-use function scandir;
 use function sprintf;
-use function str_ends_with;
 use function trim;
 
 /**
@@ -70,14 +51,6 @@ use function trim;
  */
 final class UnresolvedPillarFileCheck implements HealthCheck
 {
-    private const BASE_CLASSES = [
-        ResolvableTypes::FACTORY => AbstractFactory::class,
-        ResolvableTypes::CONFIG => AbstractConfig::class,
-        ResolvableTypes::PROVIDER => AbstractProvider::class,
-    ];
-
-    private const TYPO_DISTANCE = 2;
-
     /** @var Closure(class-string):?string */
     private readonly Closure $fileResolver;
 
@@ -107,7 +80,6 @@ final class UnresolvedPillarFileCheck implements HealthCheck
     public function run(): CheckResult
     {
         $details = [];
-        $misnamed = [];
         $everyOneExplained = true;
 
         foreach ($this->modules as $module) {
@@ -115,153 +87,13 @@ final class UnresolvedPillarFileCheck implements HealthCheck
                 $details[] = $unresolved['detail'];
                 $everyOneExplained = $everyOneExplained && $unresolved['explained'];
             }
-
-            $misnamed = [...$misnamed, ...$this->misnamedPillarsOf($module)];
         }
 
-        if ($details !== []) {
-            return CheckResult::error($this->name(), [...$details, ...$misnamed], $this->remediationFor($everyOneExplained));
+        if ($details === []) {
+            return CheckResult::ok($this->name(), 'every pillar file on disk resolved');
         }
 
-        // A warning: a module may hold a class that extends the base class of a
-        // pillar on purpose, and only its author knows.
-        if ($misnamed !== []) {
-            return CheckResult::warn(
-                $this->name(),
-                $misnamed,
-                'pillars are found by name, so rename the file and its class; when the class is no pillar, extend another base',
-            );
-        }
-
-        return CheckResult::ok($this->name(), 'every pillar file on disk resolved');
-    }
-
-    /**
-     * A pillar that did not resolve, and a class beside the Facade that extends
-     * its base under a name nobody looks for. The exception at run time says the
-     * same, after the crash.
-     *
-     * @return list<string>
-     */
-    private function misnamedPillarsOf(AppModule $module): array
-    {
-        $directory = $this->directoryOf($module);
-        if ($directory === null) {
-            return [];
-        }
-
-        $names = null;
-        $misnamed = [];
-        foreach ($this->pillarsOf($module) as $kind => $resolved) {
-            if ($resolved !== null) {
-                continue;
-            }
-
-            if (array_filter($this->candidateFilesFor($module, $directory, $kind), is_file(...)) !== []) {
-                continue;
-            }
-
-            $wanted = $module->moduleName() . $kind;
-            $names ??= $this->classFilesIn($directory);
-            foreach ($names as $name) {
-                $file = $directory . DIRECTORY_SEPARATOR . $name . '.php';
-                if ($this->looksLike($name, $wanted, $kind)
-                    && $this->isAPillar($module->fullModuleName() . '\\' . $name, $kind)
-                    && !$this->isUsedByName($name, $directory, [$file, ($this->fileResolver)($module->facadeClass())])
-                ) {
-                    $misnamed[] = sprintf(
-                        '%s — %s extends Abstract%s under another name -- the resolver looks for `%s`',
-                        $module->fullModuleName(),
-                        basename($file),
-                        $kind,
-                        $module->fullModuleName() . '\\' . $wanted,
-                    );
-                }
-            }
-        }
-
-        return $misnamed;
-    }
-
-    /**
-     * @return list<string> without the extension
-     */
-    private function classFilesIn(string $directory): array
-    {
-        $names = [];
-        foreach (scandir($directory) ?: [] as $entry) {
-            if (str_ends_with($entry, '.php')) {
-                $names[] = basename($entry, '.php');
-            }
-        }
-
-        return $names;
-    }
-
-    /**
-     * Asked first, because most modules lack a pillar on purpose, and to look
-     * into every file of theirs takes seconds in a large project.
-     */
-    private function looksLike(string $name, string $wanted, string $kind): bool
-    {
-        foreach ($this->suffixesOf($kind) as $suffix) {
-            if (str_ends_with($name, $suffix)) {
-                return true;
-            }
-        }
-
-        return levenshtein($name, $wanted) <= self::TYPO_DISTANCE;
-    }
-
-    /**
-     * Other libraries have an `AbstractProvider` too, and an abstract class is
-     * a base that the modules of a project share.
-     */
-    private function isAPillar(string $className, string $kind): bool
-    {
-        try {
-            return ScannedClass::exists($className)
-                && is_subclass_of($className, self::BASE_CLASSES[$kind])
-                && !(new ReflectionClass($className))->isAbstract();
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
-    /**
-     * `#[ServiceMap]` and `@method` can name any class as the Factory of a
-     * command, for example. The Facade names it too after a rename, and that
-     * changes nothing for the resolver.
-     *
-     * @param list<?string> $except
-     */
-    private function isUsedByName(string $name, string $directory, array $except): bool
-    {
-        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
-
-        /** @var SplFileInfo $file */
-        foreach ($files as $file) {
-            if ($file->getExtension() === 'php'
-                && !in_array($file->getRealPath(), array_map(static fn (?string $path): string => (string) realpath((string) $path), $except), true)
-                && preg_match('/\b' . preg_quote($name, '/') . '\b/', (string) file_get_contents($file->getPathname())) === 1
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @return array<string, ?class-string>
-     */
-    private function pillarsOf(AppModule $module): array
-    {
-        return [
-            ResolvableTypes::FACTORY => $module->factoryClass(),
-            ResolvableTypes::CONFIG => $module->configClass(),
-            ResolvableTypes::PROVIDER => $module->providerClass(),
-        ];
+        return CheckResult::error($this->name(), $details, $this->remediationFor($everyOneExplained));
     }
 
     /**
@@ -296,7 +128,13 @@ final class UnresolvedPillarFileCheck implements HealthCheck
         // The Facade is not asked about: a module whose Facade did not resolve
         // is not in this list at all, and the undiscovered-facades check is
         // what answers for it.
-        foreach ($this->pillarsOf($module) as $kind => $resolved) {
+        $pillars = [
+            ResolvableTypes::FACTORY => $module->factoryClass(),
+            ResolvableTypes::CONFIG => $module->configClass(),
+            ResolvableTypes::PROVIDER => $module->providerClass(),
+        ];
+
+        foreach ($pillars as $kind => $resolved) {
             if ($resolved !== null) {
                 continue;
             }

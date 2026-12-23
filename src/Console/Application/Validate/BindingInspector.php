@@ -27,6 +27,8 @@ use function sprintf;
  */
 final class BindingInspector
 {
+    public const NO_SUCH_CLASS = 'Binding value class does not exist';
+
     public function inspect(string $key, mixed $value): ValidationFinding
     {
         try {
@@ -61,7 +63,7 @@ final class BindingInspector
 
             if (!ScannedClass::exists($value) || !class_exists($value, false)) {
                 return ValidationFinding::error(
-                    'Binding value class does not exist',
+                    self::NO_SUCH_CLASS,
                     sprintf('%s -> %s', $key, $value),
                 );
             }

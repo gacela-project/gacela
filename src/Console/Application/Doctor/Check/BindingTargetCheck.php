@@ -8,6 +8,7 @@ use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\CheckStatus;
 use Gacela\Console\Application\Doctor\HealthCheck;
 use Gacela\Console\Application\Validate\BindingInspector;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\Container\Container;
 use ReflectionClass;
 
@@ -27,7 +28,7 @@ final class BindingTargetCheck implements HealthCheck
 {
     /**
      * @param array<array-key, mixed> $bindings
-     * @param list<string> $storedIds ids that a service answers, so nobody reads a binding under them
+     * @param list<string> $storedIds ids that a service or an alias answers, so nobody reads a binding under them
      */
     public function __construct(
         private readonly array $bindings,
@@ -59,7 +60,7 @@ final class BindingTargetCheck implements HealthCheck
             }
 
             $detail = str_replace('Warning: ', '', $finding->message());
-            if ($finding->status === CheckStatus::Error && $this->isBuiltWithoutABinding($id)) {
+            if ($finding->label === BindingInspector::NO_SUCH_CLASS && $this->isBuiltWithoutABinding($id)) {
                 $details[] = sprintf('%s. The container builds %s itself instead', $detail, $id);
                 continue;
             }
@@ -82,6 +83,6 @@ final class BindingTargetCheck implements HealthCheck
 
     private function isBuiltWithoutABinding(string $id): bool
     {
-        return class_exists($id, false) && (new ReflectionClass($id))->isInstantiable();
+        return ScannedClass::exists($id) && class_exists($id, false) && (new ReflectionClass($id))->isInstantiable();
     }
 }

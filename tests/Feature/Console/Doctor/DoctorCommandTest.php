@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Console\Doctor;
 
+use ArrayObject;
 use Gacela\Console\Infrastructure\Command\DebugGraphCommand;
 use Gacela\Console\Infrastructure\Command\DebugModulesCommand;
 use Gacela\Console\Infrastructure\Command\DoctorCommand;
@@ -863,6 +864,31 @@ final class DoctorCommandTest extends TestCase
         self::assertSame(Command::FAILURE, $tester->execute($input));
         self::assertStringContainsString('Binding value class does not exist', $tester->getDisplay());
         self::assertStringContainsString('NoSuchClass', $tester->getDisplay());
+    }
+
+    /**
+     * Somebody else answers for the id, so the application runs.
+     */
+    public function test_a_binding_that_is_never_read_does_not_fail_the_run(): void
+    {
+        Gacela::bootstrap(__DIR__, function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->setFileCache(false, $this->cacheDir);
+            foreach (['lazy', 'defined', 'aliased'] as $id) {
+                $config->addBinding($id, 'App\\NoSuchClass');
+            }
+
+            $config->addLazy('lazy', static fn (): string => 'answered');
+            $config->loadDefinitions(['defined' => ['singleton' => ArrayObject::class]]);
+            $config->addAlias('aliased', 'lazy');
+        });
+
+        $tester = new CommandTester(new DoctorCommand());
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]), $tester->getDisplay());
+        self::assertStringNotContainsString('NoSuchClass', $tester->getDisplay());
+        self::assertSame(['answered', 'answered'], [Gacela::container()->get('lazy'), Gacela::container()->get('aliased')]);
+        self::assertInstanceOf(ArrayObject::class, Gacela::container()->get('defined'));
     }
 
     /**

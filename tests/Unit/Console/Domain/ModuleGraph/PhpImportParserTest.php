@@ -209,6 +209,47 @@ final class PhpImportParserTest extends TestCase
         self::assertSame(['App\Billing\Invoice', 'App\Orders\Order'], $this->parse($source));
     }
 
+    public function test_a_closure_binding_variables_is_not_an_import(): void
+    {
+        $source = <<<'PHP'
+            <?php
+
+            use App\Billing\Invoice;
+
+            $total = static function (int $sum) use ($rate): int {
+                return $sum * $rate;
+            };
+
+            use App\Orders\Order;
+            PHP;
+
+        self::assertSame(['App\Billing\Invoice', 'App\Orders\Order'], $this->parse($source));
+    }
+
+    #[DataProvider('textsNamingUse')]
+    public function test_the_last_import_is_read_whole_whatever_follows_it(string $rest): void
+    {
+        self::assertSame(['App\Billing\Invoice', 'App\Orders\Order'], $this->parse('<?php ' . $rest));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function textsNamingUse(): iterable
+    {
+        $imports = 'use App\Billing\Invoice; use App\Orders\Order;';
+
+        yield 'nothing' => [$imports];
+        yield 'a comment' => [$imports . ' /* use it; carefully */ final class A {}'];
+        yield 'a docblock' => [$imports . " /** do not use this; ever */\nfinal class A {}"];
+        yield 'a string' => [$imports . ' $a = "use it; now";'];
+        yield 'a heredoc' => [$imports . " \$a = <<<TXT\n  use it; now\n  TXT;"];
+        yield 'a separator in a comment inside the last import' => ['use App\Billing\Invoice, /* first; */ App\Orders\Order;'];
+        yield 'a separator in a line comment inside the last import' => ["use App\Billing\Invoice, // first;\n App\Orders\Order;"];
+        yield 'a separator in a hash comment inside the last import' => ["use App\Billing\Invoice, # first;\n App\Orders\Order;"];
+        yield 'a separator in a comment inside the last group' => ['use App\{Billing\Invoice, /* first; */ Orders\Order};'];
+    }
+
     /**
      * A leading separator is legal and means the same import. Keeping it would
      * make the name miss every module, because module names carry no separator.

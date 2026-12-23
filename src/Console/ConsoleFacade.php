@@ -223,12 +223,14 @@ final class ConsoleFacade extends AbstractFacade
     /**
      * Write the editor metadata for `getProvidedDependency()`, or, with
      * $dryRun, work out what it would say and write nothing.
+     *
+     * @param ?list<AppModule> $modules every module of the project, when the caller has them already
      */
-    public function generateIdeMetadata(bool $dryRun): IdeMetadataResult
+    public function generateIdeMetadata(bool $dryRun, ?array $modules = null): IdeMetadataResult
     {
         return $this->getFactory()
             ->createIdeMetadataGenerator()
-            ->generate($dryRun);
+            ->generate($dryRun, $modules);
     }
 
     /**

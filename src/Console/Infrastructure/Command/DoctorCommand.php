@@ -109,7 +109,7 @@ final class DoctorCommand extends Command
         if ($format === 'json') {
             return $this->renderJson(
                 $output,
-                $this->buildChecks($modules),
+                $this->buildChecks($modules, $filter),
                 $strict,
                 $onlyProblems,
                 $filter,
@@ -160,7 +160,7 @@ final class DoctorCommand extends Command
 
         $output->writeln('');
 
-        $checks = $this->buildChecks($modules);
+        $checks = $this->buildChecks($modules, $filter);
         $worst = CheckStatus::Ok;
         $rendered = false;
 
@@ -272,7 +272,7 @@ final class DoctorCommand extends Command
      *
      * @return list<HealthCheck>
      */
-    private function buildChecks(array $modules): array
+    private function buildChecks(array $modules, string $filter): array
     {
         $config = Config::getInstance();
         $configFactory = $config->getFactory();
@@ -378,7 +378,7 @@ final class DoctorCommand extends Command
             new DiscoveredPackagesCheck($this->getFacade()->getPackageDiscoveryReport()),
             new IdeMetadataStalenessCheck(
                 $config->getAppRootDir(),
-                fn (): IdeMetadataResult => $this->getFacade()->generateIdeMetadata(dryRun: true),
+                fn (): IdeMetadataResult => $this->getFacade()->generateIdeMetadata(dryRun: true, modules: $filter === '' ? $modules : null),
             ),
         ];
 

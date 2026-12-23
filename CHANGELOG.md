@@ -10,9 +10,17 @@
 ### Fixed
 
 - `list:modules`, `doctor` and every other command that looks for modules no longer stop with "Cannot redeclare class" on a file that holds several classes and was loaded before the search
+- `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored without a word, and the others stopped the test with a `TypeError`
+- `bootstrapModule()` refuses the name of a class that does not fit the type it replaces, as it already did for an object, and refuses `null`, which had no effect
+- `swapModuleConfig()` works after the module was used in the same test
+- `extendService()` receives a string or a number that a Provider sets. The container refused it with "The passed instance is not extendable"
 - `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
+- Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build with "non-existent service `gacela.container`". Symfony autowires the parameter
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+- A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
+- `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
+- A second bootstrap in one process finds config files added since the first
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it

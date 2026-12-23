@@ -25,7 +25,9 @@ use function file_put_contents;
 use function is_file;
 use function mkdir;
 use function realpath;
+use function restore_error_handler;
 use function rmdir;
+use function set_error_handler;
 use function spl_autoload_register;
 use function spl_autoload_unregister;
 use function sys_get_temp_dir;
@@ -145,6 +147,32 @@ final class ScannedClassTest extends TestCase
         require $path;
 
         self::assertFalse(ScannedClass::canBeLoaded($this->nameOfFile(), $this->file));
+    }
+
+    /**
+     * A cache file is included and deleted in one process.
+     */
+    public function test_an_included_file_that_is_gone_raises_no_warning(): void
+    {
+        $gone = $this->directory . DIRECTORY_SEPARATOR . 'gone.php';
+        file_put_contents($gone, '<?php return [];');
+        require $gone;
+        unlink($gone);
+
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            ScannedClass::canBeLoaded($this->nameOfFile(), $this->file);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $warnings);
     }
 
     /**

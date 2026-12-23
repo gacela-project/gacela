@@ -10,20 +10,43 @@ use Gacela\Framework\Config\Config;
 use Gacela\Framework\Config\ConfigFactory;
 use Gacela\Framework\Exception\GacelaNotBootstrappedException;
 use Gacela\Framework\Gacela;
+use Gacela\Framework\Testing\ContainerFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function file_put_contents;
 use function getcwd;
 use function putenv;
 use function sys_get_temp_dir;
 
 final class ConfigTest extends TestCase
 {
+    use ContainerFixture;
+
     protected function setUp(): void
     {
         Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {
             $config->setFileCache(false);
         });
+    }
+
+    public function test_a_second_bootstrap_finds_a_config_file_added_since_the_first(): void
+    {
+        $root = $this->containerTempDir();
+        $bootstrap = static fn () => Gacela::bootstrap($root, static function (GacelaConfig $config): void {
+            $config->setFileCache(false);
+            $config->addAppConfig('*-settings.php');
+        });
+
+        file_put_contents($root . '/first-settings.php', '<?php return ["first" => 1];');
+        $bootstrap();
+        file_put_contents($root . '/second-settings.php', '<?php return ["second" => 2];');
+        $bootstrap();
+
+        self::assertSame(1, Config::getInstance()->get('first'));
+        self::assertSame(2, Config::getInstance()->get('second'));
+
+        $this->cleanupContainerTempDirs();
     }
 
     public function test_get_undefined_key(): void

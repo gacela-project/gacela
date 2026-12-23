@@ -17,6 +17,7 @@ use function get_declared_traits;
 use function get_defined_functions;
 use function get_included_files;
 use function interface_exists;
+use function is_file;
 use function realpath;
 use function stat;
 use function trait_exists;
@@ -75,7 +76,9 @@ final class ScannedClass
      */
     private static function identityOf(string $path): string
     {
-        $stat = @stat($path);
+        // Asked first: an included file can be gone by now, and an error handler
+        // sees the warning of stat() even when it is silenced.
+        $stat = is_file($path) ? @stat($path) : false;
 
         return $stat !== false && $stat['ino'] !== 0
             ? $stat['dev'] . ':' . $stat['ino']

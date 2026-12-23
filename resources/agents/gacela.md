@@ -57,41 +57,36 @@ final class BillingFactory extends AbstractFactory
 Run these before you say a change is done. Each answers "is this right?" in one call.
 
 ```bash
-vendor/bin/gacela doctor --only-problems   # wiring, config, cache and module health; exit 1 on errors
-vendor/bin/gacela debug:graph --check      # fails on a module dependency cycle; with a module name instead: what it uses, who uses it
-vendor/bin/gacela list:modules --json      # every module and its pillars, machine-readable
+vendor/bin/gacela doctor --only-problems   # wiring, config, cache and module health; read the warnings too, only errors exit 1
+vendor/bin/gacela debug:graph --check      # fails on a module dependency cycle
+vendor/bin/gacela debug:graph App/Billing  # what a module uses and who uses it: ask before you change it
 vendor/bin/gacela debug:module App/Billing # one module: resolved pillars, provided ids, public API
 vendor/bin/gacela debug:plugins            # plugin stacks, tags and #[AsListener] methods, with where each is declared
 vendor/bin/gacela debug:events --listened  # which events something listens to, #[AsListener] methods included
 ```
 
-Static analysis carries the rules. The project's `phpstan.neon` should include:
-
-```neon
-includes:
-    - vendor/gacela-project/gacela/phpstan-gacela.neon
-```
-
-That reports a Facade method that does more than delegate, a pillar that does not extend its base, and a Factory that reaches a Facade directly. The boundary rule, an import of another module's class that skips its Facade, is opt-in because it needs the namespace the modules live under:
+**None of them checks rule 1.** Static analysis does, with two rules that are opt-in because they need the namespace your modules live under:
 
 ```neon
 services:
     -
         class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
         tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: App      # the namespace your modules sit under
-            modulePathSegments: 1
+        arguments: {rootNamespace: App, modulePathSegments: 1}
+    -
+        class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
+        tags: [phpstan.rules.rule]
+        arguments: {rootNamespace: App, modulePathSegments: 1}
 ```
 
-If the project has it, keep it green. Do not silence these reports; fix the code. All options: `docs/module-boundaries.md` and `docs/static-analysis.md`.
+The other rules load by themselves with `phpstan/extension-installer`; without it, include `vendor/gacela-project/gacela/phpstan-gacela.neon`. Keep all of them green, and fix the code instead of silencing a report. A class that a Facade hands to other modules needs `#[PublicApi]`. All options: `docs/module-boundaries.md` and `docs/static-analysis.md`.
 
 ## Tests
 
 Extend `Gacela\Framework\Testing\GacelaTestCase`. To test one module with its neighbours replaced:
 
 ```php
-$this->bootstrapModule(__DIR__, BillingFacade::class, doubles: [
+$this->bootstrapModule(dirname(__DIR__, 2), BillingFacade::class, doubles: [ // the directory of gacela.php
     CustomerFacade::class => $this->createStub(CustomerFacade::class),
 ]);
 ```
@@ -102,9 +97,9 @@ See `docs/testing.md`.
 
 Attributes register a class or method where it lives, with no line in `gacela.php`. They are found by scanning the module paths inside `projectNamespaces`, and `doctor` checks them.
 
-- `#[Plugin(Contract::class, priority: 10)]` on a class joins a plugin stack. The stack must still be declared in `gacela.php`, empty if the attributes fill it: `addPluginStack(Contract::class, [])`.
+- `#[Plugin(Contract::class, priority: 10)]` on a class joins a plugin stack. The stack must still be declared in `gacela.php`, empty if the attributes fill it: `addPluginStack(Contract::class, [])`. A Factory reads it with `$this->getPluginStack(Contract::class)`.
 - `#[Tag('name')]` on a class joins a tag. No declaration needed.
-- `#[AsListener]` on a public method of a concrete class listens to the event its first parameter types. It hears events a module dispatches through `getProvidedDependency(EventDispatcherInterface::class)`, not Gacela's own.
+- `#[AsListener]` on a public method of a concrete class listens to the event its first parameter types. It hears events a module dispatches through `getProvidedDependency()` with `Gacela\Framework\Event\Dispatcher\EventDispatcherInterface::class`, not Gacela's own. An event implements `Gacela\Framework\Event\GacelaEventInterface`.
 - `#[Provides(Factory::ID)]` on a Provider method declares a provided dependency.
 - `#[ServiceMap(method: 'getFacade', className: BillingFacade::class)]` on a class using `ServiceResolverAwareTrait` types its pillar accessor.
 

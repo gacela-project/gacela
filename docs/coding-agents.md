@@ -29,8 +29,8 @@ This project is split into Gacela modules. Before changing PHP code, read `vendo
 - the four pillars and how they are found by name;
 - the rules: cross a module only through its Facade, Facades delegate, Factories build, Providers supply other modules;
 - which way to get a dependency, pointing at [getting a dependency](getting-a-dependency.md);
-- the commands that answer "is this right?" in one call: `doctor --only-problems`, `debug:graph --check`, `list:modules --json`, `debug:module`;
-- the static analysis rules, and how to turn on the cross-module one;
+- the commands that answer "is this right?" in one call: `doctor --only-problems`, `debug:graph --check`, `debug:graph App/Billing`, `debug:module`;
+- that none of these commands checks the rule about Facades, and the two static analysis rules that do;
 - testing a module with `bootstrapModule()`.
 
 It points at the docs in `vendor/gacela-project/gacela/docs/` for anything deeper, so an agent reads the page for the version you have installed.

@@ -106,6 +106,49 @@ final class FeatureTest extends TestCase
         yield 'a definition' => [static fn (GacelaConfig $config): GacelaConfig => $config->loadDefinitions([Discount::class => FiveHundredOff::class])];
     }
 
+    public function test_the_interface_can_be_registered_after_the_bootstrap(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+        });
+        Gacela::container()->set(Discount::class, new FiveHundredOff());
+
+        self::assertInstanceOf(FiveHundredOff::class, Gacela::container()->get(Discount::class));
+        self::assertSame(900, (new CheckoutFacade())->priceOf(1000));
+    }
+
+    /**
+     * Once, whether the stack is read by its accessor or by the interface.
+     */
+    public function test_an_extension_of_the_interface_decorates_the_stack(): void
+    {
+        $extended = 0;
+        $this->bootstrap(static function (GacelaConfig $config) use (&$extended): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+            $config->extendService(Discount::class, static function (PluginStack $stack) use (&$extended): PluginStack {
+                ++$extended;
+
+                return $stack;
+            });
+        });
+
+        self::assertSame(900, (new CheckoutFacade())->priceOf(1000));
+        self::assertInstanceOf(PluginStack::class, Gacela::container()->get(Discount::class));
+        self::assertSame(1, $extended);
+    }
+
+    public function test_an_extension_of_the_interface_decorates_the_registered_implementation(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+            $config->addLazy(Discount::class, static fn (): Discount => new TenPercentOff());
+            $config->extendService(Discount::class, static fn (Discount $discount): Discount => new FiveHundredOff());
+        });
+
+        self::assertInstanceOf(FiveHundredOff::class, Gacela::container()->get(Discount::class));
+        self::assertSame(900, (new CheckoutFacade())->priceOf(1000));
+    }
+
     public function test_the_interface_answers_with_the_stack_when_nothing_else_is_registered(): void
     {
         $this->bootstrap(static function (GacelaConfig $config): void {

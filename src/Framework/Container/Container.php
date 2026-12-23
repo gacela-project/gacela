@@ -32,6 +32,7 @@ use Gacela\Framework\Plugins\Membership\MembershipCache;
 use Gacela\Framework\Plugins\Membership\MembershipScanner;
 use Throwable;
 
+use function array_diff_key;
 use function array_keys;
 use function array_map;
 use function in_array;
@@ -757,9 +758,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Where a plugin stack is stored when the application also registers one
-     * implementation of the same interface: `get(Interface::class)` means the
-     * registered one, and the stack has its own accessor.
+     * Where a plugin stack is stored. The id of its interface can also hold one
+     * registered implementation, now or after the bootstrap, and
+     * `get(Interface::class)` means that one.
      *
      * @internal
      */
@@ -860,9 +861,11 @@ final class Container implements ContainerInterface
         array $bindings,
         bool $announce = true,
     ): self {
+        $pluginStacks = $containerConfig->getPluginStacks();
+        $servicesToExtend = $containerConfig->getServicesToExtend();
         $container = new self(
             $bindings,
-            $containerConfig->getServicesToExtend(),
+            array_diff_key($servicesToExtend, $pluginStacks),
         );
         $container->attributeTagsRoot = $container;
 
@@ -920,17 +923,25 @@ final class Container implements ContainerInterface
         // wins among themselves too.
         $container->loadDefinitions($containerConfig->getDefinitions(), $announce);
 
-        // After every id is known: a stack takes the id of its interface only
-        // while nobody else registered that interface.
-        foreach ($containerConfig->getPluginStacks() as $contract => $plugins) {
-            $container->set(
-                $container->provides($contract) ? self::pluginStackId($contract) : $contract,
-                static fn (): LazyPluginStack => new LazyPluginStack(
-                    $contract,
-                    AttributeMembership::pluginsOf($contract, $plugins, self::membershipScope(), self::attributeMembers(...)),
-                    $container,
-                ),
-            );
+        // After every id is known: the interface leads to its stack only while
+        // nobody else registered that interface. An extension of the interface
+        // decorates whichever of the two it leads to.
+        foreach ($pluginStacks as $contract => $plugins) {
+            $stackId = self::pluginStackId($contract);
+            $container->set($stackId, static fn (): LazyPluginStack => new LazyPluginStack(
+                $contract,
+                AttributeMembership::pluginsOf($contract, $plugins, self::membershipScope(), self::attributeMembers(...)),
+                $container,
+            ));
+
+            $isTaken = $container->provides($contract);
+            if (!$isTaken) {
+                $container->set($contract, static fn (): mixed => $container->get($stackId));
+            }
+
+            foreach ($servicesToExtend[$contract] ?? [] as $extension) {
+                $container->extend($isTaken ? $contract : $stackId, $extension);
+            }
         }
 
         return $container;

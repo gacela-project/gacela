@@ -49,8 +49,8 @@ final class UnprovidedDependency
             // It exists, so it is no typo and resembles nothing by accident.
             interface_exists($id) || class_exists($id) => [
                 'nothing provides it',
-                sprintf(' Bind it to a class in gacela.php: $config->addBinding(%s::class, YourImplementation::class).', $id)
-                . sprintf(self::SET_NULL, $id . '::class'),
+                sprintf(' Bind it to a class in gacela.php: $config->addBinding(\%s::class, YourImplementation::class).', $id)
+                . sprintf(self::SET_NULL, '\\' . $id . '::class'),
             ],
             default => [
                 'nothing provides it',

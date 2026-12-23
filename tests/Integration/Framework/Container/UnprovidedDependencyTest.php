@@ -46,7 +46,9 @@ final class UnprovidedDependencyTest extends TestCase
         $notices = $this->noticesFor(StringValueInterface::class);
 
         self::assertCount(1, $notices);
-        self::assertStringContainsString('$config->addBinding(' . StringValueInterface::class . '::class, YourImplementation::class)', $notices[0]);
+        // With the leading backslash, a line that is pasted below a namespace works.
+        self::assertStringContainsString('$config->addBinding(\\' . StringValueInterface::class . '::class, YourImplementation::class)', $notices[0]);
+        self::assertStringContainsString('$container->set(\\' . StringValueInterface::class . '::class, null)', $notices[0]);
         self::assertStringNotContainsString('Did you mean?', $notices[0]);
     }
 

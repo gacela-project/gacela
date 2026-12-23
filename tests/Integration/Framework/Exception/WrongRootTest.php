@@ -111,20 +111,23 @@ final class WrongRootTest extends TestCase
     }
 
     /**
-     * An error handler that throws would put the warning in the place of the
-     * message about the missing key.
+     * The warning would come in the place of the message about the missing key.
      */
     public function test_a_directory_out_of_open_basedir_is_no_warning(): void
     {
-        $code = sprintf(
-            'require %s; set_error_handler(static function (int $level, string $message): bool { if (error_reporting() & $level) { echo $message; } return true; });'
-            . (' echo "[", ' . \Gacela\Framework\Exception\ErrorSuggestionHelper::class . '::configFileElsewhere(%s), "]";'),
+        $script = $this->project . DIRECTORY_SEPARATOR . 'web' . DIRECTORY_SEPARATOR . 'ask.php';
+        file_put_contents($script, sprintf(
+            <<<'PHP'
+                <?php
+                require %s;
+                set_error_handler(static fn (int $level, string $message): never => throw new ErrorException($message));
+                echo '[', Gacela\Framework\Exception\ErrorSuggestionHelper::configFileElsewhere(__DIR__), ']';
+                PHP,
             var_export(realpath(__DIR__ . '/../../../../vendor') . '/autoload.php', true),
-            var_export(realpath($this->project . '/web'), true),
-        );
-        $allowed = implode(PATH_SEPARATOR, [realpath(__DIR__ . '/../../../..'), realpath($this->project . '/web')]);
+        ));
+        $allowed = implode(PATH_SEPARATOR, [realpath(__DIR__ . '/../../../..'), realpath(dirname($script))]);
 
-        exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-d', 'open_basedir=' . $allowed, '-r', $code])) . ' 2>&1', $output);
+        exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-d', 'open_basedir=' . $allowed, $script])) . ' 2>&1', $output);
 
         self::assertSame('[]', implode("\n", $output));
     }

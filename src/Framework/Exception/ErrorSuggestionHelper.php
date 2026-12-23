@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\Exception;
 
+use Throwable;
+
 use function array_map;
 use function array_slice;
 use function class_exists;
@@ -104,6 +106,9 @@ final class ErrorSuggestionHelper
      * `gacela.php` and goes on. What is missing then is declared in the file a
      * few directories up, and that is where the other advice sends the reader.
      *
+     * An application below another one that needs no file of its own gets the
+     * sentence too, and it is true there.
+     *
      * @param string $rootDir the root directory of the application
      */
     public static function configFileElsewhere(string $rootDir): string
@@ -113,13 +118,16 @@ final class ErrorSuggestionHelper
             return '';
         }
 
-        for ($level = 0; $level < self::DIRECTORIES_ABOVE_THE_ROOT; ++$level) {
-            $directory = dirname($directory);
-
-            // `open_basedir` makes PHP warn about a directory that is out of it.
-            if (@is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {
-                return sprintf("\n\nThe root directory given to Gacela::bootstrap() is \"%s\", which has no gacela.php. The nearest one is in \"%s\".", $rootDir, $directory);
+        try {
+            for ($level = 0; $level < self::DIRECTORIES_ABOVE_THE_ROOT; ++$level) {
+                $directory = dirname($directory);
+                if (@is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {
+                    return sprintf("\n\nThe root directory given to Gacela::bootstrap() is \"%s\", which has no gacela.php. The nearest one is in \"%s\".", $rootDir, $directory);
+                }
             }
+        } catch (Throwable) {
+            // PHP warns about a directory out of `open_basedir`, and an error
+            // handler may throw for a warning that is silenced.
         }
 
         return '';

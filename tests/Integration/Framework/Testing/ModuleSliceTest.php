@@ -20,6 +20,8 @@ use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\Domain\P
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\PricingConfig;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\PricingFacade;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\PricingProvider;
+use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Settings\SettingsFacade;
+use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Settings\SettingsProvider;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shared\Clock\ClockInterface;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shared\Clock\FrozenClock;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shared\Clock\Timezone;
@@ -273,6 +275,56 @@ final class ModuleSliceTest extends GacelaTestCase
         self::assertSame('price:1000 shipping:500 tax:1 currency:EUR', (new OrderingFacade())->quote('widget'));
     }
 
+    #[DataProvider('plainValues')]
+    public function test_a_container_id_double_can_be_a_plain_value(mixed $double): void
+    {
+        $this->bootstrapModule(self::FIXTURE_DIR, SettingsFacade::class, doubles: [
+            SettingsProvider::BUILT => $double,
+            SettingsProvider::PLAIN => $double,
+        ]);
+
+        self::assertSame([$double, $double], (new SettingsFacade())->provided());
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function plainValues(): iterable
+    {
+        yield 'a string' => ['a double'];
+        yield 'an empty string' => [''];
+        yield 'a function name' => ['strtolower'];
+        yield 'a driver name PHP reads as a class' => ['pdo'];
+        yield 'a word PHP reads as an interface' => ['iterator'];
+        yield 'an int' => [0];
+        yield 'false' => [false];
+        yield 'an array' => [['a', 'b']];
+        yield 'an empty array' => [[]];
+    }
+
+    /**
+     * An extension that answers null keeps the service it was handed, so the
+     * real one would be used without a word.
+     */
+    #[DataProvider('nullDoubles')]
+    public function test_a_container_id_double_cannot_be_null(mixed $double): void
+    {
+        $this->expectException(ModuleDoubleException::class);
+        $this->expectExceptionMessage('The double for "' . SettingsProvider::BUILT . '" is null');
+
+        $this->bootstrapModule(self::FIXTURE_DIR, SettingsFacade::class, doubles: [SettingsProvider::BUILT => $double]);
+        (new SettingsFacade())->provided();
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function nullDoubles(): iterable
+    {
+        yield 'a value' => [null];
+        yield 'a closure' => [static fn (): mixed => null];
+    }
+
     /**
      * A class-string value is a binding rather than an instance override: the
      * container is what turns it into an object.
@@ -428,6 +480,26 @@ final class ModuleSliceTest extends GacelaTestCase
         }
 
         self::fail('A double that is not an instance of its key was accepted.');
+    }
+
+    #[DataProvider('unusableForAType')]
+    public function test_a_double_that_can_never_be_an_instance_fails_loudly(mixed $double, string $named): void
+    {
+        $this->expectException(ModuleDoubleException::class);
+        $this->expectExceptionMessage('The double for "' . CurrencyInterface::class . '" is ' . $named);
+
+        $this->bootstrapModule(self::FIXTURE_DIR, OrderingFacade::class, doubles: [CurrencyInterface::class => $double]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function unusableForAType(): iterable
+    {
+        yield 'the name of another class' => [ZeroTaxRate::class, 'a ' . ZeroTaxRate::class];
+        yield 'a string that names no class' => ['EUR', 'a value of type string'];
+        yield 'an array' => [[], 'a value of type array'];
+        yield 'null' => [null, 'null'];
     }
 
     /**

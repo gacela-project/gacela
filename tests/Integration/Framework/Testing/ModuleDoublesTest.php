@@ -136,6 +136,27 @@ final class ModuleDoublesTest extends GacelaTestCase
         self::assertSame('eo', (new GreetingFacade())->language());
     }
 
+    /**
+     * A Factory keeps the Config it read, and the resolver keeps the Factory,
+     * so dropping only the Facade's reference to it changed nothing.
+     */
+    public function test_a_config_swapped_after_the_module_was_used_is_what_the_factory_reads(): void
+    {
+        $this->bootstrapGacela(self::FIXTURE_DIR);
+        $facade = new GreetingFacade();
+
+        self::assertNotSame('eo', $facade->language(), 'precondition: the real module answers');
+
+        $this->swapModuleConfig(GreetingFacade::class, new class() extends GreetingConfig {
+            public function language(): string
+            {
+                return 'eo';
+            }
+        });
+
+        self::assertSame('eo', $facade->language());
+    }
+
     public function test_a_swapped_provider_is_what_wires_the_module(): void
     {
         $this->bootstrapGacela(self::FIXTURE_DIR);

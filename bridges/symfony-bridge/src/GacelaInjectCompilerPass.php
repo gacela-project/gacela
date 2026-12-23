@@ -35,13 +35,25 @@ use function sprintf;
  */
 final class GacelaInjectCompilerPass implements CompilerPassInterface
 {
+    /**
+     * @param bool $onlyWhenRegistered leave every definition alone when the
+     *                                 service is not there. The bundle asks for
+     *                                 it: with `enabled: false` it registers
+     *                                 none, and a rewritten argument would point
+     *                                 at nothing
+     */
     public function __construct(
         private readonly string $gacelaServiceId = 'gacela.container',
+        private readonly bool $onlyWhenRegistered = false,
     ) {
     }
 
     public function process(ContainerBuilder $container): void
     {
+        if ($this->onlyWhenRegistered && !$container->has($this->gacelaServiceId)) {
+            return;
+        }
+
         foreach ($container->getDefinitions() as $id => $definition) {
             if ($definition->isAbstract()) {
                 continue;

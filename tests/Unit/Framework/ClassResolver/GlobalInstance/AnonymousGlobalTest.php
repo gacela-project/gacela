@@ -11,6 +11,8 @@ use Gacela\Framework\ClassResolver\Config\ConfigResolver;
 use Gacela\Framework\ClassResolver\GlobalInstance\AnonymousGlobal;
 use Gacela\Framework\Container\Container;
 use Gacela\Framework\Gacela;
+use GacelaTest\Unit\Framework\ClassResolver\GlobalInstance\Fixtures\Shop\PriceConfig;
+use GacelaTest\Unit\Framework\ClassResolver\GlobalInstance\Fixtures\Shop\ShopConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -134,6 +136,26 @@ final class AnonymousGlobalTest extends TestCase
         yield 'starting with \ and not using the module prefix in the class' => [
             '\App\Module\ClassNameFacade',
         ];
+    }
+
+    /**
+     * `PriceConfig` and `ShopConfig` share a namespace and a suffix, and only
+     * one of them is the Config of the module.
+     */
+    public function test_an_override_of_a_pillar_leaves_a_class_with_the_same_suffix_alone(): void
+    {
+        $config = new class() extends AbstractConfig {};
+        $prices = new class() {};
+
+        AnonymousGlobal::overrideExistingResolvedClass(ShopConfig::class, $config);
+
+        self::assertSame($config, AnonymousGlobal::getByClassName(ShopConfig::class));
+        self::assertNull(AnonymousGlobal::getByClassName(PriceConfig::class));
+
+        AnonymousGlobal::overrideExistingResolvedClass(PriceConfig::class, $prices);
+
+        self::assertSame($prices, AnonymousGlobal::getByClassName(PriceConfig::class));
+        self::assertSame($config, AnonymousGlobal::getByClassName(ShopConfig::class));
     }
 
     /**

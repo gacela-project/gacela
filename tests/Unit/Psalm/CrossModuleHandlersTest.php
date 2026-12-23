@@ -180,6 +180,18 @@ final class CrossModuleHandlersTest extends TestCase
         self::assertSame([], $this->callViolations('App\Modules\Billing\BillingFacade'));
     }
 
+    /**
+     * In a trait `$this` is the class that uses it, here one of Billing.
+     */
+    public function test_the_call_half_allows_a_trait_to_call_the_class_that_uses_it(): void
+    {
+        $this->configure();
+        $user = 'App\Modules\Billing\Domain\InvoiceRepository';
+
+        self::assertCount(1, $this->callViolations($user));
+        self::assertSame([], $this->callViolationsIn($user, $user));
+    }
+
     private function configure(string $root = self::ROOT): void
     {
         $settings = CrossModuleSettings::fromPluginConfig(new SimpleXMLElement(
@@ -212,6 +224,14 @@ final class CrossModuleHandlersTest extends TestCase
      */
     private function callViolations(string ...$receiverClasses): array
     {
+        return $this->callViolationsIn(null, ...$receiverClasses);
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private function callViolationsIn(?string $self, string ...$receiverClasses): array
+    {
         $call = (new NodeFinder())->findFirstInstanceOf(
             [ParseSource::classIn('<?php final class C { public function f() { return $this->dep->run(); } }')],
             MethodCall::class,
@@ -225,7 +245,7 @@ final class CrossModuleHandlersTest extends TestCase
                 : new Union(array_map(static fn (string $c): TNamedObject => new TNamedObject($c), $receiverClasses)),
         );
 
-        return CrossModuleCallRules::violationsFor($call, 'App\Modules\Checkout\CheckoutFactory', $types);
+        return CrossModuleCallRules::violationsFor($call, 'App\Modules\Checkout\CheckoutFactory', $types, $self);
     }
 
     /**

@@ -66,6 +66,22 @@ final class CrossModuleMethodCallRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * Only the trait of the calling module crosses. The one Shop owns runs a
+     * service of its own, whichever class uses the trait.
+     */
+    public function test_a_call_in_a_trait_is_judged_by_the_module_of_the_trait(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/Fixture/CrossModule/UserCalls/TraitCallFactory.php',
+                __DIR__ . '/Fixture/CrossModule/UserCalls/ReachesIntoTheShop.php',
+                __DIR__ . '/Fixture/CrossModule/Shop/Domain/RunsTheShop.php',
+            ],
+            [[$this->expectedError('ReachesIntoTheShop', 'Shop\Domain\ShopService', 'Shop'), 13, $this->expectedTip('Shop')]],
+        );
+    }
+
     public function test_a_call_on_a_facade_is_allowed(): void
     {
         $this->analyse([__DIR__ . '/Fixture/CrossModule/UserCalls/ViaFacadeFactory.php'], []);

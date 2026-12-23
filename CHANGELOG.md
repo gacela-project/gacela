@@ -15,7 +15,7 @@
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
-- The opt-in cross-module rules also check code in a trait, under PHPStan and Psalm, and under PHPStan calls on a nullable dependency (`?Ledger`) and first-class callables (`$ledger->total(...)`). Existing code may get new findings
+- The opt-in cross-module rules also check code in a trait, under PHPStan and Psalm, and under PHPStan calls on a nullable dependency (`?Ledger`) and first-class callables (`$ledger->total(...)`). Existing code may get new findings; PHPStan repeats one in a trait for every class that uses it
 - `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
 
 ### Performance

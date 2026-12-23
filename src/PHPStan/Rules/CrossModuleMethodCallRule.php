@@ -15,6 +15,9 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Type\TypeCombinator;
 
+use function array_diff;
+use function array_values;
+
 /**
  * @implements Rule<Expr>
  *
@@ -78,13 +81,22 @@ final class CrossModuleMethodCallRule implements Rule
             return [];
         }
 
-        return RuleErrors::from($this->analyser->analyse(
-            $classReflection->getName(),
-            // Empty for an untyped or `mixed` receiver, which is not evidence of
-            // a violation -- guessing there would turn the rule into noise.
-            // Without null first: `?Ledger` is a union, and a union with a member
-            // that is no object names no class.
-            TypeCombinator::removeNull($scope->getType($receiver))->getObjectClassNames(),
-        ));
+        // Empty for an untyped or `mixed` receiver, which is not evidence of
+        // a violation -- guessing there would turn the rule into noise.
+        // Without null first: `?Ledger` is a union, and a union with a member
+        // that is no object names no class.
+        $receivers = TypeCombinator::removeNull($scope->getType($receiver))->getObjectClassNames();
+
+        // Code in a trait belongs to the module of the trait. There `$this` is
+        // the class that uses it, and calling itself is no crossing.
+        $trait = $scope->getTraitReflection();
+        if ($trait instanceof ClassReflection) {
+            return RuleErrors::from($this->analyser->analyse(
+                $trait->getName(),
+                array_values(array_diff($receivers, [$classReflection->getName()])),
+            ));
+        }
+
+        return RuleErrors::from($this->analyser->analyse($classReflection->getName(), $receivers));
     }
 }

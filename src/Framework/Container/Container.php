@@ -621,7 +621,7 @@ final class Container implements ContainerInterface
      */
     public function load(array $definitions, ?callable $onRegistered = null): array
     {
-        return $this->extendLoaded($this->inner->load($definitions, $onRegistered));
+        return $this->inner->load($definitions, $this->extendingOwn($onRegistered));
     }
 
     /**
@@ -645,7 +645,7 @@ final class Container implements ContainerInterface
      */
     public function loadFile(string $file, ?callable $onRegistered = null): array
     {
-        return $this->extendLoaded($this->inner->loadFile($file, $onRegistered));
+        return $this->inner->loadFile($file, $this->extendingOwn($onRegistered));
     }
 
     /**
@@ -862,6 +862,10 @@ final class Container implements ContainerInterface
         return str_starts_with($id, self::PLUGIN_STACK_PREFIX) ? substr($id, strlen(self::PLUGIN_STACK_PREFIX)) : $id;
     }
 
+    /**
+     * Once, to the first service under the id, which is what the container does
+     * with an extension that waits for one.
+     */
     private function applyOwnExtensions(string $id): void
     {
         foreach ($this->ownExtensions[$id] ?? [] as $extension) {
@@ -877,22 +881,30 @@ final class Container implements ContainerInterface
                 return;
             }
         }
+
+        unset($this->ownExtensions[$id]);
     }
 
     /**
      * Definitions do not go through {@see set()}.
      *
-     * @param list<string> $ids
+     * @param (callable(string):void)|null $onRegistered
      *
-     * @return list<string>
+     * @return (callable(string):void)|null
      */
-    private function extendLoaded(array $ids): array
+    private function extendingOwn(?callable $onRegistered): ?callable
     {
-        foreach ($ids as $id) {
-            $this->applyOwnExtensions($id);
+        if ($this->ownExtensions === []) {
+            return $onRegistered;
         }
 
-        return $ids;
+        return function (string $id) use ($onRegistered): void {
+            $this->applyOwnExtensions($id);
+
+            if ($onRegistered !== null) {
+                $onRegistered($id);
+            }
+        };
     }
 
     private function idBehind(string $alias): string

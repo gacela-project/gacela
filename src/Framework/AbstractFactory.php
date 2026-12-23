@@ -147,7 +147,7 @@ abstract class AbstractFactory
         $stack = $container->get($container->provides($ownId) ? $ownId : $contract);
 
         if (!$stack instanceof PluginStack) {
-            throw PluginStackException::notDeclared($contract, $this->attributePluginsOf($contract));
+            throw PluginStackException::notDeclared($contract, $this->attributePluginsOf($contract), Config::getInstance()->getAppRootDir());
         }
 
         /** @var PluginStack<TPlugin> $stack */
@@ -159,14 +159,14 @@ abstract class AbstractFactory
         $container = $this->getContainer();
 
         if (self::$providerless[static::class]) {
-            throw new ProviderNotFoundException(static::class, $key);
+            throw new ProviderNotFoundException(static::class, $key, $container->provides($key));
         }
 
         /** @psalm-suppress MixedAssignment */
         $value = $container->get($key);
 
         if ($value === null) {
-            UnprovidedDependency::report(static::class, $key, $container);
+            UnprovidedDependency::report(static::class, $key, $container, Config::getInstance()->getAppRootDir());
         }
 
         return $value;

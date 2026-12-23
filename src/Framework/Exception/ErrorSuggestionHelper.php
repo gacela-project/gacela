@@ -7,7 +7,10 @@ namespace Gacela\Framework\Exception;
 use function array_map;
 use function array_slice;
 use function class_exists;
+use function dirname;
 use function implode;
+use function is_file;
+use function realpath;
 use function similar_text;
 use function sprintf;
 use function strlen;
@@ -17,6 +20,8 @@ final class ErrorSuggestionHelper
     private const SIMILARITY_THRESHOLD = 0.4;
 
     private const MAX_SUGGESTIONS = 3;
+
+    private const DIRECTORIES_ABOVE_THE_ROOT = 3;
 
     /**
      * @param list<string> $availableOptions
@@ -92,6 +97,32 @@ final class ErrorSuggestionHelper
 
             default => '',
         };
+    }
+
+    /**
+     * Bootstrapped with `public/`, or with `__DIR__` in a test, Gacela finds no
+     * `gacela.php` and goes on. What is missing then is declared in the file a
+     * few directories up, and that is where the other advice sends the reader.
+     *
+     * @param string $rootDir the root directory of the application
+     */
+    public static function configFileElsewhere(string $rootDir): string
+    {
+        $directory = $rootDir === '' ? false : realpath($rootDir);
+        if ($directory === false || is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {
+            return '';
+        }
+
+        for ($level = 0; $level < self::DIRECTORIES_ABOVE_THE_ROOT; ++$level) {
+            $directory = dirname($directory);
+
+            // `open_basedir` makes PHP warn about a directory that is out of it.
+            if (@is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {
+                return sprintf("\n\nThe root directory given to Gacela::bootstrap() is \"%s\", which has no gacela.php. The nearest one is in \"%s\".", $rootDir, $directory);
+            }
+        }
+
+        return '';
     }
 
     /**

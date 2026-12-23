@@ -49,6 +49,22 @@ final class FeatureTest extends TestCase
     }
 
     /**
+     * The registration is right, so the message has to point at the module.
+     */
+    public function test_a_module_without_a_provider_is_told_that_the_application_has_the_service(): void
+    {
+        Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->addLazy('non-existing-service', static fn (): string => 'it does exist');
+        });
+
+        $this->expectException(ProviderNotFoundException::class);
+        $this->expectExceptionMessage('"non-existing-service" is registered for the application');
+
+        (new MissingProviderFile\Facade())->error();
+    }
+
+    /**
      * The other half of the Provider story. `getProvidedDependency()` raises
      * `ProviderNotFoundException` only when the module has no Provider at all;
      * with a Provider that registers nothing, it falls through to the container

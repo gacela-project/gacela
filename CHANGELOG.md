@@ -29,6 +29,7 @@
 - A package can read a service that `gacela.php` declares with `addExternalService()`, also with a bootstrap closure. That stopped the bootstrap
 - A second bootstrap in one process reads files added to `config/` since the first. It missed them
 - The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
+- After a bootstrap with the wrong directory, such as `public/`, the errors for a missing config key, plugin stack or dependency name it and the directory of `gacela.php`
 
 #### Caching
 
@@ -45,6 +46,7 @@
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
+- The notice for a dependency that nothing provides names the fix: for an interface, the `addBinding()` line. It also appears for a binding to something that is not a class, such as one with a forgotten `use`, which gave `null` without a word
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build. Symfony autowires the parameter
 
 #### CLI and discovery

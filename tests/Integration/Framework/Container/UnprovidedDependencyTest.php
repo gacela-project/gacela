@@ -9,6 +9,7 @@ use Gacela\Framework\Container\UnprovidedDependency;
 use GacelaTest\Fixtures\StringValue;
 use GacelaTest\Fixtures\StringValueInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 use function restore_error_handler;
@@ -37,9 +38,42 @@ final class UnprovidedDependencyTest extends TestCase
         self::assertStringNotContainsString('Did you mean?', $notices[0]);
     }
 
-    public function test_an_unbound_interface_is_reported(): void
+    /**
+     * It exists, so it is no typo: what is missing is the binding.
+     */
+    public function test_an_unbound_interface_is_reported_with_the_binding_to_add(): void
     {
-        self::assertCount(1, $this->noticesFor(StringValueInterface::class));
+        $notices = $this->noticesFor(StringValueInterface::class);
+
+        self::assertCount(1, $notices);
+        self::assertStringContainsString('$config->addBinding(' . StringValueInterface::class . '::class, YourImplementation::class)', $notices[0]);
+        self::assertStringNotContainsString('Did you mean?', $notices[0]);
+    }
+
+    /**
+     * What a forgotten `use` line in gacela.php leaves: the container answers
+     * with null for it, and nobody said a word.
+     */
+    #[TestWith(['App\\PaymentGateway', 'FakeGateway', false])]
+    #[TestWith(['App\\PaymentGateway', 'FakeGateway', true])]
+    #[TestWith(['an id', 'CLOCK', false], 'another id, which only an alias can name')]
+    #[TestWith(['an interface', StringValueInterface::class, false], 'an interface, which only an alias can name')]
+    public function test_a_binding_to_something_that_is_not_a_class_is_reported(string $id, string $boundTo, bool $inAScope): void
+    {
+        $notices = $this->noticesFor($id, $inAScope);
+
+        self::assertCount(1, $notices);
+        self::assertStringContainsString('it is bound to "' . $boundTo . '", which is not a class', $notices[0]);
+        self::assertStringContainsString('For another id, use addAlias().', $notices[0]);
+        self::assertStringNotContainsString('set it in the Provider', $notices[0]);
+    }
+
+    /**
+     * The module said that it goes without, whatever gacela.php binds.
+     */
+    public function test_a_null_of_the_module_is_an_answer_over_a_broken_binding(): void
+    {
+        self::assertSame([], $this->noticesFor('App\\PaymentGateway', inAScope: true, nullInTheScope: true));
     }
 
     public function test_an_alias_of_nothing_is_reported(): void
@@ -71,7 +105,7 @@ final class UnprovidedDependencyTest extends TestCase
     /**
      * @return list<string>
      */
-    private function noticesFor(string $id, bool $inAScope = false): array
+    private function noticesFor(string $id, bool $inAScope = false, bool $nullInTheScope = false): array
     {
         $container = new Container();
         $container->set('CLOCK', new StringValue('now'));
@@ -80,9 +114,17 @@ final class UnprovidedDependencyTest extends TestCase
         $container->set('2024', null);
         $container->alias('optional alias', 'optional');
         $container->alias('optional alias alias', 'optional alias');
+        $container->bind('App\\PaymentGateway', 'FakeGateway');
+        $container->bind('an id', 'CLOCK');
+        $container->bind('an interface', StringValueInterface::class);
         $container->alias('dangling', 'nowhere');
         $container->alias('one', 'two');
         $container->alias('two', 'one');
+
+        $asked = $inAScope ? $container->createScope() : $container;
+        if ($nullInTheScope) {
+            $asked->set($id, null);
+        }
 
         $notices = [];
         set_error_handler(static function (int $level, string $message) use (&$notices): bool {
@@ -92,7 +134,7 @@ final class UnprovidedDependencyTest extends TestCase
         }, E_USER_DEPRECATED);
 
         try {
-            UnprovidedDependency::report('App\ShopFactory', $id, $inAScope ? $container->createScope() : $container);
+            UnprovidedDependency::report('App\ShopFactory', $id, $asked);
         } finally {
             restore_error_handler();
         }

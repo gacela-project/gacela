@@ -13,11 +13,13 @@ final class ConfigException extends RuntimeException
 {
     /**
      * @param list<string> $availableKeys
+     * @param string $rootDir the root directory of the application, to tell when it is the wrong one
      */
-    public static function keyNotFound(string $key, string $class, array $availableKeys = []): self
+    public static function keyNotFound(string $key, string $class, array $availableKeys = [], string $rootDir = ''): self
     {
         $message = sprintf('Could not find config key "%s" in "%s"', $key, $class);
         $message .= ErrorSuggestionHelper::suggestSimilar($key, $availableKeys);
+        $message .= ErrorSuggestionHelper::configFileElsewhere($rootDir);
         $message .= ErrorSuggestionHelper::addHelpfulTip('config_error');
 
         return new self($message);

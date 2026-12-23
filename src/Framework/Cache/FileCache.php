@@ -498,11 +498,13 @@ final class FileCache
     }
 
     /**
+     * The key may come from an array, where PHP stores `'2024'` as an int.
+     *
      * @param array{value: T, expiresAt: int|null} $entry
      */
-    private function writeEntryToDisk(string $key, array $entry): void
+    private function writeEntryToDisk(string|int $key, array $entry): void
     {
-        $path = $this->entryPath($key);
+        $path = $this->entryPath((string) $key);
 
         // A cache with nowhere to write keeps its entries in memory, as the
         // class documents. Writing anyway put them at the filesystem root.

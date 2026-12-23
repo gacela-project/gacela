@@ -6,11 +6,10 @@ namespace Gacela\Console\Application\Doctor\Check;
 
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\Event\GacelaEventInterface;
 
-use function class_exists;
 use function count;
-use function interface_exists;
 use function is_a;
 use function sprintf;
 
@@ -118,7 +117,7 @@ final class EventListenerTargetCheck implements HealthCheck
 
     private function whyItCanNeverFire(string $target): ?string
     {
-        if (!class_exists($target) && !interface_exists($target)) {
+        if (!ScannedClass::exists($target)) {
             return 'names no class or interface';
         }
 

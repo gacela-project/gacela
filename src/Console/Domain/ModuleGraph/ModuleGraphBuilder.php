@@ -55,6 +55,20 @@ final class ModuleGraphBuilder
     }
 
     /**
+     * The part of the graph that a filter asks about, see {@see ModuleNeighbourhood}.
+     *
+     * @param list<AppModule> $modules every module, not only the ones the filter matches
+     *
+     * @return array<string, list<string>>
+     */
+    public function buildAround(string $filter, array $modules): array
+    {
+        $graph = $this->build($modules);
+
+        return $filter === '' ? $graph : ModuleNeighbourhood::of($filter, $modules)->graph($graph);
+    }
+
+    /**
      * Where one edge of the graph was written: every import in the module that
      * points into `$dependencyNamespace`, with the file and the line declaring
      * it.

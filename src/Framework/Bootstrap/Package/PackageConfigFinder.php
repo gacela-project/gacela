@@ -40,7 +40,7 @@ final class PackageConfigFinder
      */
     public function find(): array
     {
-        $installed = $this->reader->read();
+        $installed = $this->reader->readWhenAnyHas(self::EXTRA_KEY);
 
         if ($installed === null) {
             return [];

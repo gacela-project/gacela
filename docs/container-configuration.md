@@ -106,12 +106,13 @@ When two registrations name the same id, this is what the container answers with
 | `addBinding()`, `addLazy()`, `addFactory()` or a post-bootstrap `Container::set()`, and a module Provider that `set()`s the id | the Provider's value inside that module; the application container keeps its own |
 | `extendService()`, and a module Provider that `set()`s the id | the Provider's value, extended |
 | `extendService()` and `addLazy()` (or `addFactory()`), and a module Provider that `set()`s the id | inside that module, the Provider's value **unextended**; the extension applies to the application-level service only |
+| `extendProviderService()` for that Provider, and any of the above | inside that module, the Provider's value, extended; the application container keeps its own |
 | `extendService()` and `addBinding()` | the binding, **unextended**: it says which class to build and stores nothing to extend. A module whose Provider `set()`s the id gets the Provider's value, also unextended |
 | `addPluginStack()` for an interface, and any registration of that interface | each by its own accessor: `get()` answers with the registration, `getPluginStack()` with the stack. `Container::set()` with another `PluginStack` object for the interface replaces the declared one, before it is first read. A closure that returns a stack, or one in `addLazy()`, is a registration like any other and does not |
 
 Within one container the rule is the same for every source: a registered service beats a binding. `addLazy()` and `addFactory()` register the value itself, while `addBinding()` only says which class to build for a type, and the container looks for a registered value before it builds anything. Two registrations of the same kind replace each other, and `gacela.php` comes last.
 
-A module owns its own wiring: the Provider registers on the module container after the application's services, and `extendService()` is the only application-level verb that reaches into it. That reach stops when the application container also provides the id, which is what the last two `extendService()` rows say. `doctor` reports both under **service extensions**; drop one of the two registrations, or use `addLazy()` in place of `addBinding()`.
+A module owns its own wiring: the Provider registers on the module container after the application's services, and only `extendService()` and `extendProviderService()` reach into it from the application. The first one stops when the application container also provides the id, which is what the last two `extendService()` rows say. `doctor` reports both under **service extensions**; drop one of the two registrations, or use `addLazy()` in place of `addBinding()`.
 
 ## Conditional Bindings
 

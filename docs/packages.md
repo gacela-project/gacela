@@ -83,7 +83,7 @@ format. In practice:
 | extension points | `addPluginStack()`, `addHandlerRegistry()`, `tag()`, `extendService()`, `extendProviderService()` |
 | behaviour at boot | `addPlugin()`, `registerSpecificListener()`, `registerGenericListener()` |
 | declarations | `declareConfigSchema()`, `declareDtoSchema()`, `addResolvableType()`, `addSuffixType*()` |
-| configuration values | `addAppConfigKeyValue()` |
+| configuration values | a default in `declareConfigSchema()`, or `addAppConfigKeyValue()` |
 | health | `addHealthCheck()` |
 
 Or by attribute, with no line in the config file: a class in the package's
@@ -97,11 +97,15 @@ from a path inside the application's module paths. The package still needs
 Two things a package should not reach for:
 
 - **`addAppConfig()`** — a config path resolves against the *application* root,
-  which the package knows nothing about. Ship `addAppConfigKeyValue()` defaults
-  instead, and let the application's own config layers override them.
+  which the package knows nothing about. Declare the key with a default instead:
+  `declareConfigSchema(['audit.enabled' => ConfigType::bool()->default(true)])`.
+  The application's config files override it. They do not override a value set
+  with `addAppConfigKeyValue()`: only `gacela.php` and `gacela-{APP_ENV}.php` do.
 - **`setProjectNamespaces()` / `setAppModulePaths()`** — these describe the
-  application, and the merger *replaces* the module paths rather than appending,
-  so a package setting them would take the application's own list away.
+  application. The merger *replaces* the module paths rather than appending, so
+  a package setting them would take away the list of a bootstrap closure. The
+  namespaces of a package are searched after the ones the application sets, but
+  before a module's own: where the application sets none, the package comes first.
 
 ## Merge order
 
@@ -206,13 +210,18 @@ time: a `composer install` moves the key and the previous answer stops being an
 answer. Nothing else has to invalidate it.
 
 The warm path is therefore a `stat` and an `include` of a small PHP array. An
-application where **no** package declares the key pays one `stat`, and one whose
-root was never `composer install`ed pays one `is_file`.
+application whose root was never `composer install`ed pays one `is_file`.
 
-Two things switch the cache off, both deliberately:
+Without the cache, every boot reads the file, and decodes it only when the
+`gacela` key is in it. Where no package has the key, that is a text search:
+about 0.1 ms for 138 packages, where decoding takes 1.5 ms.
+
+Three things switch the cache off:
 
 - `setFileCache(false)` — the same trade a project already makes for class
   resolution: every boot re-reads the manifest, and nothing is written to disk.
+- a `gacela-{APP_ENV}.php` file, because it may name another cache directory,
+  and the packages run before it is merged.
 - `dontDiscover(['*'])` — nothing is read, so there is nothing to cache.
 
 `cache:warm` and `cache:clear` treat the file like every other cache file.

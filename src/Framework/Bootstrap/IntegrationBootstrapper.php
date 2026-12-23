@@ -95,7 +95,7 @@ final class IntegrationBootstrapper
 
             $config->addExternalService($key, $factory);
 
-            if (class_exists($key) || interface_exists($key)) {
+            if (class_exists($key) || interface_exists($key, false)) {
                 $config->addBinding($key, $factory);
             }
         }

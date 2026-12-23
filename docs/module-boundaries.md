@@ -231,7 +231,7 @@ The rules are **self-invalidating**, like the cycle allow list. A `from`, `allow
 
 Neither analyser can. They are handed one class at a time and asked whether *this* dependency is allowed; deciding that a namespace matches **no** module needs the whole graph, which only the command builds. So a rule with a typo in it passes PHPStan and Psalm in silence, enforcing nothing — the precise failure the paragraph above is about. The JSON report names them under `unknownRuleNamespaces`.
 
-`--rules` cannot be combined with a filter argument: in a narrowed graph, a rule about a filtered-out module is indistinguishable from a rule about a module that no longer exists, and those two must not look alike.
+With a module name, `debug:graph Billing --check --rules=module-rules.json` reports only what involves that module: its cycles, and the forbidden dependencies from it and on it. Rules that govern nothing are left to the run without a name.
 
 `--check --format=json` writes the findings as a report instead of lines, for a CI job that wants more than an exit code:
 

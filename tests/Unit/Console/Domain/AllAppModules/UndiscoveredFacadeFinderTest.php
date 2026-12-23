@@ -22,6 +22,7 @@ use function is_dir;
 use function is_file;
 use function mkdir;
 use function random_bytes;
+use function realpath;
 use function rmdir;
 use function sprintf;
 use function sys_get_temp_dir;
@@ -127,6 +128,34 @@ final class UndiscoveredFacadeFinderTest extends TestCase
         } finally {
             spl_autoload_unregister($autoload);
         }
+    }
+
+    /**
+     * A second run would end the process with "Cannot redeclare class".
+     */
+    public function test_a_file_that_declares_another_class_runs_once(): void
+    {
+        $namespace = 'Renamed' . bin2hex(random_bytes(4));
+        $path = $this->writeModuleFile('Legacy', 'LegacyFacade', $namespace);
+        file_put_contents($path, '<?php namespace ' . $namespace . '; class Other {}');
+        $asked = 0;
+        $autoload = static function (string $candidate) use ($namespace, $path, &$asked): void {
+            if ($candidate === $namespace . '\\LegacyFacade' && ++$asked === 1) {
+                require $path;
+            }
+        };
+        spl_autoload_register($autoload);
+
+        try {
+            $found = $this->find((string) realpath($path));
+        } finally {
+            spl_autoload_unregister($autoload);
+        }
+
+        self::assertSame(1, $asked);
+        self::assertCount(1, $found);
+        self::assertSame(UndiscoveredFacadeProblem::NotLoadable, $found[0]->problem);
+        self::assertSame('its file declares other classes, not this one', $found[0]->reason);
     }
 
     /**

@@ -90,7 +90,7 @@ final class HealthCheckRegistry
         // check ran its constructor for nothing, then built it again without
         // arguments and failed with that error instead of this one.
         if (!is_a($className, ModuleHealthCheckInterface::class, true)) {
-            throw class_exists($className) || interface_exists($className)
+            throw class_exists($className, false) || interface_exists($className, false)
                 ? HealthCheckNotResolvableException::notAHealthCheck($className)
                 : HealthCheckNotResolvableException::classNotFound($className);
         }

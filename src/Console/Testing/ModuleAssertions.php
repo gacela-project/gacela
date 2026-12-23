@@ -209,7 +209,7 @@ trait ModuleAssertions
     {
         $name = ltrim($module, '\\');
 
-        return class_exists($name) || interface_exists($name)
+        return class_exists($name) || interface_exists($name, false)
             ? (new ReflectionClass($name))->getNamespaceName()
             : $name;
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\ClassLoading;
 
+use Composer\Autoload\ClassLoader;
 use ReflectionClass;
 use ReflectionFunction;
 
@@ -20,6 +21,7 @@ use function get_defined_functions;
 use function get_included_files;
 use function interface_exists;
 use function is_file;
+use function ltrim;
 use function realpath;
 use function strtolower;
 use function trait_exists;
@@ -48,6 +50,8 @@ final class ScannedClass
      * would run it again, and PHP cannot recover from "Cannot redeclare class".
      * A file that ran and declared nothing, because the parent of its class was
      * missing, can run again.
+     *
+     * @phpstan-impure asking for the class in between changes the answer
      */
     public static function canBeLoaded(string $className, string $realPath): bool
     {
@@ -56,6 +60,36 @@ final class ScannedClass
         }
 
         return !self::declaredSomething($realPath);
+    }
+
+    /**
+     * Whether a name from the configuration or an attribute of the project is a
+     * class or an interface. A search may have run its file already.
+     *
+     * @phpstan-assert-if-true =class-string $name
+     *
+     * @psalm-assert-if-true class-string $name
+     */
+    public static function exists(string $name): bool
+    {
+        $name = ltrim($name, '\\');
+
+        return $name !== '' && !self::wouldRunAgain($name) && (class_exists($name) || interface_exists($name, false));
+    }
+
+    /**
+     * Whether Composer has a file for the class that ran and declares others.
+     */
+    public static function wouldRunAgain(string $className): bool
+    {
+        foreach (ClassLoader::getRegisteredLoaders() as $classLoader) {
+            $file = $classLoader->findFile($className);
+            if ($file !== false && !self::canBeLoaded($className, (string) realpath($file))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function isDeclared(string $className): bool

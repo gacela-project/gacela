@@ -17,6 +17,8 @@
 
 ### Performance
 
+- A bootstrap without the file cache takes 0.2 ms instead of 2 ms in a project with 138 packages, so 1,000 tests that bootstrap save about 2 seconds. It decoded `vendor/composer/installed.json` every time; now only when a package configures Gacela
+- With the file cache on and a `gacela-{APP_ENV}.php` file, a request takes about 1.7 ms less when no package configures Gacela. Since 2.9.0, each one decoded that file and wrote the list of packages again
 - `doctor` and `debug:graph` take about 15% less time in a project of 200 modules
 
 ### Fixed
@@ -27,6 +29,7 @@
 - A second `addHandlerRegistry()` for one registry in one file adds to the first. It replaced it. A class added twice to a plugin stack appears once
 - With `resetInMemoryCache()` in `gacela.php` and a bootstrap closure, the closure, `gacela.php` and the package files run once. They ran twice
 - A package can read a service that `gacela.php` declares with `addExternalService()`, also with a bootstrap closure. That stopped the bootstrap
+- The namespaces that `gacela.php` sets are searched before those of a package, also with a bootstrap closure. The package's came first there
 - A second bootstrap in one process reads files added to `config/` since the first. It missed them
 - The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
 
@@ -43,6 +46,7 @@
 
 - An id in `gacela.php` can be a numeric string, as in `addLazy('404', ...)`. The bootstrap stopped with a `TypeError`. `loadDefinitions()` still refuses one, and `debug:container` still stops on one
 - `extendService()` receives a string or a number that a Provider sets. It failed with "The passed instance is not extendable"
+- `extendProviderService()` extends the Provider's service when the application registers the same id too. The module stopped with "belongs to a parent container"
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
@@ -51,9 +55,10 @@
 
 #### CLI and discovery
 
-- A file named like a Facade or an event that holds other classes and was loaded before no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class"
+- A file that holds another class than its name says, such as a Facade, a Factory or an event after a rename, no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class". For a Facade, `doctor` names the file and the reason
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
+- `debug:graph <module>` shows what the module uses and who uses it, and `--check` fails on a cycle that it is in. It looked at the matched modules only, so it showed no dependency and passed the cycle. A name that matches no module fails `--check` too, and `--rules` works with a name. Write a baseline for `--compare-to` again when you made it with a name
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
 - `validate:config` names the binding and the file when a class cannot be loaded, and goes on with the other bindings. It stopped at the first
 

@@ -81,7 +81,7 @@ final class SuffixTypesBuilder
             throw ResolvableTypeException::emptyKind();
         }
 
-        if ($abstractClass !== null && !class_exists($abstractClass) && !interface_exists($abstractClass)) {
+        if ($abstractClass !== null && !class_exists($abstractClass) && !interface_exists($abstractClass, false)) {
             throw ResolvableTypeException::unknownAbstractClass($kind, $abstractClass);
         }
 

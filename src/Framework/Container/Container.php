@@ -129,6 +129,13 @@ final class Container implements ContainerInterface
     private array $extendedIds = [];
 
     /**
+     * Extensions that wait for this scope to register an id its parent has.
+     *
+     * @var array<string, list<Closure>>
+     */
+    private array $ownExtensions = [];
+
+    /**
      * @param BindingsMap $bindings
      * @param array<string, list<Closure>> $instancesToExtend
      * @param CompiledPlans $compiledPlans
@@ -358,13 +365,10 @@ final class Container implements ContainerInterface
 
         // The inner container refuses to extend a string or a number, and calls
         // a value that happens to be callable, such as `'strtolower'`.
-        if (isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance)) {
-            $this->inner->set($id, static fn (): mixed => $instance);
+        $isPlainValue = isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance);
+        $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
 
-            return;
-        }
-
-        $this->inner->set($id, $instance);
+        $this->applyOwnExtensions($id);
     }
 
     public function remove(string $id): void
@@ -391,6 +395,19 @@ final class Container implements ContainerInterface
         $this->extendedIds[$this->idBehind($id)] = true;
 
         return $this->inner->extend($id, $instance);
+    }
+
+    /**
+     * Extend what this scope registers under an id that its parent has too.
+     * {@see extend()} refuses that: it would change the service of the parent.
+     *
+     * @internal
+     */
+    public function extendOwn(string $id, Closure $extension): void
+    {
+        $id = $this->idBehind($id);
+        $this->extendedIds[$id] = true;
+        $this->ownExtensions[$id][] = $extension;
     }
 
     public function protect(Closure $instance): Closure
@@ -604,7 +621,7 @@ final class Container implements ContainerInterface
      */
     public function load(array $definitions, ?callable $onRegistered = null): array
     {
-        return $this->inner->load($definitions, $onRegistered);
+        return $this->inner->load($definitions, $this->extendingOwn($onRegistered));
     }
 
     /**
@@ -628,7 +645,7 @@ final class Container implements ContainerInterface
      */
     public function loadFile(string $file, ?callable $onRegistered = null): array
     {
-        return $this->inner->loadFile($file, $onRegistered);
+        return $this->inner->loadFile($file, $this->extendingOwn($onRegistered));
     }
 
     /**
@@ -843,6 +860,51 @@ final class Container implements ContainerInterface
     private function publicIdOf(string $id): string
     {
         return str_starts_with($id, self::PLUGIN_STACK_PREFIX) ? substr($id, strlen(self::PLUGIN_STACK_PREFIX)) : $id;
+    }
+
+    /**
+     * Once, to the first service under the id, which is what the container does
+     * with an extension that waits for one.
+     */
+    private function applyOwnExtensions(string $id): void
+    {
+        foreach ($this->ownExtensions[$id] ?? [] as $extension) {
+            try {
+                $this->inner->extend($id, $extension);
+            } catch (ContainerException $exception) {
+                // Nothing is stored here to extend: the Provider gave null, or a
+                // definition that only names a class to build.
+                if ($exception->getMessage() !== ContainerException::inheritedInstanceExtend($id)->getMessage()) {
+                    throw $exception;
+                }
+
+                return;
+            }
+        }
+
+        unset($this->ownExtensions[$id]);
+    }
+
+    /**
+     * Definitions do not go through {@see set()}.
+     *
+     * @param (callable(string):void)|null $onRegistered
+     *
+     * @return (callable(string):void)|null
+     */
+    private function extendingOwn(?callable $onRegistered): ?callable
+    {
+        if ($this->ownExtensions === []) {
+            return $onRegistered;
+        }
+
+        return function (string $id) use ($onRegistered): void {
+            $this->applyOwnExtensions($id);
+
+            if ($onRegistered !== null) {
+                $onRegistered($id);
+            }
+        };
     }
 
     private function idBehind(string $alias): string

@@ -135,7 +135,7 @@ final class DocBlockResolver
         $cached = $cache->get($cacheKey);
         $declared = ServiceMapAccessors::classNameFor(ReflectionClassPool::get($this->callerClass), $method);
 
-        return $declared === null ? class_exists($cached) || interface_exists($cached) : $declared === $cached;
+        return $declared === null ? class_exists($cached) || interface_exists($cached, false) : $declared === $cached;
     }
 
     private function generateCacheKey(string $method): string

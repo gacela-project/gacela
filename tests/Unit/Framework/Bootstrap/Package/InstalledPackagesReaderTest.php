@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GacelaTest\Unit\Framework\Bootstrap\Package;
 
 use Gacela\Framework\Bootstrap\Package\InstalledPackagesReader;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 use function bin2hex;
@@ -123,6 +124,45 @@ final class InstalledPackagesReaderTest extends TestCase
         $this->writeRaw('{not json');
 
         self::assertNull((new InstalledPackagesReader($this->appRoot))->read());
+    }
+
+    /**
+     * Broken on purpose: decoding it would answer null.
+     */
+    public function test_a_manifest_without_the_key_is_not_decoded(): void
+    {
+        $this->writeRaw('{"packages": [{"name": "gacela/one", "keywords": ["gacela"]');
+
+        self::assertSame([], (new InstalledPackagesReader($this->appRoot))->readWhenAnyHas('gacela'));
+    }
+
+    #[TestWith(['"gacela":{}'])]
+    #[TestWith(["\"gacela\" :\n{}"])]
+    #[TestWith(['"keywords": ["gacela"], "gacela": {}'])]
+    #[TestWith(['"\u0067acela": {}'])]
+    public function test_a_manifest_with_the_key_is_read_whole(string $extra): void
+    {
+        $this->writeRaw('{"packages": [{"name": "acme/first"}, {"name": "acme/second", "extra": {' . $extra . '}}]}');
+
+        $reader = new InstalledPackagesReader($this->appRoot);
+
+        self::assertNotNull($reader->read());
+        self::assertSame($reader->read(), $reader->readWhenAnyHas('gacela'));
+    }
+
+    /**
+     * Composer writes the escape character of a coloured description this way.
+     */
+    public function test_a_control_character_is_no_reason_to_read_the_manifest(): void
+    {
+        $this->writeRaw('{"packages": [{"name": "acme/first", "description": "\u001b[32mgreen\u001b[0m"}]}');
+
+        self::assertSame([], (new InstalledPackagesReader($this->appRoot))->readWhenAnyHas('gacela'));
+    }
+
+    public function test_a_missing_manifest_has_no_key_either(): void
+    {
+        self::assertNull((new InstalledPackagesReader($this->appRoot))->readWhenAnyHas('gacela'));
     }
 
     public function test_a_packages_key_that_is_not_a_list_reads_as_nothing_to_read(): void

@@ -12,6 +12,10 @@ use function is_array;
 use function is_file;
 use function json_decode;
 use function sprintf;
+use function str_contains;
+use function strlen;
+use function strpos;
+use function strspn;
 
 /**
  * The one reader of `vendor/composer/installed.json`.
@@ -55,32 +59,31 @@ final class InstalledPackagesReader
      */
     public function read(): ?array
     {
-        $path = $this->path();
+        $contents = $this->contents();
 
-        if (!is_file($path)) {
+        return $contents === null ? null : $this->decode($contents);
+    }
+
+    /**
+     * The same, or an empty list when no package has the key anywhere.
+     *
+     * To decode the manifest of a real project takes over a millisecond, and
+     * without a file cache every bootstrap asks. To look for the key first
+     * takes a tenth of that, and most projects install no package with it.
+     *
+     * @param string $key made of the letters a to z: JSON can spell others in
+     *                    ways that the search does not know
+     *
+     * @return list<mixed>|null
+     */
+    public function readWhenAnyHas(string $key): ?array
+    {
+        $contents = $this->contents();
+        if ($contents === null) {
             return null;
         }
 
-        $contents = file_get_contents($path);
-
-        if ($contents === false) {
-            return null;
-        }
-
-        /** @var mixed $decoded */
-        $decoded = json_decode($contents, true);
-
-        if (!is_array($decoded)) {
-            return null;
-        }
-
-        /** @var mixed $packages */
-        $packages = $decoded['packages'] ?? $decoded;
-
-        // Keys dropped rather than preserved: every caller iterates, and
-        // Composer 1 wrote the list at the top level where Composer 2 writes it
-        // under `packages`.
-        return is_array($packages) ? array_values($packages) : null;
+        return $this->mayHaveKey($key, $contents) ? $this->decode($contents) : [];
     }
 
     /**
@@ -113,5 +116,52 @@ final class InstalledPackagesReader
         }
 
         return sprintf('%d-%d', $modifiedAt, $size);
+    }
+
+    /**
+     * Not a regular expression: where its compiler is turned off, one costs as
+     * much as decoding.
+     */
+    private function mayHaveKey(string $key, string $json): bool
+    {
+        $at = -1;
+        while (($at = strpos($json, $key . '"', $at + 1)) !== false) {
+            $after = $at + strlen($key) + 1;
+            if ($at > 0 && $json[$at - 1] === '"' && ($json[$after + strspn($json, " \t\n\r", $after)] ?? '') === ':') {
+                return true;
+            }
+        }
+
+        // JSON may also spell a letter as `\u0067`. Composer does not.
+        return str_contains($json, '\u006') || str_contains($json, '\u007');
+    }
+
+    private function contents(): ?string
+    {
+        $path = $this->path();
+        $contents = is_file($path) ? file_get_contents($path) : false;
+
+        return $contents === false ? null : $contents;
+    }
+
+    /**
+     * @return list<mixed>|null
+     */
+    private function decode(string $contents): ?array
+    {
+        /** @var mixed $decoded */
+        $decoded = json_decode($contents, true);
+
+        if (!is_array($decoded)) {
+            return null;
+        }
+
+        /** @var mixed $packages */
+        $packages = $decoded['packages'] ?? $decoded;
+
+        // Keys dropped rather than preserved: every caller iterates, and
+        // Composer 1 wrote the list at the top level where Composer 2 writes it
+        // under `packages`.
+        return is_array($packages) ? array_values($packages) : null;
     }
 }

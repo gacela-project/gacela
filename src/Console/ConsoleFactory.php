@@ -26,6 +26,7 @@ use Gacela\Console\Domain\FileContent\JsonFile;
 use Gacela\Console\Domain\FileContent\StubFiles;
 use Gacela\Console\Domain\FileContent\StubLocator;
 use Gacela\Console\Domain\FileContent\StubPublisher;
+use Gacela\Console\Domain\FileContent\TestSuiteDirectories;
 use Gacela\Console\Domain\FilenameSanitizer\FilenameSanitizer;
 use Gacela\Console\Domain\FilenameSanitizer\FilenameSanitizerInterface;
 use Gacela\Console\Domain\IdeMeta\MetaFileRenderer;
@@ -147,6 +148,11 @@ final class ConsoleFactory extends AbstractFactory
             new StubLocator($this->stubsDir(), $this->getServiceTemplateByFilenameMap(), StubFiles::service()),
             Config::getInstance()->getAppRootDir(),
         );
+    }
+
+    public function createTestSuiteDirectories(): TestSuiteDirectories
+    {
+        return new TestSuiteDirectories(Config::getInstance()->getAppRootDir());
     }
 
     /**

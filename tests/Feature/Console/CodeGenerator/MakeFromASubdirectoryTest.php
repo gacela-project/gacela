@@ -12,6 +12,7 @@ use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Gacela;
 use GacelaTest\Feature\Util\DirectoryUtil;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -35,6 +36,8 @@ use function putenv;
 use function random_bytes;
 use function realpath;
 use function scandir;
+use function sprintf;
+use function str_contains;
 use function str_starts_with;
 use function stream_get_contents;
 use function strlen;
@@ -142,6 +145,33 @@ final class MakeFromASubdirectoryTest extends TestCase
 
         self::assertStringEndsWith("Composer cannot load App\\Hello\\Facade yet. Run: composer dump-autoload\n", $module->getDisplay(true));
         self::assertStringEndsWith("Composer cannot load App\\Other\\OtherProvider yet. Run: composer dump-autoload\n", $file->getDisplay(true));
+    }
+
+    /**
+     * `phpunit` alone is green without the new test.
+     */
+    #[TestWith(['tests', true])]
+    #[TestWith(['src', false])]
+    public function test_a_test_that_no_suite_runs_says_how_to_run_it(string $directory, bool $isLeftOut): void
+    {
+        file_put_contents($this->inRoot('phpunit.xml'), sprintf(
+            '<phpunit><testsuites><testsuite name="unit"><directory>%s</directory></testsuite></testsuites></phpunit>',
+            $directory,
+        ));
+
+        $tester = new CommandTester(new MakeModuleCommand());
+        $tester->execute(['path' => 'App/Hello', '--template' => 'service', '--with-tests' => true]);
+
+        $hint = 'No test suite in phpunit.xml covers src/Hello/Tests. Add that directory to one, or run: vendor/bin/phpunit src/Hello/Tests';
+        self::assertSame($isLeftOut, str_contains($tester->getDisplay(), $hint), $tester->getDisplay());
+    }
+
+    public function test_a_project_without_a_phpunit_file_gets_no_hint_about_it(): void
+    {
+        $tester = new CommandTester(new MakeModuleCommand());
+        $tester->execute(['path' => 'App/Hello', '--template' => 'service', '--with-tests' => true]);
+
+        self::assertStringNotContainsString('test suite', $tester->getDisplay());
     }
 
     public function test_a_module_composer_can_load_says_nothing_about_it(): void

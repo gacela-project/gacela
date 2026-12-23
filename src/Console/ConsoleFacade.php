@@ -129,6 +129,16 @@ final class ConsoleFacade extends AbstractFacade
     }
 
     /**
+     * The PHPUnit configuration whose test suites do not run a directory.
+     */
+    public function testSuiteFileWithout(string $directory): ?string
+    {
+        return $this->getFactory()
+            ->createTestSuiteDirectories()
+            ->fileWithout($directory);
+    }
+
+    /**
      * @return list<AppModule>
      */
     public function findAllAppModules(string $filter = ''): array

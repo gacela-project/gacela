@@ -32,6 +32,12 @@ final class ScannedClass
 
     private static int $readFromTheList = 0;
 
+    /** @var array<string, true> identities of the files that declared a class or a function */
+    private static array $declaringFiles = [];
+
+    /** @var array<string, true> the declarations read into the list above */
+    private static array $readDeclarations = [];
+
     /**
      * Whether asking the autoloader for the class can only answer, never crash.
      *
@@ -87,25 +93,26 @@ final class ScannedClass
 
     private static function declaredSomething(string $realPath): bool
     {
-        $identity = self::identityOf($realPath);
-
         foreach ([...get_declared_classes(), ...get_declared_interfaces(), ...get_declared_traits()] as $name) {
-            if (self::isFile((new ReflectionClass($name))->getFileName(), $identity)) {
-                return true;
+            if (!isset(self::$readDeclarations[$name])) {
+                self::readDeclaration($name, (new ReflectionClass($name))->getFileName());
             }
         }
 
         foreach (get_defined_functions()['user'] as $name) {
-            if (self::isFile((new ReflectionFunction($name))->getFileName(), $identity)) {
-                return true;
+            if (!isset(self::$readDeclarations[$name . '()'])) {
+                self::readDeclaration($name . '()', (new ReflectionFunction($name))->getFileName());
             }
         }
 
-        return false;
+        return isset(self::$declaringFiles[self::identityOf($realPath)]);
     }
 
-    private static function isFile(string|false $file, string $identity): bool
+    private static function readDeclaration(string $name, string|false $file): void
     {
-        return $file !== false && self::identityOf($file) === $identity;
+        self::$readDeclarations[$name] = true;
+        if ($file !== false) {
+            self::$declaringFiles[self::identityOf($file)] = true;
+        }
     }
 }

@@ -14,13 +14,13 @@ This writes a block into the project's `AGENTS.md`, creating the file if there i
 <!-- gacela:start -->
 ## Gacela
 
-This project is split into Gacela modules. Before changing PHP code, read `vendor/gacela-project/gacela/resources/agents/gacela.md` and follow it. Check your work with `vendor/bin/gacela doctor --only-problems`.
+This project is split into Gacela modules. Before changing PHP code, read `vendor/gacela-project/gacela/resources/agents/gacela.md` and follow it. Check your work with `vendor/bin/gacela doctor --only-problems`. (Written by `vendor/bin/gacela agents:install`.)
 <!-- gacela:end -->
 ```
 
 - **A pointer, not a copy.** The guide lives in the installed package, so it always describes the version you run, and upgrading Gacela updates it with nothing to regenerate.
 - **Safe to run again.** Only the text between the markers is ever rewritten. Everything else in `AGENTS.md` is yours and is left exactly as it was.
-- **Most agents read `AGENTS.md`.** For Claude Code, add `@AGENTS.md` to your `CLAUDE.md`, or run the command and copy the block there.
+- **Most agents read `AGENTS.md`.** Claude Code does too, unless the project has a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`: then it reads those instead. The command adds the block to each of them that exists, except to one that imports `AGENTS.md`, and never creates one. When it reads a `CLAUDE.md` above the project instead, give the project its own and run the command again. An older Claude Code reads no `AGENTS.md`: put a line `@AGENTS.md` into a `CLAUDE.md` beside it.
 
 ## What the guide covers
 

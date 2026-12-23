@@ -98,16 +98,16 @@ final class ModuleNeighbourhood
 
     /**
      * A module comes and goes in such a graph with its edges to the matched
-     * ones, which does not make it new or removed.
+     * ones, which does not make it new or removed. A removed one has no Facade
+     * any more to ask, only its name.
      */
     public function diff(GraphDiffResult $diff, string $filter): GraphDiffResult
     {
         $part = str_replace('/', '\\', $filter);
-        $isAsked = static fn (string $module): bool => str_contains($module, $part);
 
         return new GraphDiffResult(
-            array_values(array_filter($diff->addedModules, $isAsked)),
-            array_values(array_filter($diff->removedModules, $isAsked)),
+            array_values(array_filter($diff->addedModules, $this->has(...))),
+            array_values(array_filter($diff->removedModules, static fn (string $module): bool => str_contains($module . '\\', $part))),
             $diff->addedEdges,
             $diff->removedEdges,
         );

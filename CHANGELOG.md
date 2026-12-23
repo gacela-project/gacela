@@ -4,89 +4,90 @@
 
 ### Added
 
+- `agents:install` also writes its block into a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` that exists, because Claude Code reads those instead of `AGENTS.md`. The next run updates the block in `AGENTS.md`
+- `debug:graph <module>` shows what a module uses and who uses it. It matched the module alone and showed no dependency
 - `debug:provides` suggests the closest ids for one it cannot find, and Tab completes ids, except class names with a namespace
-- `make:module` and `make:file` say when the new class needs `composer dump-autoload` first
-- `agents:install` also adds its block to a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` that the project has, which Claude Code reads instead of `AGENTS.md`. The block names the command that wrote it, so the next run updates it. `init` mentions the command
+- `make:module` and `make:file` say when the new class needs `composer dump-autoload`. `make:module --with-tests` says when a plain `phpunit` leaves out the new test
 
 ### Changed
 
-- `gacela.php` has the last word over installed packages, also when `Gacela::bootstrap()` gets no closure, as in every `vendor/bin/gacela` command. Without a closure, the package won
-- Without a closure, what a package adds to a list, such as a plugin stack, a tag or the event listeners, comes before what `gacela.php` adds. It came after
-- An interface can have both an implementation and a plugin stack. Then `get()` and `extendService()` mean the implementation, and `getPluginStack()` the stack. One used to hide the other. To replace a stack, pass a `PluginStack` object to `Container::set()`: an `addLazy()` closure that returns one no longer does it
-- With a bootstrap closure, `resetInMemoryCache()` in `gacela.php` drops a `Gacela::addGlobal()` made in that file or in the closure. It survived
-- The opt-in cross-module rules also report `new`, static calls and constants of another module in a trait, where they saw only method calls. Under PHPStan they also report calls on `?Ledger` or `Ledger|false`, and first-class callables (`$ledger->total(...)`). Existing code may get new findings
+These can change a result or fail a build that passed:
+
+- `gacela.php` has the last word over installed packages. When `Gacela::bootstrap()` got no closure, as in every `vendor/bin/gacela` command, the package won, and its plugins, tags and listeners came after yours. They come first now
+- An interface can have both an implementation and a plugin stack: `get()` and `extendService()` mean the implementation, `getPluginStack()` the stack. One hid the other. To replace a stack, pass a `PluginStack` object to `Container::set()`. An `addLazy()` closure that returns one no longer does it
+- With a bootstrap closure, `resetInMemoryCache()` in `gacela.php` also drops a `Gacela::addGlobal()` made in that file or in the closure
+- `doctor` exits with 1 for a binding to a class that does not exist. If only your host application loads that class, and not Composer, bind a closure
+- `doctor` and `cache:warm` exit with 1 for a Facade with a syntax error, except in the namespaces of tests
+- `debug:graph <module> --check` fails on a cycle that the module is in, and on a name that matches no module. Both passed. It also accepts `--rules`. Write a `--compare-to` baseline again if you made it with a module name
+- The opt-in cross-module rules also report `new`, static calls and constants of another module in a trait. Under PHPStan they also report calls on `?Ledger` or `Ledger|false`, and first-class callables such as `$ledger->total(...)`
 
 ### Performance
 
-- A bootstrap without the file cache takes 0.2 ms instead of 2 ms in a project with 138 packages, so 1,000 tests that bootstrap save about 2 seconds. It decoded `vendor/composer/installed.json` every time; now only when a package configures Gacela
-- With the file cache on and a `gacela-{APP_ENV}.php` file, a request takes about 1.7 ms less when no package configures Gacela. Since 2.9.0, each one decoded that file and wrote the list of packages again
+- Without the file cache, a bootstrap takes 0.2 ms instead of 2 ms in a project with 138 packages. It decodes `vendor/composer/installed.json` only when a package configures Gacela
+- With the file cache on and a `gacela-{APP_ENV}.php` file, a request takes about 1.7 ms less when no package configures Gacela. 2.9.0 had added that time
 - `doctor` and `debug:graph` take about 15% less time in a project of 200 modules
 
 ### Fixed
 
 #### Bootstrap and configuration
 
-- A second `dontDiscover()` in one file adds to the first. It replaced it, so the code of a refused package ran
-- A second `addHandlerRegistry()` for one registry in one file adds to the first. It replaced it. A class added twice to a plugin stack appears once
-- With `resetInMemoryCache()` in `gacela.php` and a bootstrap closure, the closure, `gacela.php` and the package files run once. They ran twice
-- A package can read a service that `gacela.php` declares with `addExternalService()`, also with a bootstrap closure. That stopped the bootstrap
-- The namespaces that `gacela.php` sets are searched before those of a package, also with a bootstrap closure. The package's came first there
-- A second bootstrap in one process reads files added to `config/` since the first. It missed them
-- The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
-- After a bootstrap with the wrong directory, such as `public/`, the errors for a missing config key, plugin stack or dependency name it and the directory of `gacela.php`
+- A second `dontDiscover()` in one file adds to the first. It replaced it, so the code of a refused package ran. The same goes for a second `addHandlerRegistry()` for one registry
+- A class added twice to a plugin stack appears once
+- With a bootstrap closure, the namespaces in `gacela.php` are searched before those of a package. They came after
+- With a bootstrap closure and `resetInMemoryCache()` in `gacela.php`, the closure, `gacela.php` and the package files run once. They ran twice
+- A package can read a service that `gacela.php` declares with `addExternalService()`. That stopped the bootstrap
+- A second bootstrap in one process reads files added to `config/` since the first
+- The error for a missing config key names the Config of the module and how to list the loaded keys
+- After a bootstrap in the wrong directory, such as `public/`, the errors for a missing config key, plugin stack or dependency name it and the directory that has `gacela.php`
 
 #### Caching
 
-- With the file cache on, an object as the default value of a constructor parameter, such as `Money $price = new Money(5)`, no longer stops every process after the first one. Gacela now needs `gacela-project/container` 2.3.1, which has the fix
-- `cached($callback, __METHOD__)` in the `#[Cacheable]` method itself keeps one result per argument. Every call got the first result, so user 2 got user 1. In a helper or a closure that is still so: pass the arguments, `cached($callback, __METHOD__, [$id])`. With an argument that cannot be serialized, the call is not cached unless you do
-- A cache directory removed while the process runs is created again. Until now, every later write was lost
+- `cached($callback, __METHOD__)` in a `#[Cacheable]` method keeps one result per argument. Every call got the first result, so user 2 got user 1. In a helper or a closure, or with an argument that cannot be serialized, pass the arguments yourself: `cached($callback, __METHOD__, [$id])`
+- With the file cache on, an object as a default value in a constructor, such as `Money $price = new Money(5)`, no longer stops every process after the first. Gacela now requires `gacela-project/container` 2.3.1, which has the fix
+- A cache directory removed while the process runs is created again. Every later write was lost
 - `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there and lost the entries after it
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed it and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
-- `cache:warm` advises `enableFileCache()` only when the file cache is off. "Memory used" shows the peak; in small projects it was `0 B`
+- `cache:warm` advises `enableFileCache()` only when the file cache is off, and its "Memory used" shows the peak
 
 #### Container and service resolution
 
-- An id in `gacela.php` can be a numeric string, as in `addLazy('404', ...)`. The bootstrap stopped with a `TypeError`. `loadDefinitions()` still refuses one, and `debug:container` still stops on one
-- `extendService()` receives a string or a number that a Provider sets. It failed with "The passed instance is not extendable"
-- `extendProviderService()` extends the Provider's service when the application registers the same id too. The module stopped with "belongs to a parent container"
-- After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
-- `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
-- `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
-- `doctor` fails on a binding to a class that does not exist, as its help says, so a build that passed can fail. For a class that Composer does not load, bind a closure
-- The notice for a dependency that nothing provides names the fix: for an interface, the `addBinding()` line. It also appears for a binding to something that is not a class, such as one with a forgotten `use`, which gave `null` without a word
+- `getProvidedDependency()` gives a notice for a binding to something that is not a class, most often a forgotten `use`. It returned `null` without one. For an interface that nothing provides, the notice shows the `addBinding()` line to add
+- `extendProviderService()` works when the application registers the same id too. The module stopped with "belongs to a parent container"
+- `extendService()` works on a string or a number that a Provider sets. It failed with "The passed instance is not extendable"
+- An id in `gacela.php` can be a numeric string, as in `addLazy('404', ...)`. The bootstrap stopped with a `TypeError`. `loadDefinitions()` and `debug:container` still do not accept one
+- With the file cache on, a changed class in a `#[ServiceMap]` is used at once. The old one stayed until `cache:clear`
+- `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class such as `PriceConfig` alone
+- `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build. Symfony autowires the parameter
 
 #### CLI and discovery
 
-- A file that holds another class than its name says, such as a Facade, a Factory or an event after a rename, no longer stops `list:modules`, `doctor` and similar commands with "Cannot redeclare class". For a Facade, `doctor` names the file and the reason
+- `--json` output stays valid when the project raises a PHP notice or deprecation: `vendor/bin/gacela` shows it on the error output. When `gacela.php` or a config file does not load, `--json` answers with the error and its place
+- A file whose class has another name, such as a Facade, a Factory or an event after a rename, no longer stops `list:modules`, `doctor` and other commands with "Cannot redeclare class"
+- `cache:warm` names a Facade that stops with a PHP error, with its line. So do `list:modules`, `debug:modules` and `debug:graph` when they find no module
+- `validate:config` names the binding and the file when a class cannot be loaded, and checks the other bindings too
+- `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace, and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
-- `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
-- A PHP notice or deprecation in the project no longer makes `--json` output unreadable: `vendor/bin/gacela` shows it on the error output. When `gacela.php` or a config file does not load, `--json` answers with the error and its place
-- `debug:graph <module>` shows what the module uses and who uses it, and `--check` fails on a cycle that it is in. It looked at the matched modules only, so it showed no dependency and passed the cycle. A name that matches no module fails `--check` too, and `--rules` works with a name. Write a baseline for `--compare-to` again when you made it with a name
-- `cache:warm` names a Facade that stops with a PHP error, such as a syntax error or a missing parent class, with its line. So do `list:modules`, `debug:modules` and `debug:graph` when they find no module. `cache:warm` reported success, the others "No modules found". A syntax error makes `cache:warm` and `doctor` exit with 1, except in the namespaces of tests
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
-- `validate:config` names the binding and the file when a class cannot be loaded, and goes on with the other bindings. It stopped at the first
 
 #### Code generation
 
-- Without a psr-4 mapping, `make:module` shows the `composer.json` entry to add. A mapping in `autoload-dev` alone is enough now
 - `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, which stopped every command that looks for modules
-- `make:module --with-tests` says when a plain `phpunit` leaves out the directory of the new test, and how to run it
+- Without a psr-4 mapping, `make:module` shows the `composer.json` entry to add. A mapping in `autoload-dev` alone is enough now
 - `dto:generate` writes a class that loads for a shape named `PublicApi` or `MissingDtoPropertyException`
-- `migrate:service-map` writes an attribute that works when `{` is on the line below the namespace, when there is no namespace, and beside another class named `ServiceMap`. It adds no second one when `method` is a constant of the class
+- `migrate:service-map` writes an attribute that works when `{` is on the line below the namespace, when there is no namespace, and beside another class named `ServiceMap`. It adds no second one when `method` is a constant
 
 #### Static analysis
 
-- The `#[ServiceMap]` migration rule accepts a constant as `method`, and no longer takes another library's attribute of that name for Gacela's
-- PHPStan 2.1.2 and later notices an edited `module-rules.json` in the directory you run it from. It repeated the findings of the old rules until `clear-result-cache`. For another file, [register the watcher](docs/module-boundaries.md)
+- PHPStan 2.1.2 and later notices an edited `module-rules.json` in the directory you run it from. It repeated the old findings until `clear-result-cache`. For another file, [register the watcher](docs/module-boundaries.md)
+- The `#[ServiceMap]` migration rule accepts a constant as `method`, and ignores an attribute of that name from another library
 
 #### Testing
 
-- A double of `bootstrapModule()` replaces what the module's own Provider builds, such as `#[Provides(CustomerFacade::class)]` that returns `new CustomerFacade()`. The test ran with the real one, without a word
-- `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored, the others threw a `TypeError`
-- `bootstrapModule()` refuses `null` and a class name that does not fit the type it replaces, with a message that names the id. `null` threw a `TypeError`, and the class name was accepted
+- A double of `bootstrapModule()` replaces what the module's own Provider builds, such as `#[Provides(CustomerFacade::class)]` that returns `new CustomerFacade()`. The test ran with the real one
+- `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. It refuses `null`, and a class name that does not fit the type it replaces
 - `swapModuleConfig()` works after the module was used in the same test
-- After `swapModuleFactory()`, `swapModuleConfig()` or `swapModuleProvider()`, the modules keep the application container with what the test registered there. They got a new one without it
+- After `swapModuleFactory()`, `swapModuleConfig()` or `swapModuleProvider()`, the modules keep what the test registered in the application container
 
 ## [2.9.0](https://github.com/gacela-project/gacela/compare/2.8.0...2.9.0) - 2026-12-22
 

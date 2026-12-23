@@ -219,6 +219,18 @@ services:
 </pluginClass>
 ```
 
+PHPStan keeps its results as long as the analysed files stay the same. `phpstan-gacela.neon` watches `module-rules.json` in the directory you run PHPStan from, so an edit of the rules counts, with PHPStan 2.1.2 and later. For another file, or without that include, register the watcher yourself. An older PHPStan does not start with this block:
+
+```neon
+# phpstan.neon
+services:
+    -
+        class: Gacela\PHPStan\ResultCache\ModuleRulesFileMeta
+        tags: [phpstan.resultCacheMetaExtension]
+        arguments:
+            rulesFile: %currentWorkingDirectory%/config/boundaries.json
+```
+
 One file, several readers, on purpose: a boundary that holds in CI and not in the editor is a boundary nobody trusts. A [test method reads it too](#enforcing-the-same-file-from-a-test-method).
 
 The rules are **self-invalidating**, like the cycle allow list. A `from`, `allow` or `deny` naming a namespace that matches no module fails the check — a rule about a module nobody has any more still reads as a boundary being watched. A `deny` that never fires is not an error; that is the rule doing its job.

@@ -6,8 +6,10 @@ namespace GacelaTest\Integration\Architecture;
 
 use Gacela\Framework\Container\Locator;
 use Gacela\Framework\Gacela;
+use Gacela\PHPStan\ResultCache\ModuleRulesFileMeta;
 use GacelaTest\Integration\Architecture\StatefulFixture\Farewell\FarewellFacade;
 use GacelaTest\Integration\Architecture\StatefulFixture\Greeting\Infrastructure\GreetingCommand;
+use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -335,6 +337,13 @@ Expected: %s',
             }
 
             $fqcn = $this->fqcnFor((string)$path);
+
+            // PHPStan has the interface of this one since 2.1.2, and the job with
+            // the oldest dependencies runs 2.0.
+            if ($fqcn === ModuleRulesFileMeta::class && !interface_exists(ResultCacheMetaExtension::class)) {
+                continue;
+            }
+
             if (interface_exists($fqcn)) {
                 continue;
             }

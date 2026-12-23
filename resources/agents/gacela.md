@@ -91,7 +91,7 @@ $this->bootstrapModule(dirname(__DIR__, 2), BillingFacade::class, doubles: [ // 
 ]);
 ```
 
-See `docs/testing.md`.
+PHPUnit cannot stub a `final` class, and `make:module` writes `final` Facades. Remove `final` from a Facade that the tests of other modules double. See `docs/testing.md`.
 
 ## Attributes
 

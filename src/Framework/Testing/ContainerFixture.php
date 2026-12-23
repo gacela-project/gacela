@@ -300,9 +300,10 @@ trait ContainerFixture
         // A Facade resolved before the swap holds its Factory in a static, a
         // Factory holds its Config and the container built from its Provider,
         // and the resolver holds the Factory. A swap nothing re-reads is a swap
-        // that silently did not happen.
+        // that silently did not happen. The container of the application stays:
+        // the test has registered its doubles there.
         AbstractFacade::resetCache();
-        AbstractFactory::resetCache();
+        AbstractFactory::resetModuleContainers();
         AbstractClassResolver::resetInstances();
     }
 

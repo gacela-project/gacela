@@ -81,9 +81,11 @@
 
 #### Testing
 
+- A double of `bootstrapModule()` replaces what the module's own Provider builds, such as `#[Provides(CustomerFacade::class)]` that returns `new CustomerFacade()`. The test ran with the real one, without a word
 - `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored, the others threw a `TypeError`
 - `bootstrapModule()` refuses `null` and a class name that does not fit the type it replaces, with a message that names the id. `null` threw a `TypeError`, and the class name was accepted
 - `swapModuleConfig()` works after the module was used in the same test
+- After `swapModuleFactory()`, `swapModuleConfig()` or `swapModuleProvider()`, the modules keep the application container with what the test registered there. They got a new one without it
 
 ## [2.9.0](https://github.com/gacela-project/gacela/compare/2.8.0...2.9.0) - 2026-12-22
 

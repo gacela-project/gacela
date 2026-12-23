@@ -33,6 +33,7 @@ use Gacela\Framework\Plugins\Membership\MembershipCache;
 use Gacela\Framework\Plugins\Membership\MembershipScanner;
 use Gacela\Framework\Plugins\PluginStack;
 use Throwable;
+use WeakMap;
 
 use function array_diff_key;
 use function array_fill_keys;
@@ -135,6 +136,19 @@ final class Container implements ContainerInterface
      * @var array<string, list<Closure>>
      */
     private array $ownExtensions = [];
+
+    /**
+     * What this scope stores in place of what it is given.
+     *
+     * @var array<string, Closure>
+     */
+    private array $replacements = [];
+
+    /** @var array<string, Closure> the same, for the scopes taken from this container */
+    private array $replacementsInScopes = [];
+
+    /** @var WeakMap<Closure, true>|null what {@see factory()} marked, when something is to be replaced */
+    private ?WeakMap $factories = null;
 
     /**
      * @param BindingsMap $bindings
@@ -311,6 +325,7 @@ final class Container implements ContainerInterface
     public function bind(string $abstract, string|callable|object $concrete): void
     {
         $this->inner->bind($abstract, $concrete);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -319,6 +334,7 @@ final class Container implements ContainerInterface
     public function singleton(string $abstract, string|callable|object|null $concrete = null): void
     {
         $this->inner->singleton($abstract, $concrete);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     public function bound(string $id): bool
@@ -332,6 +348,7 @@ final class Container implements ContainerInterface
     public function bindIf(string $abstract, string|callable|object $concrete): void
     {
         $this->inner->bindIf($abstract, $concrete);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -340,6 +357,7 @@ final class Container implements ContainerInterface
     public function singletonIf(string $abstract, string|callable|object|null $concrete = null): void
     {
         $this->inner->singletonIf($abstract, $concrete);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -355,13 +373,17 @@ final class Container implements ContainerInterface
     {
         // Another stack for the interface replaces the declared one for
         // getPluginStack() too, which reads the private id.
-        if ($instance instanceof PluginStack && $this->provides(self::pluginStackId($id))) {
+        if ($instance instanceof PluginStack && (isset($this->replacements[$id]) || $this->provides(self::pluginStackId($id)))) {
             try {
                 $this->inner->set(self::pluginStackId($id), $instance);
             } catch (ContainerException) {
                 // Read already. Said about the interface, the id the caller wrote.
                 throw ContainerException::frozenInstanceOverride($id);
             }
+        }
+
+        if (isset($this->replacements[$id])) {
+            $instance = $this->replacementOf($id, $instance);
         }
 
         // The inner container refuses to extend a string or a number, and calls
@@ -388,6 +410,13 @@ final class Container implements ContainerInterface
 
     public function factory(Closure $instance): Closure
     {
+        if ($this->replacements !== []) {
+            /** @var WeakMap<Closure, true> $factories */
+            $factories = $this->factories ?? new WeakMap();
+            $factories[$instance] = true;
+            $this->factories = $factories;
+        }
+
         return $this->inner->factory($instance);
     }
 
@@ -409,6 +438,19 @@ final class Container implements ContainerInterface
         $id = $this->idBehind($id);
         $this->extendedIds[$id] = true;
         $this->ownExtensions[$id][] = $extension;
+    }
+
+    /**
+     * Whatever a scope taken from now on registers under the id becomes this,
+     * in the scope of a module and in any other one. A module's Provider
+     * registers in its scope, after the application, so nothing that the
+     * application registers replaces its ids.
+     *
+     * @internal for the doubles of {@see \Gacela\Framework\Testing\GacelaTestCase}
+     */
+    public function replaceInScopes(string $id, Closure $service): void
+    {
+        $this->replacementsInScopes[$id] = $service;
     }
 
     public function protect(Closure $instance): Closure
@@ -500,6 +542,7 @@ final class Container implements ContainerInterface
     {
         $this->inner->alias($alias, $id);
         $this->aliases[$alias] = $id;
+        $this->keepReplacement($alias);
     }
 
     /**
@@ -630,7 +673,7 @@ final class Container implements ContainerInterface
      */
     public function load(array $definitions, ?callable $onRegistered = null): array
     {
-        return $this->inner->load($definitions, $this->extendingOwn($onRegistered));
+        return $this->inner->load($definitions, $this->afterEachDefinition($onRegistered));
     }
 
     /**
@@ -654,7 +697,7 @@ final class Container implements ContainerInterface
      */
     public function loadFile(string $file, ?callable $onRegistered = null): array
     {
-        return $this->inner->loadFile($file, $this->extendingOwn($onRegistered));
+        return $this->inner->loadFile($file, $this->afterEachDefinition($onRegistered));
     }
 
     /**
@@ -722,6 +765,7 @@ final class Container implements ContainerInterface
     public function lazy(string $abstract, string|callable|null $concrete = null): void
     {
         $this->inner->lazy($abstract, $concrete);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -901,19 +945,72 @@ final class Container implements ContainerInterface
      *
      * @return (callable(string):void)|null
      */
-    private function extendingOwn(?callable $onRegistered): ?callable
+    private function afterEachDefinition(?callable $onRegistered): ?callable
     {
-        if ($this->ownExtensions === []) {
+        if ($this->ownExtensions === [] && $this->replacements === []) {
             return $onRegistered;
         }
 
         return function (string $id) use ($onRegistered): void {
+            $this->keepReplacement($id);
             $this->applyOwnExtensions($id);
 
             if ($onRegistered !== null) {
                 $onRegistered($id);
             }
         };
+    }
+
+    /**
+     * The interface of a plugin stack can have a service too, and only that one
+     * is replaced: a closure may build the stack, so it is kept as one as well.
+     */
+    private function keepAsStack(string $id, Closure $closure): void
+    {
+        if (interface_exists($id, false) && !$this->provides(self::pluginStackId($id))) {
+            $this->inner->set(self::pluginStackId($id), $closure);
+        }
+    }
+
+    /**
+     * A factory gives a new service for each read, and so does what replaces it.
+     */
+    private function replacementOf(string $id, mixed $instance): Closure
+    {
+        $replacement = $this->replacements[$id];
+        if (!$instance instanceof Closure) {
+            return $replacement;
+        }
+
+        $this->keepAsStack($id, $instance);
+
+        return isset($this->factories[$instance])
+            ? $this->inner->factory(static fn (self $container): mixed => $replacement($container))
+            : $replacement;
+    }
+
+    /**
+     * For what does not go through {@see set()}. A stored service also wins
+     * over a class that is only bound.
+     */
+    private function keepReplacement(string $id, mixed $concrete = null): void
+    {
+        if (!isset($this->replacements[$id])) {
+            return;
+        }
+
+        if ($concrete instanceof Closure) {
+            $this->keepAsStack($id, $concrete);
+        }
+
+        // An alias is read before a service. One of itself hides nothing.
+        $this->inner->alias($id, $id);
+
+        try {
+            $this->inner->set($id, $this->replacements[$id]);
+        } catch (ContainerException) {
+            // Read in this scope already, so the replacement is there.
+        }
     }
 
     private function idBehind(string $alias): string
@@ -982,6 +1079,7 @@ final class Container implements ContainerInterface
         $decorator->afterResolvingHooks = $this->afterResolvingHooks;
         $decorator->aliases = $this->aliases;
         $decorator->attributeTagsRoot = $this->attributeTagsRoot;
+        $decorator->replacements = $this->replacementsInScopes;
 
         return $decorator;
     }

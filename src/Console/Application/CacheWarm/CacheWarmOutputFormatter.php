@@ -52,7 +52,8 @@ final class CacheWarmOutputFormatter
      */
     public function writeModulesFound(array $modules): void
     {
-        $this->output->writeln(sprintf('<fg=cyan>Found %d modules</>', count($modules)));
+        $count = count($modules);
+        $this->output->writeln(sprintf('<fg=cyan>Found %d module%s</>', $count, $count === 1 ? '' : 's'));
         $this->output->writeln('');
     }
 
@@ -160,9 +161,16 @@ final class CacheWarmOutputFormatter
         $this->output->writeln('');
     }
 
-    public function writeCacheWarning(): void
+    public function writeCacheWarning(bool $cacheEnabled): void
     {
-        $this->output->writeln('<fg=yellow>Warning: Cache file was not created. File caching might be disabled.</>');
+        if ($cacheEnabled) {
+            $this->output->writeln('<fg=yellow>Warning: Cache file was not created.</>');
+            $this->output->writeln('');
+
+            return;
+        }
+
+        $this->output->writeln('<fg=yellow>Warning: Cache file was not created: file caching is disabled.</>');
         $this->output->writeln('<comment>Enable file caching in your gacela.php configuration:</>');
         $this->output->writeln('<comment>  $config->enableFileCache();</>');
         $this->output->writeln('');

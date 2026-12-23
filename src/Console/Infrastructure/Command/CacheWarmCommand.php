@@ -103,8 +103,8 @@ final class CacheWarmCommand extends Command
             memoryUsed: $metrics->formatMemoryUsed(),
         );
 
-        $classCacheWritten = $this->displayCacheInfo($cacheManager, $formatter);
         $cacheEnabled = (new GacelaFileCache(Config::getInstance()))->isEnabled();
+        $classCacheWritten = $this->displayCacheInfo($cacheManager, $formatter, $cacheEnabled);
         $membershipWritten = !$warmAttributes || !$cacheEnabled || $this->warmPluginMembership($formatter);
         if ($warmAttributes && !$cacheEnabled) {
             $formatter->writePluginMembershipSkipped();
@@ -227,6 +227,7 @@ final class CacheWarmCommand extends Command
     private function displayCacheInfo(
         CacheManager $cacheManager,
         CacheWarmOutputFormatter $formatter,
+        bool $cacheEnabled,
     ): bool {
         if ($cacheManager->cacheFileExists() && !in_array($cacheManager->getCacheFilePath(), FileCache::failedWrites(), true)) {
             $cacheFile = $cacheManager->getCacheFilePath();
@@ -236,7 +237,7 @@ final class CacheWarmCommand extends Command
             return true;
         }
 
-        $formatter->writeCacheWarning();
+        $formatter->writeCacheWarning($cacheEnabled);
 
         return false;
     }

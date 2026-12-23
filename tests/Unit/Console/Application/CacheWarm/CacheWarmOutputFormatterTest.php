@@ -76,6 +76,13 @@ final class CacheWarmOutputFormatterTest extends TestCase
         self::assertSame($this->lines('Found 3 modules', ''), $this->output->fetch());
     }
 
+    public function test_one_module_found_is_singular(): void
+    {
+        $this->formatter->writeModulesFound(['a']);
+
+        self::assertSame($this->lines('Found 1 module', ''), $this->output->fetch());
+    }
+
     public function test_module_name_is_prefixed_with_processing(): void
     {
         $this->formatter->writeModuleName('Foo');
@@ -167,12 +174,19 @@ final class CacheWarmOutputFormatterTest extends TestCase
         );
     }
 
+    public function test_cache_warning_with_file_caching_enabled_does_not_blame_the_configuration(): void
+    {
+        $this->formatter->writeCacheWarning(cacheEnabled: true);
+
+        self::assertSame($this->lines('Warning: Cache file was not created.', ''), $this->output->fetch());
+    }
+
     public function test_cache_warning_explains_how_to_enable_file_caching(): void
     {
-        $this->formatter->writeCacheWarning();
+        $this->formatter->writeCacheWarning(cacheEnabled: false);
 
         self::assertSame(
-            $this->lines('Warning: Cache file was not created. File caching might be disabled.', 'Enable file caching in your gacela.php configuration:', '  $config->enableFileCache();', ''),
+            $this->lines('Warning: Cache file was not created: file caching is disabled.', 'Enable file caching in your gacela.php configuration:', '  $config->enableFileCache();', ''),
             $this->output->fetch(),
         );
     }

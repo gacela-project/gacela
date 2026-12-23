@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Application\CacheWarm;
 
+use function memory_get_peak_usage;
 use function memory_get_usage;
+use function memory_reset_peak_usage;
 use function microtime;
 use function sprintf;
 
@@ -17,7 +19,8 @@ final class PerformanceMetrics
     public function __construct()
     {
         $this->startTime = microtime(true);
-        $this->startMemory = memory_get_usage(true);
+        memory_reset_peak_usage();
+        $this->startMemory = memory_get_usage();
     }
 
     public function getElapsedTime(): float
@@ -27,7 +30,7 @@ final class PerformanceMetrics
 
     public function getMemoryUsed(): int
     {
-        return memory_get_usage(true) - $this->startMemory;
+        return memory_get_peak_usage() - $this->startMemory;
     }
 
     public function formatElapsedTime(): string

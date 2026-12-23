@@ -11,9 +11,14 @@ use Gacela\Framework\ClassResolver\ResolvableType;
 use Gacela\Framework\ClassResolver\ResolvableTypes;
 use RuntimeException;
 
+use function class_exists;
+use function class_parents;
 use function in_array;
 use function is_string;
+use function ltrim;
 use function sprintf;
+use function strrpos;
+use function substr;
 
 /**
  * @internal
@@ -32,6 +37,9 @@ final class AnonymousGlobal
 
     /** @var array<string,object> */
     private static array $cachedGlobalInstances = [];
+
+    /** @var array<string,array<string,bool>> kind => class name => whether it extends the base class of that kind */
+    private static array $extendsItsBase = [];
 
     /**
      * @internal
@@ -162,8 +170,30 @@ final class AnonymousGlobal
         CallerInstanceCache::reset();
     }
 
+    /**
+     * A pillar is told by its base class, not its name. `PriceConfig` next to
+     * `ShopConfig` is a class of its own unless it extends `AbstractConfig`, so
+     * it keeps its own key: sharing one hands the double of either to both.
+     */
     private static function getGlobalKeyFromClassName(string $className): string
     {
-        return GlobalKey::fromClassName($className);
+        $key = GlobalKey::fromClassName($className);
+        $ownKey = '\\' . ltrim($className, '\\');
+        $kind = substr($key, (int) strrpos($key, '\\') + 1);
+
+        if ($key === $ownKey || !isset(ResolvableTypes::BUILT_IN[$kind])) {
+            return $key;
+        }
+
+        if (!isset(self::$extendsItsBase[$kind][$className])) {
+            if (!class_exists($className)) {
+                return $key;
+            }
+
+            // Named, not imported: the four base classes depend on this one.
+            self::$extendsItsBase[$kind][$className] = isset((class_parents($className) ?: [])['Gacela\\Framework\\Abstract' . $kind]);
+        }
+
+        return self::$extendsItsBase[$kind][$className] ? $key : $ownKey;
     }
 }

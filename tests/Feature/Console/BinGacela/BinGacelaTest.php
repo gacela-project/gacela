@@ -7,8 +7,10 @@ namespace GacelaTest\Feature\Console\BinGacela;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function array_diff_key;
 use function dirname;
 use function file_put_contents;
+use function getenv;
 use function mkdir;
 use function rmdir;
 use function sys_get_temp_dir;
@@ -245,7 +247,9 @@ final class BinGacelaTest extends TestCase
             2 => ['pipe', 'w'],
         ];
 
-        $process = proc_open([PHP_BINARY, $script, ...$arguments], $descriptors, $pipes, $cwd);
+        // A console test in this process may have set it, and the child would print its trace.
+        $environment = array_diff_key(getenv(), ['SHELL_VERBOSITY' => true]);
+        $process = proc_open([PHP_BINARY, $script, ...$arguments], $descriptors, $pipes, $cwd, $environment);
         self::assertIsResource($process);
 
         fclose($pipes[0]);

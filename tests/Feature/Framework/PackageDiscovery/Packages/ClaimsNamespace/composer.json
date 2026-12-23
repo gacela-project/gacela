@@ -1,0 +1,12 @@
+{
+    "name": "gacela-fixture/claims-namespace",
+    "description": "Has its own namespace searched for the classes of a module",
+    "require": {
+        "gacela-project/gacela": "*"
+    },
+    "extra": {
+        "gacela": {
+            "config": "config/gacela.php"
+        }
+    }
+}

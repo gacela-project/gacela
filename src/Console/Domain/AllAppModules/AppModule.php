@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\AllAppModules;
 
+use function str_contains;
+use function str_replace;
+
 final class AppModule
 {
     /**
@@ -22,6 +25,14 @@ final class AppModule
         private readonly ?string $providerClass = null,
         private readonly array $resolutionFailures = [],
     ) {
+    }
+
+    /**
+     * The same question that a filter asks while modules are looked for.
+     */
+    public function matches(string $filter): bool
+    {
+        return str_contains($this->facadeClass, str_replace('/', '\\', $filter));
     }
 
     public function fullModuleName(): string

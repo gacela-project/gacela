@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b59b9b9db74fc3a0788261efdcb30711",
+    "content-hash": "931353cfaf45b1fcdf383c7705bc42ba",
     "packages": [
         {
             "name": "gacela-project/container",
-            "version": "2.3.0",
+            "version": "2.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gacela-project/container.git",
-                "reference": "dc956d41bb33e86c60ba9756d3b75934ed5c4a29"
+                "reference": "eb91e4ca0c68f612006301b451cc78787da5e1b0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gacela-project/container/zipball/dc956d41bb33e86c60ba9756d3b75934ed5c4a29",
-                "reference": "dc956d41bb33e86c60ba9756d3b75934ed5c4a29",
+                "url": "https://api.github.com/repos/gacela-project/container/zipball/eb91e4ca0c68f612006301b451cc78787da5e1b0",
+                "reference": "eb91e4ca0c68f612006301b451cc78787da5e1b0",
                 "shasum": ""
             },
             "require": {
@@ -72,7 +72,7 @@
             ],
             "support": {
                 "issues": "https://github.com/gacela-project/container/issues",
-                "source": "https://github.com/gacela-project/container/tree/2.3.0"
+                "source": "https://github.com/gacela-project/container/tree/2.3.1"
             },
             "funding": [
                 {
@@ -80,7 +80,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-10-04T16:25:44+00:00"
+            "time": "2026-12-23T17:47:47+00:00",
+            "published-time": "2026-12-23T17:47:59+00:00"
         },
         {
             "name": "psr/container",
@@ -11248,5 +11249,5 @@
     "platform-overrides": {
         "php": "8.3.16"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }

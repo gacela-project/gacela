@@ -235,15 +235,19 @@ final class ConsoleFacade extends AbstractFacade
 
     /**
      * Build the module dependency graph: module namespace => the module
-     * namespaces its `use` imports point into.
+     * namespaces its `use` imports point into. With a filter, the modules it
+     * matches with everything they depend on, and the modules that depend on
+     * them, each with those edges only.
+     *
+     * @param ?list<AppModule> $modules every module of the project, when the caller has them already
      *
      * @return array<string, list<string>>
      */
-    public function buildModuleGraph(string $filter = ''): array
+    public function buildModuleGraph(string $filter = '', ?array $modules = null): array
     {
         return $this->getFactory()
             ->createModuleGraphBuilder()
-            ->build($this->findAllAppModules($filter));
+            ->buildAround($filter, $modules ?? $this->findAllAppModules());
     }
 
     /**

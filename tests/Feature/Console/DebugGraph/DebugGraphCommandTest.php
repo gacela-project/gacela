@@ -155,6 +155,28 @@ final class DebugGraphCommandTest extends TestCase
         self::assertSame([], $graph[self::MODULE_B]);
     }
 
+    /**
+     * What a change to the module can break is on both sides of it.
+     *
+     * @param array<string, list<string>> $expected
+     */
+    #[DataProvider('provideNeighbourhoods')]
+    public function test_a_filter_keeps_what_the_module_uses_and_who_uses_it(string $filter, array $expected): void
+    {
+        $this->command->execute(['filter' => $filter, '--json' => true]);
+
+        self::assertSame($expected, json_decode($this->command->getDisplay(), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, list<string>>}>
+     */
+    public static function provideNeighbourhoods(): iterable
+    {
+        yield 'what it uses' => ['ModuleA', [self::MODULE_A => [self::MODULE_B]]];
+        yield 'who uses it' => ['DebugGraph/ModuleB', [self::MODULE_A => [self::MODULE_B], self::MODULE_B => []]];
+    }
+
     public function test_unknown_format_fails(): void
     {
         $exitCode = $this->command->execute(['--format' => 'nope']);
@@ -289,6 +311,20 @@ final class DebugGraphCommandTest extends TestCase
         $display = $this->command->getDisplay();
         self::assertStringContainsString('- **removed module** `GacelaTest\Feature\Console\DebugGraph\ModuleGone`', $display);
         self::assertStringContainsString('ModuleGone -.-> ', $display);
+    }
+
+    /**
+     * ModuleA is in the graph of ModuleB because of its edge. Without the edge
+     * it leaves that graph, not the project.
+     */
+    public function test_compare_to_with_a_module_name_reports_the_edge_and_no_module(): void
+    {
+        $baseline = $this->writeBaseline((string) json_encode([self::MODULE_B => []]));
+
+        $this->command->execute(['filter' => 'ModuleB', '--compare-to' => $baseline]);
+
+        self::assertStringContainsString('new dependency', $this->command->getDisplay());
+        self::assertStringNotContainsString('new module', $this->command->getDisplay());
     }
 
     public function test_compare_to_a_missing_file_fails_instead_of_reporting_no_changes(): void

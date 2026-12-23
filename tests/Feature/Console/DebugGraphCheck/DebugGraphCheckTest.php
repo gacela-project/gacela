@@ -60,6 +60,42 @@ final class DebugGraphCheckTest extends TestCase
         self::assertStringContainsString(self::CYCLE_A . ' -> ' . self::CYCLE_B, $this->command->getDisplay());
     }
 
+    /**
+     * The other half of the cycle is a module that the filter leaves out.
+     */
+    public function test_check_of_one_module_fails_on_a_cycle_it_is_in(): void
+    {
+        $exitCode = $this->command->execute(['filter' => 'CycleA', '--check' => true]);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString(self::CYCLE_A . ' -> ' . self::CYCLE_B, $this->command->getDisplay());
+    }
+
+    public function test_check_of_one_module_ignores_an_allowance_about_others(): void
+    {
+        $allowList = $this->writeAllowList([
+            ['modules' => [self::CYCLE_A, self::CYCLE_B], 'reason' => 'reviewed'],
+            ['modules' => ['App\\Gone', 'App\\AlsoGone'], 'reason' => 'this cycle was fixed long ago'],
+        ]);
+
+        $exitCode = $this->command->execute(['filter' => 'CycleA', '--check' => true, '--allowed-cycles' => $allowList]);
+
+        self::assertSame(0, $exitCode);
+    }
+
+    public function test_check_of_a_module_that_does_not_exist_fails(): void
+    {
+        $exitCode = $this->command->execute(['filter' => 'CycelA', '--check' => true]);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('CycleA', $this->command->getDisplay());
+
+        $exitCode = $this->command->execute(['filter' => 'CycelA', '--check' => true, '--json' => true]);
+
+        self::assertSame(1, $exitCode);
+        self::assertSame(['error' => 'No modules match filter "CycelA"'], json_decode($this->command->getDisplay(), true, 512, JSON_THROW_ON_ERROR));
+    }
+
     public function test_check_passes_once_the_cycle_is_declared_with_a_reason(): void
     {
         $allowList = $this->writeAllowList([

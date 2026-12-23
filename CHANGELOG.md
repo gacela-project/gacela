@@ -27,11 +27,13 @@
 - A second `addHandlerRegistry()` for one registry in one file adds to the first. It replaced it. A class added twice to a plugin stack appears once
 - With `resetInMemoryCache()` in `gacela.php` and a bootstrap closure, the closure, `gacela.php` and the package files run once. They ran twice
 - A package can read a service that `gacela.php` declares with `addExternalService()`, also with a bootstrap closure. That stopped the bootstrap
+- The namespaces that `gacela.php` sets are searched before those of a package, also with a bootstrap closure. The package's came first there
 - A second bootstrap in one process reads files added to `config/` since the first. It missed them
 - The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
 
 #### Caching
 
+- With the file cache on, an object as the default value of a constructor parameter, such as `Money $price = new Money(5)`, no longer stops every process after the first one. Gacela now needs `gacela-project/container` 2.3.1, which has the fix
 - `cached($callback, __METHOD__)` in the `#[Cacheable]` method itself keeps one result per argument. Every call got the first result, so user 2 got user 1. In a helper or a closure that is still so: pass the arguments, `cached($callback, __METHOD__, [$id])`. With an argument that cannot be serialized, the call is not cached unless you do
 - A cache directory removed while the process runs is created again. Until now, every later write was lost
 - `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there and lost the entries after it
@@ -42,6 +44,7 @@
 
 - An id in `gacela.php` can be a numeric string, as in `addLazy('404', ...)`. The bootstrap stopped with a `TypeError`. `loadDefinitions()` still refuses one, and `debug:container` still stops on one
 - `extendService()` receives a string or a number that a Provider sets. It failed with "The passed instance is not extendable"
+- `extendProviderService()` extends the Provider's service when the application registers the same id too. The module stopped with "belongs to a parent container"
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
@@ -53,6 +56,7 @@
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
 - A PHP notice or deprecation in the project no longer makes `--json` output unreadable: `vendor/bin/gacela` shows it on the error output. When `gacela.php` or a config file does not load, `--json` answers with the error and its place
+- `debug:graph <module>` shows what the module uses and who uses it, and `--check` fails on a cycle that it is in. It looked at the matched modules only, so it showed no dependency and passed the cycle. A name that matches no module fails `--check` too, and `--rules` works with a name. Write a baseline for `--compare-to` again when you made it with a name
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
 
 #### Code generation

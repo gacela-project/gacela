@@ -367,8 +367,15 @@ abstract class AbstractFactory
         $byId = Config::getInstance()->getSetupGacela()->getProviderServicesToExtend()[$providerClass] ?? [];
 
         foreach ($byId as $key => $extensions) {
+            $id = Container::idOfKey($key);
+            $isInherited = $this->appContainer()->provides($id);
+
             foreach ($extensions as $extension) {
-                $scope->extend(Container::idOfKey($key), $extension);
+                if ($isInherited) {
+                    $scope->extendOwn($id, $extension);
+                } else {
+                    $scope->extend($id, $extension);
+                }
             }
         }
     }

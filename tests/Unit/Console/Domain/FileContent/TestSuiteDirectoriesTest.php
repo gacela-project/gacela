@@ -67,6 +67,9 @@ final class TestSuiteDirectoriesTest extends TestCase
         yield 'with a dot' => ['<testsuite name="unit"><directory>./src</directory></testsuite>', true];
         yield 'one pattern for each level' => ['<testsuite name="unit"><directory>src/*/*/Tests</directory></testsuite>', true];
         yield 'a pattern for any depth' => ['<testsuite name="unit"><directory>src/**/Tests</directory></testsuite>', true];
+        yield 'a pattern after a dot' => ['<testsuite name="unit"><directory>./src/*/./*/Tests</directory></testsuite>', true];
+        yield 'a pattern with letters' => ['<testsuite name="unit"><directory>src/[A-Z]*/Cart</directory></testsuite>', true];
+        yield 'a pattern for any depth, here none' => ['<testsuite name="unit"><directory>src/Shop/Cart/**/Tests</directory></testsuite>', true];
         yield 'an attribute with a bracket' => ['<testsuite name="unit"><directory phpVersion="8.3.0" phpVersionOperator=">=">src</directory></testsuite>', true];
         yield 'an absolute path' => ['<testsuite name="unit"><directory>ROOT/src</directory></testsuite>', true];
         yield 'a suite that a plain run includes' => ['<testsuite name="unit"><directory>tests</directory></testsuite><testsuite name="modules"><directory>src</directory></testsuite>', true, 'defaultTestSuite="unit,modules"'];
@@ -83,6 +86,13 @@ final class TestSuiteDirectoriesTest extends TestCase
 
         $this->write('phpunit.xml', '<testsuite name="unit"><directory>src</directory></testsuite>');
         self::assertNull($directories->fileWithout($this->root . '/' . self::TESTS));
+    }
+
+    public function test_the_directory_can_be_absolute(): void
+    {
+        $this->write('phpunit.xml', '<testsuite name="unit"><directory>tests</directory></testsuite>');
+
+        self::assertSame('phpunit.xml', (new TestSuiteDirectories($this->root))->fileWithout(__DIR__));
     }
 
     public function test_a_file_that_cannot_be_read_tells_nothing(): void

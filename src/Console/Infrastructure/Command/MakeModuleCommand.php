@@ -177,7 +177,7 @@ final class MakeModuleCommand extends Command
         $file = $this->getFacade()->testSuiteFileWithout($testDirectory);
         if ($file !== null) {
             $output->writeln(sprintf(
-                '<comment>No test suite in %s covers %s. Add that directory to one, or run: vendor/bin/phpunit %s</comment>',
+                '<comment>With %s, phpunit leaves out %s. Add that directory to a test suite it runs, or run: vendor/bin/phpunit %s</comment>',
                 $file,
                 $testDirectory,
                 $testDirectory,

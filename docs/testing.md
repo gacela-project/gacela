@@ -233,7 +233,7 @@ The application must be bootstrapped, since these read the modules the running c
 vendor/bin/gacela make:module App/Greeting --template=service --with-tests
 ```
 
-The `service` template generates the four pillars plus a `Domain` service the Facade delegates to, and `--with-tests` adds a ready-to-run facade test (a `GacelaTestCase`) under the module's `Tests/` directory. When no test suite in your PHPUnit configuration covers that directory, the command says so: add `<directory>src</directory>` to a suite, or give the path to `vendor/bin/phpunit`.
+The `service` template generates the four pillars plus a `Domain` service the Facade delegates to, and `--with-tests` adds a ready-to-run facade test (a `GacelaTestCase`) under the module's `Tests/` directory. When a plain `phpunit` leaves that directory out, by the test suites in your configuration, the command says so: add `<directory>src</directory>` to a suite, or give the path to `vendor/bin/phpunit`.
 
 ## Anonymous global configuration
 

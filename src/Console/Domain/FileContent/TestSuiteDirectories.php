@@ -10,27 +10,25 @@ use DOMElement;
 use function class_exists;
 use function explode;
 use function file_get_contents;
+use function glob;
 use function in_array;
 use function is_file;
 use function libxml_clear_errors;
 use function libxml_use_internal_errors;
+use function ltrim;
 use function preg_match;
-use function preg_quote;
 use function realpath;
 use function rtrim;
-use function str_replace;
 use function str_starts_with;
-use function strlen;
-use function strtr;
+use function strpos;
 use function substr;
 use function trim;
 
 use const DIRECTORY_SEPARATOR;
+use const GLOB_ONLYDIR;
 
 /**
- * Which directories the test suites in the PHPUnit configuration of a project
- * cover. In doubt the answer is that one of them does, because advice that is
- * wrong is worse than none.
+ * Which directories a plain `phpunit` runs, by the configuration of a project.
  */
 final class TestSuiteDirectories
 {
@@ -43,8 +41,8 @@ final class TestSuiteDirectories
     }
 
     /**
-     * The configuration file whose test suites leave the directory out. Null
-     * when one of them covers it, and when there is no such file to tell.
+     * The configuration file with which PHPUnit leaves the directory out. Null
+     * when it runs it, and when there is no such file to tell.
      *
      * @param string $directory absolute, or relative to the project root
      */
@@ -112,37 +110,41 @@ final class TestSuiteDirectories
         return $directories;
     }
 
-    /**
-     * PHPUnit reads `*` as one directory and `**` as any number of them.
-     */
     private function covers(string $listed, string $target): bool
     {
-        $listed = str_replace('\\', '/', $listed);
-        $target = str_replace('\\', '/', $target) . '/';
-        $isAbsolute = preg_match('~^(?:[a-zA-Z]:)?/~', $listed) === 1;
+        $path = preg_match('~^(?:[a-zA-Z]:)?[/\\\\]~', $listed) === 1 ? $listed : $this->rootDir . DIRECTORY_SEPARATOR . $listed;
 
-        $directory = realpath($isAbsolute ? $listed : $this->rootDir . DIRECTORY_SEPARATOR . $listed);
-        if ($directory !== false) {
-            return str_starts_with($target, rtrim(str_replace('\\', '/', $directory), '/') . '/');
-        }
-
-        if (!$isAbsolute) {
-            $root = str_replace('\\', '/', (string) realpath($this->rootDir)) . '/';
-            if (!str_starts_with($target, $root)) {
-                return false;
+        // Nothing matches either when the root itself reads as a pattern.
+        foreach ($this->expand($path) ?: [$path] as $match) {
+            $directory = realpath($match);
+            if ($directory !== false && str_starts_with($target . DIRECTORY_SEPARATOR, rtrim($directory, '/\\') . DIRECTORY_SEPARATOR)) {
+                return true;
             }
-
-            $target = substr($target, strlen($root));
-            $listed = str_starts_with($listed, './') ? substr($listed, 2) : $listed;
         }
 
-        $pattern = strtr(preg_quote(rtrim($listed, '/'), '~'), [
-            '/\*\*' => '(?:/.*)?',
-            '\*\*' => '.*',
-            '\*' => '[^/]*',
-            '\?' => '[^/]',
-        ]);
+        return false;
+    }
 
-        return preg_match('~^' . $pattern . '/~', $target) === 1;
+    /**
+     * As PHPUnit does: `*` is one directory, and `**` any number of them.
+     *
+     * @return list<string>
+     */
+    private function expand(string $pattern): array
+    {
+        $position = strpos($pattern, '**');
+        if ($position === false) {
+            return glob($pattern, GLOB_ONLYDIR) ?: [];
+        }
+
+        $above = substr($pattern, 0, $position);
+        $below = ltrim(substr($pattern, $position + 2), '/');
+        $directories = $this->expand($above . $below);
+        while ((glob($above . '*', GLOB_ONLYDIR) ?: []) !== []) {
+            $above .= '*/';
+            $directories = [...$directories, ...$this->expand($above . $below)];
+        }
+
+        return $directories;
     }
 }

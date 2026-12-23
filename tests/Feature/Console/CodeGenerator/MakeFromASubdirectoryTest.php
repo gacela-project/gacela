@@ -162,7 +162,7 @@ final class MakeFromASubdirectoryTest extends TestCase
         $tester = new CommandTester(new MakeModuleCommand());
         $tester->execute(['path' => 'App/Hello', '--template' => 'service', '--with-tests' => true]);
 
-        $hint = 'No test suite in phpunit.xml covers src/Hello/Tests. Add that directory to one, or run: vendor/bin/phpunit src/Hello/Tests';
+        $hint = 'With phpunit.xml, phpunit leaves out src/Hello/Tests. Add that directory to a test suite it runs, or run: vendor/bin/phpunit src/Hello/Tests';
         self::assertSame($isLeftOut, str_contains($tester->getDisplay(), $hint), $tester->getDisplay());
     }
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `debug:provides` suggests the closest ids for one it cannot find, and Tab completes them
+
 ### Fixed
 
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))

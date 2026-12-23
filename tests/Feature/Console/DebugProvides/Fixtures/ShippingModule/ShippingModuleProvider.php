@@ -32,4 +32,10 @@ final class ShippingModuleProvider extends AbstractProvider
     {
         return 'shipping-clock';
     }
+
+    #[Provides(ShippingModuleFacade::class)]
+    public function facade(): ShippingModuleFacade
+    {
+        return new ShippingModuleFacade();
+    }
 }

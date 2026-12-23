@@ -7,6 +7,7 @@ namespace Gacela\Console\Infrastructure\Command;
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Framework\Attribute\ProvidesScanner;
+use Gacela\Framework\Exception\ErrorSuggestionHelper;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use ReflectionClass;
@@ -17,6 +18,9 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_filter;
+use function array_keys;
+use function array_values;
 use function class_exists;
 use function json_encode;
 use function ksort;
@@ -46,14 +50,15 @@ final class DebugProvidesCommand extends Command
     {
         $this->setName('debug:provides')
             ->setDescription('Find which Provider declares an id with #[Provides]')
-            ->addArgument('id', InputArgument::OPTIONAL, 'Only ids containing this text', '')
+            ->addArgument('id', InputArgument::OPTIONAL, 'Only ids containing this text', '', $this->completableIds(...))
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Output machine-readable JSON');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $needle = ConsoleInput::argument($input, 'id');
-        $declarations = $this->declarations($this->getFacade()->findAllAppModules(''), $needle);
+        $modules = $this->getFacade()->findAllAppModules('');
+        $declarations = $this->declarations($modules, $needle);
 
         if ($input->getOption('json') === true) {
             $output->writeln(json_encode(
@@ -70,7 +75,8 @@ final class DebugProvidesCommand extends Command
             // for, and an empty table does not say it.
             $output->writeln($needle === ''
                 ? '<comment>No module declares anything with #[Provides].</comment>'
-                : sprintf('<comment>No #[Provides] id contains "%s".</comment>', $needle));
+                : sprintf('<comment>No #[Provides] id contains "%s".</comment>', $needle)
+                    . ErrorSuggestionHelper::suggestSimilar($needle, array_keys($this->declarations($modules, ''))));
 
             return self::SUCCESS;
         }
@@ -87,6 +93,20 @@ final class DebugProvidesCommand extends Command
         $table->render();
 
         return self::SUCCESS;
+    }
+
+    /**
+     * An unquoted `\` is an escape character in the shell, so an id that is a
+     * class name would arrive without its separators.
+     *
+     * @return list<string>
+     */
+    private function completableIds(): array
+    {
+        return array_values(array_filter(
+            array_keys($this->declarations($this->getFacade()->findAllAppModules(''), '')),
+            static fn (string $id): bool => !str_contains($id, '\\'),
+        ));
     }
 
     /**

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [2.10.0](https://github.com/gacela-project/gacela/compare/2.9.0...2.10.0) - 2026-12-23
+
 ### Added
 
 - `agents:install` also writes its block into a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` that exists, because Claude Code reads those instead of `AGENTS.md`. The next run updates the block in `AGENTS.md`

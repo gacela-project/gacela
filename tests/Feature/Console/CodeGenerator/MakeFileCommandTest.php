@@ -62,7 +62,11 @@ final class MakeFileCommandTest extends TestCase
         $bootstrap->setAutoExit(false);
         $bootstrap->run($input, $output);
 
-        self::assertSame(sprintf("> Path 'src/TestModule/%s.php' created successfully", $fileName), trim($output->fetch()));
+        self::assertSame(
+            sprintf("> Path 'src/TestModule/%s.php' created successfully", $fileName) . PHP_EOL
+            . sprintf('Composer cannot load Psr4CodeGenerator\TestModule\%s yet. Run: composer dump-autoload', $fileName),
+            trim($output->fetch()),
+        );
         self::assertFileExists(sprintf('%s/src/TestModule/%s.php', __DIR__, $fileName));
     }
 

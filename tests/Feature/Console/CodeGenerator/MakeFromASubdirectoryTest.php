@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Console\CodeGenerator;
 
+use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
 use Gacela\Console\Infrastructure\Command\MakeFileCommand;
 use Gacela\Console\Infrastructure\Command\MakeModuleCommand;
@@ -114,6 +115,34 @@ final class MakeFromASubdirectoryTest extends TestCase
         $tester->execute(['path' => 'App/Hello']);
 
         self::assertStringContainsString("> Path 'src/Hello/HelloFacade.php' created successfully", $tester->getDisplay());
+    }
+
+    public function test_a_module_composer_cannot_load_yet_says_what_to_run(): void
+    {
+        $module = new CommandTester(new MakeModuleCommand());
+        $module->execute(['path' => 'App/Hello', '--short-name' => true]);
+
+        $file = new CommandTester(new MakeFileCommand());
+        $file->execute(['path' => 'App/Other', 'filenames' => ['Provider']]);
+
+        self::assertStringEndsWith("Composer cannot load App\\Hello\\Facade yet. Run: composer dump-autoload\n", $module->getDisplay(true));
+        self::assertStringEndsWith("Composer cannot load App\\Other\\OtherProvider yet. Run: composer dump-autoload\n", $file->getDisplay(true));
+    }
+
+    public function test_a_module_composer_can_load_says_nothing_about_it(): void
+    {
+        $loader = new ClassLoader($this->inRoot('vendor'));
+        $loader->addPsr4('App\\', $this->inRoot('src'));
+        $loader->register();
+
+        try {
+            $tester = new CommandTester(new MakeModuleCommand());
+            $tester->execute(['path' => 'App/Hello']);
+        } finally {
+            $loader->unregister();
+        }
+
+        self::assertStringEndsWith("Module 'Hello' created successfully\n", $tester->getDisplay(true));
     }
 
     public function test_an_absolute_psr4_directory_is_written_where_it_points(): void

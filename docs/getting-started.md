@@ -11,6 +11,12 @@ composer require symfony/console
 
 The framework itself does not need `symfony/console`; the `vendor/bin/gacela` commands used below do.
 
+Gacela finds your modules through Composer, so `composer.json` has to map a namespace to a directory. If yours does not, add this and run `composer dump-autoload`:
+
+```json
+"autoload": { "psr-4": { "App\\": "src/" } }
+```
+
 ## 2. Create the `gacela.php` bootstrap file
 
 `vendor/bin/gacela init` scaffolds it for you. To write it by hand:

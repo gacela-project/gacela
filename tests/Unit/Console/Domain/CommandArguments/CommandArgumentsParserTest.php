@@ -68,18 +68,32 @@ final class CommandArgumentsParserTest extends TestCase
         yield 'nested' => ['Shop/Cart', 'Shop\\Cart', 'Cart'];
     }
 
-    public function test_exception_when_no_autoload_found(): void
+    /**
+     * @param array<string, mixed> $composerJson
+     */
+    #[DataProvider('composerJsonWithoutMapping')]
+    public function test_without_a_psr4_mapping_it_shows_the_one_to_add(array $composerJson, string $path, string $namespace, string $usablePath): void
     {
-        $this->expectExceptionObject(CommandArgumentsException::noAutoloadFound());
-        $parser = new CommandArgumentsParser([]);
-        $parser->parse('');
+        $this->expectException(CommandArgumentsException::class);
+        $this->expectExceptionMessage(
+            'composer.json maps no namespace to a directory, so there is nowhere to write ' . $path . '. '
+            . 'Add this to it, run `composer dump-autoload`, then use the path ' . $usablePath . ":\n\n"
+            . '  "autoload": { "psr-4": { "' . $namespace . '\\\\": "src/" } }',
+        );
+
+        (new CommandArgumentsParser($composerJson))->parse($path);
     }
 
-    public function test_exception_when_no_psr4_found(): void
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, string, string}>
+     */
+    public static function composerJsonWithoutMapping(): iterable
     {
-        $this->expectExceptionObject(CommandArgumentsException::noAutoloadPsr4Found());
-        $parser = new CommandArgumentsParser(['autoload' => []]);
-        $parser->parse('');
+        yield 'no autoload' => [[], 'App/Blog', 'App', 'App/Blog'];
+        yield 'no psr-4' => [['autoload' => []], 'Acme/Shop/Cart', 'Acme', 'Acme/Shop/Cart'];
+        yield 'an empty psr-4' => [['autoload' => ['psr-4' => []]], 'App/Blog', 'App', 'App/Blog'];
+        yield 'a module without a namespace' => [[], 'Blog', 'App', 'App/Blog'];
+        yield 'a directory in place of the namespace' => [[], 'src/Blog', 'App', 'App/Blog'];
     }
 
     public function test_parse_one_level_from_root_namespace(): void

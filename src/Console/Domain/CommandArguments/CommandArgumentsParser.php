@@ -33,21 +33,17 @@ final class CommandArgumentsParser implements CommandArgumentsParserInterface
         // `App\Blog` is how PHP writes the name; the lookup below walks `/`.
         $desiredNamespace = trim(str_replace('\\', '/', $desiredNamespace), '/');
 
-        if (!isset($this->composerJson['autoload'])) {
-            throw CommandArgumentsException::noAutoloadFound();
-        }
-
-        if (!isset($this->composerJson['autoload']['psr-4'])) {
-            throw CommandArgumentsException::noAutoloadPsr4Found();
-        }
-
-        $psr4 = $this->composerJson['autoload']['psr-4'];
+        $psr4 = $this->composerJson['autoload']['psr-4'] ?? [];
         $psr4Dev = $this->composerJson['autoload-dev']['psr-4'] ?? [];
 
         // `+` keeps the left operand on a duplicate key, which is the same
         // precedence the two separate isset() chains encoded: autoload wins
         // over autoload-dev for a namespace declared in both.
         $psr4All = $psr4 + $psr4Dev;
+
+        if ($psr4All === []) {
+            throw CommandArgumentsException::noPsr4Mapping($desiredNamespace);
+        }
 
         foreach ($this->allPossiblePsr4Combinations($desiredNamespace) as $psr4Combination) {
             $psr4Key = $psr4Combination . '\\';

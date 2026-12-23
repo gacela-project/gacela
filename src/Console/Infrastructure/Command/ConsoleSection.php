@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Infrastructure\Command;
 
+use Composer\Autoload\ClassLoader;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function count;
 use function implode;
+use function pathinfo;
 use function sprintf;
 use function str_repeat;
 use function str_replace;
+
+use const PATHINFO_FILENAME;
 
 /**
  * Renders the shared "section" banner used across the Gacela console commands,
@@ -93,9 +97,27 @@ final class ConsoleSection
         $output->writeln(sprintf(
             '%sA module is found by its Facade: a class extending AbstractFacade, named after the file that'
             . ' declares it, and autoloadable. The suffix is not what decides it.'
-            . ' If the files are there, check the psr-4 mapping in composer.json.',
+            . ' If the files are there, check the psr-4 mapping in composer.json, then run `composer dump-autoload`.',
             $indent,
         ));
+    }
+
+    /**
+     * Said only when it is true: a mapping added by hand to composer.json has
+     * no effect until Composer writes its autoloader again, and until then the
+     * files are there but no command finds the module.
+     */
+    public static function autoloadHint(OutputInterface $output, string $namespace, string $writtenPath): void
+    {
+        $className = $namespace . '\\' . pathinfo($writtenPath, PATHINFO_FILENAME);
+
+        foreach (ClassLoader::getRegisteredLoaders() as $loader) {
+            if ($loader->findFile($className) !== false) {
+                return;
+            }
+        }
+
+        $output->writeln(sprintf('<comment>Composer cannot load %s yet. Run: composer dump-autoload</comment>', $className));
     }
 
     /**

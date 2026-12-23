@@ -7,7 +7,7 @@ vendor/bin/gacela               # list every command
 vendor/bin/gacela help doctor   # options for one command
 ```
 
-Press Tab to complete command names, module names, config keys, pillar kinds and templates. Enable it once per shell; `vendor/bin/gacela completion --help` prints the steps for yours. For the current Bash session:
+Press Tab to complete command names, module names, provided ids, config keys, pillar kinds and templates. Enable it once per shell; `vendor/bin/gacela completion --help` prints the steps for yours. For the current Bash session:
 
 ```bash
 eval "$(vendor/bin/gacela completion bash)"

@@ -8,12 +8,16 @@ use Gacela\Console\Infrastructure\Command\DebugProvidesCommand;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Gacela;
 use GacelaTest\Feature\Console\DebugProvides\Fixtures\BillingModule\BillingModuleProvider;
+use GacelaTest\Feature\Console\DebugProvides\Fixtures\ShippingModule\ShippingModuleFacade;
 use GacelaTest\Feature\Console\DebugProvides\Fixtures\ShippingModule\ShippingModuleProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
 
 use function json_decode;
+use function strtolower;
+use function trim;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -72,6 +76,34 @@ final class DebugProvidesCommandTest extends TestCase
         $display = $this->debugProvides(['id' => 'NO_SUCH_ID']);
 
         self::assertStringContainsString('No #[Provides] id contains "NO_SUCH_ID"', $display);
+    }
+
+    public function test_a_mistyped_id_lists_what_it_resembles(): void
+    {
+        self::assertStringContainsString(
+            "Did you mean?\n  - " . ShippingModuleProvider::CARRIER,
+            $this->debugProvides(['id' => strtolower(ShippingModuleProvider::CARRIER) . 'r']),
+        );
+    }
+
+    public function test_an_id_that_resembles_nothing_gets_no_suggestion(): void
+    {
+        self::assertStringNotContainsString('Did you mean', $this->debugProvides(['id' => 'zzz']));
+    }
+
+    public function test_json_stays_json_when_nothing_matches(): void
+    {
+        self::assertSame('[]', trim($this->debugProvides(['id' => 'CARRIERR', '--json' => true])));
+    }
+
+    public function test_tab_completes_the_ids_a_shell_can_take_unquoted(): void
+    {
+        $ids = (new CommandCompletionTester(new DebugProvidesCommand()))->complete(['']);
+
+        self::assertContains(ShippingModuleProvider::CARRIER, $ids);
+        self::assertContains(BillingModuleProvider::SHARED, $ids);
+        self::assertNotContains(ShippingModuleFacade::class, $ids);
+        self::assertStringContainsString(ShippingModuleFacade::class, $this->debugProvides([]));
     }
 
     public function test_json_carries_the_same_answer(): void

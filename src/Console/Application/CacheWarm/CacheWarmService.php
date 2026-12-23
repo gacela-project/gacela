@@ -6,6 +6,7 @@ namespace Gacela\Console\Application\CacheWarm;
 
 use Exception;
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Console\Domain\AllAppModules\TestNamespace;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
 use Gacela\Framework\ClassResolver\Config\ConfigResolver;
 use Gacela\Framework\ClassResolver\Factory\FactoryResolver;
@@ -17,8 +18,6 @@ use Gacela\Framework\ServiceResolver\ServiceMapAccessors;
 use function array_filter;
 use function array_values;
 use function class_exists;
-use function ltrim;
-use function str_contains;
 
 final class CacheWarmService
 {
@@ -56,18 +55,10 @@ final class CacheWarmService
      */
     public function filterProductionModules(array $modules): array
     {
-        return array_values(array_filter($modules, static function (\Gacela\Console\Domain\AllAppModules\AppModule $module): bool {
-            // Whole namespace segments, the first one included: an unanchored
-            // 'Test' substring dropped legitimate modules such as
-            // App\Testimonial\TestimonialFacade, and a leading separator only
-            // missed a root `Tests\` namespace from autoload-dev.
-            $className = '\\' . ltrim($module->facadeClass(), '\\');
-
-            return !str_contains($className, '\\Test\\')
-                && !str_contains($className, '\\Tests\\')
-                && !str_contains($className, '\\Fixtures\\')
-                && !str_contains($className, '\\Benchmark\\');
-        }));
+        return array_values(array_filter(
+            $modules,
+            static fn (AppModule $module): bool => !TestNamespace::contains($module->facadeClass()),
+        ));
     }
 
     /**

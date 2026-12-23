@@ -21,6 +21,30 @@ final class UndiscoveredFacadeFile
         public readonly string $className,
         public readonly UndiscoveredFacadeProblem $problem,
         public readonly string $reason = '',
+        public readonly bool $isInTests = false,
     ) {
+    }
+
+    /**
+     * Whether PHP says why there is no class, so nobody has to search.
+     */
+    public function isExplained(): bool
+    {
+        return $this->reason !== '';
+    }
+
+    /**
+     * No project is right with one of these, unless a test keeps it.
+     */
+    public function isBroken(): bool
+    {
+        return $this->problem === UndiscoveredFacadeProblem::SyntaxError && !$this->isInTests;
+    }
+
+    public function describe(): string
+    {
+        return $this->problem === UndiscoveredFacadeProblem::NotAFacade
+            ? $this->className . ' — does not extend AbstractFacade'
+            : $this->className . ' — php cannot load this class' . ($this->isExplained() ? ': ' . $this->reason : '');
     }
 }

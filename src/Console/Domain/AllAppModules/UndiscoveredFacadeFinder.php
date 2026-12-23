@@ -8,6 +8,7 @@ use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\AbstractFacade;
 use OuterIterator;
+use ParseError;
 use ReflectionClass;
 use SplFileInfo;
 use Throwable;
@@ -16,6 +17,9 @@ use function class_exists;
 use function dirname;
 use function enum_exists;
 use function interface_exists;
+use function max;
+use function str_starts_with;
+use function strlen;
 use function trait_exists;
 
 /**
@@ -34,10 +38,14 @@ final class UndiscoveredFacadeFinder
     /**
      * @param OuterIterator<array-key, SplFileInfo> $fileIterator
      * @param list<string> $facadeSuffixes
+     * @param list<string> $prefixes the namespaces in `autoload` of the project
+     * @param list<string> $devPrefixes the ones in `autoload-dev`
      */
     public function __construct(
         private readonly OuterIterator $fileIterator,
         private readonly array $facadeSuffixes,
+        private readonly array $prefixes = [],
+        private readonly array $devPrefixes = [],
     ) {
     }
 
@@ -88,14 +96,19 @@ final class UndiscoveredFacadeFinder
 
         $reason = ClassLoadFailures::reasonFor($fullyQualifiedClassName);
         if ($reason !== null) {
-            return new UndiscoveredFacadeFile($realPath, $fullyQualifiedClassName, UndiscoveredFacadeProblem::NotLoadable, $reason);
+            return $this->report(
+                $realPath,
+                $fullyQualifiedClassName,
+                ClassLoadFailures::isSyntaxError($fullyQualifiedClassName) ? UndiscoveredFacadeProblem::SyntaxError : UndiscoveredFacadeProblem::Failed,
+                $reason,
+            );
         }
 
         if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
-            return new UndiscoveredFacadeFile(
+            return $this->report(
                 $realPath,
                 $fullyQualifiedClassName,
-                UndiscoveredFacadeProblem::NotLoadable,
+                UndiscoveredFacadeProblem::DeclaresOthers,
                 self::DECLARES_OTHER_CLASSES,
             );
         }
@@ -104,10 +117,10 @@ final class UndiscoveredFacadeFinder
             return $this->inspectClass($realPath, $fullyQualifiedClassName);
         } catch (Throwable $throwable) {
             ClassLoadFailures::capture($fullyQualifiedClassName, $throwable, $realPath);
-            return new UndiscoveredFacadeFile(
+            return $this->report(
                 $realPath,
                 $fullyQualifiedClassName,
-                UndiscoveredFacadeProblem::NotLoadable,
+                $throwable instanceof ParseError ? UndiscoveredFacadeProblem::SyntaxError : UndiscoveredFacadeProblem::Failed,
                 ClassLoadFailures::describe($throwable),
             );
         }
@@ -127,12 +140,9 @@ final class UndiscoveredFacadeFinder
                 return null;
             }
 
-            return new UndiscoveredFacadeFile(
-                $realPath,
-                $fullyQualifiedClassName,
-                UndiscoveredFacadeProblem::NotLoadable,
-                ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath) ? '' : self::DECLARES_OTHER_CLASSES,
-            );
+            return ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)
+                ? $this->report($realPath, $fullyQualifiedClassName, UndiscoveredFacadeProblem::NotLoadable)
+                : $this->report($realPath, $fullyQualifiedClassName, UndiscoveredFacadeProblem::DeclaresOthers, self::DECLARES_OTHER_CLASSES);
         }
 
         if ((new ReflectionClass($fullyQualifiedClassName))->isSubclassOf(AbstractFacade::class)) {
@@ -147,11 +157,45 @@ final class UndiscoveredFacadeFinder
             return null;
         }
 
-        return new UndiscoveredFacadeFile(
+        return $this->report(
             $realPath,
             $fullyQualifiedClassName,
             UndiscoveredFacadeProblem::NotAFacade,
         );
+    }
+
+    private function report(string $path, string $className, UndiscoveredFacadeProblem $problem, string $reason = ''): UndiscoveredFacadeFile
+    {
+        return new UndiscoveredFacadeFile($path, $className, $problem, $reason, $this->isInTests($className));
+    }
+
+    /**
+     * The default scan covers the whole project, and a test may keep a broken
+     * file on purpose. Tests that share the namespace of the code do not make
+     * the code a test.
+     */
+    private function isInTests(string $className): bool
+    {
+        if (TestNamespace::contains($className)) {
+            return true;
+        }
+
+        return $this->longestMatch($className, $this->devPrefixes) > $this->longestMatch($className, $this->prefixes);
+    }
+
+    /**
+     * @param list<string> $prefixes
+     */
+    private function longestMatch(string $className, array $prefixes): int
+    {
+        $longest = 0;
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($className, $prefix)) {
+                $longest = max($longest, strlen($prefix));
+            }
+        }
+
+        return $longest;
     }
 
     /**

@@ -61,7 +61,8 @@ final class UnloadableModuleTest extends TestCase
             self::assertIsArray($report);
             self::assertSame(Command::FAILURE, $doctor->getStatusCode());
             $checks = array_column($report['checks'], null, 'name');
-            self::assertSame('warn', $checks['undiscovered facades']['status']);
+            // Only a file that PHP cannot parse is wrong in every project.
+            self::assertSame($message === 'Unclosed' ? 'error' : 'warn', $checks['undiscovered facades']['status']);
             self::assertStringContainsString($message, implode(' ', $checks['undiscovered facades']['details']));
             self::assertStringContainsString($realPath . ':3', implode(' ', $checks['undiscovered facades']['details']));
             self::assertArrayHasKey('IDE metadata', $checks);

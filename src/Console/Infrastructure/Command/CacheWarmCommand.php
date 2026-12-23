@@ -12,6 +12,7 @@ use Gacela\Console\Application\CacheWarm\ModuleWarmer;
 use Gacela\Console\Application\CacheWarm\PerformanceMetrics;
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeProblem;
 use Gacela\Framework\Bootstrap\Package\PackageDiscoveryRegistry;
 use Gacela\Framework\Cache\FileCache;
 use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
@@ -77,12 +78,14 @@ final class CacheWarmCommand extends Command
         $modules = $cacheWarmService->filterProductionModules($modules);
 
         $formatter->writeModulesFound($modules);
+        $brokenCount = $moduleDiscoveryFailed ? 0 : $this->reportFacadesThatStop($formatter);
 
         [$resolvedCount, $skippedCount, $failedCount] = $this->warmInOneBatch(
             new ModuleWarmer($cacheWarmService, $formatter),
             $modules,
             $warmAttributes,
         );
+        $failedCount += $brokenCount;
 
         if (self::shouldDispatch(CacheWarmedEvent::class)) {
             // Named, because three same-typed counters read positionally is what
@@ -208,6 +211,28 @@ final class CacheWarmCommand extends Command
         $formatter->writeMergedConfigCacheInfo($filename, BytesFormatter::format((int) filesize($filename)));
 
         return true;
+    }
+
+    /**
+     * Their modules are in no list, so nothing below can say that they were not
+     * warmed. One that cannot be parsed counts as failed, like any other pillar;
+     * a parent class can be missing on purpose, with a package that is not installed.
+     */
+    private function reportFacadesThatStop(CacheWarmOutputFormatter $formatter): int
+    {
+        $broken = 0;
+        foreach ($this->getFacade()->findUndiscoveredFacadeFiles() as $facade) {
+            if ($facade->isInTests) {
+                continue;
+            }
+
+            if ($facade->problem === UndiscoveredFacadeProblem::SyntaxError || $facade->problem === UndiscoveredFacadeProblem::Failed) {
+                $formatter->writeFacadeNotLoaded($facade->describe());
+                $broken += $facade->isBroken() ? 1 : 0;
+            }
+        }
+
+        return $broken;
     }
 
     /**

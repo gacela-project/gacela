@@ -40,6 +40,12 @@ python3 -B -m unittest discover -s .github/phpbench -p 'test_*.py'
 
 Rule of thumb: if the subject's average time is below ~0.2μs, it belongs in `informational` and is tagged `micro` — at that scale timer quantization alone moves the mode by ~10%, which would false-fail the gate on unrelated PRs. Subjects in the 0.2–1μs range can stay gated when their `rstdev` holds below ~3% (e.g. the warm-resolve benches).
 
+## Memory is taken before the clock starts
+
+`tests/Benchmark/bootstrap.php` makes PHP take 16 MB more from the system before a benchmark runs. phpbench turns the garbage collector off, so repeated bootstraps grow until PHP asks for its next 2 MB block. That moment used to fall near the 20 measured repeats, and the size of the source files decided whether it fell inside them: two pull requests that added one and three function calls to a bootstrap of 397 read as 8 to 12% slower in every run.
+
+CI copies the file out of the checkout and hands the copy to both commits, so a base without it, or a branch behind `main`, is measured the same way. The check compares times only. A change that uses more memory still shows in the `mem_peak` column of the report, but no longer reads as slower for asking the system for it.
+
 ## Retries: why the informational benches loosen the threshold
 
 `phpbench.json` sets `"runner.retry_threshold": 5` — phpbench re-runs an iteration set whenever its `rstdev` exceeds that, and **the retry is unbounded**: `SubjectMetadata::setRetryLimit()` exists in phpbench 1.7 but nothing ever calls it, so there is no cap and no config key for one. On a quiet machine that is invisible. On a loaded CI runner it is not.

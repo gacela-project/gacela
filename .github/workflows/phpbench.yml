@@ -57,7 +57,10 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           cp .github/phpbench/compare.py "$RUNNER_TEMP/phpbench-compare.py"
-          python3 "$RUNNER_TEMP/phpbench-compare.py" plan "$BASE_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/phpbench-plan.json"
+          # One bootstrap for both commits: a side that lacks it, or has another
+          # one, would measure its own memory growth.
+          cp tests/Benchmark/bootstrap.php "$RUNNER_TEMP/phpbench-bootstrap.php"
+          python3 "$RUNNER_TEMP/phpbench-compare.py" plan "$BASE_SHA" "$HEAD_SHA" "$RUNNER_TEMP/phpbench-bootstrap.php" > "$RUNNER_TEMP/phpbench-plan.json"
           cat "$RUNNER_TEMP/phpbench-plan.json"
 
       - name: Benchmark base commit and store baselines

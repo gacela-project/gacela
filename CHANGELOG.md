@@ -9,10 +9,6 @@
 
 ### Fixed
 
-- `gacela.php` has the last word over an installed package when `Gacela::bootstrap()` gets no closure, as `docs/packages.md` says. The package won, also in every `vendor/bin/gacela` command
-- A second `dontDiscover()` in one file adds to the first. It replaced it, and the code of a refused package ran
-- A second `addHandlerRegistry()` for one registry adds to it, and a class added twice to a plugin stack appears once. Both held between two files only, not within one or through `extendGacelaConfig()`
-- A `gacela.php` that calls `resetInMemoryCache()` runs once per bootstrap, and so do the closure and the package files. They ran twice when the bootstrap got a closure, and `PackageConfigMergedEvent` fired twice. A `Gacela::addGlobal()` in one of them is dropped by that reset, as it already was without a closure
 - `list:modules`, `doctor` and every other command that looks for modules no longer stop with "Cannot redeclare class" when a file named like a Facade or an event holds several other classes and was loaded before the search
 - `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored without a word, and the others stopped the test with a `TypeError`
 - `bootstrapModule()` refuses the name of a class that does not fit the type it replaces, as it already did for an object, and refuses `null`, which had no effect
@@ -26,6 +22,10 @@
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
 - A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
+- `gacela.php` has the last word over an installed package when `Gacela::bootstrap()` gets no closure, as `docs/packages.md` says. The package won, also in every `vendor/bin/gacela` command
+- A second `dontDiscover()` in one file adds to the first. It replaced it, and the code of a refused package ran
+- A second `addHandlerRegistry()` for one registry adds to it, and a class added twice to a plugin stack appears once. Both held between two files only, not within one or through `extendGacelaConfig()`
+- A `gacela.php` that calls `resetInMemoryCache()` runs once per bootstrap, and so do the closure and the package files. They ran twice when the bootstrap got a closure, and `PackageConfigMergedEvent` fired twice. A `Gacela::addGlobal()` in one of them is dropped by that reset, as it already was without a closure
 - A second bootstrap in one process finds config files added since the first
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`

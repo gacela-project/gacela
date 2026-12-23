@@ -66,7 +66,7 @@ $snapshot = $this->captureContainerState();
 $this->restoreContainerState($snapshot);
 ```
 
-The snapshot covers the in-memory class-name cache, the config values, the app root and the cache directory. It deliberately does **not** capture resolved service instances — those can hold file handles and connections — so restoring rebuilds them lazily rather than handing back objects that outlived their resources.
+The snapshot covers the in-memory class-name cache, the config values, the app root and the cache directory. It deliberately does **not** capture resolved service instances — those can hold file handles and connections — so restoring rebuilds them lazily rather than handing back objects that outlived their resources. What the bootstrap closure registered, such as its bindings, is not in the snapshot either: after a restore only `gacela.php` is read again.
 
 ### Bootstrapping twice without either of them
 
@@ -116,7 +116,7 @@ Two things happen.
 | an `AbstractFactory` / `AbstractConfig` / `AbstractProvider` instance | that pillar of the module its key's **Facade** names — the `swapModule*()` calls below |
 | any other object, keyed by a class or interface | a container binding, a lazy service, a binding scoped to the module's pillars, and a resolved-class override — the last is the path a neighbour Facade reached through `getProvidedDependency()` or `#[ServiceMap]` travels |
 | a `Closure` or a class-string, keyed by a class or interface | a container binding, a lazy service, and a binding scoped to the module's pillars |
-| anything, keyed by a **container id** | a replacement for that id wherever it is registered, including in the module's own Provider — which nothing written at application level can otherwise reach |
+| anything but `null`, keyed by a **container id** | a replacement for that id wherever it is registered, including in the module's own Provider — which nothing written at application level can otherwise reach. A string, a number or a list is the value itself. The exact name of a class is built by the container; `static fn () => 'DateTime'` gives the string |
 
 The third argument is a `GacelaConfig` closure, composed with the narrowing rather than replacing it, for a slice that still has to configure the application it is a slice of:
 
@@ -137,7 +137,7 @@ A consumer that type-hints a **`final`** Facade cannot be handed a stand-in for 
 
 ### What it checks, and what it cannot
 
-A double registered under a class or interface it is **not an instance of** is refused with a `ModuleDoubleException`, because it would otherwise reach a consumer that type-hints the real one and fail there instead. Naming a module by anything but its Facade is refused for the same reason `swapModuleFactory()` refuses it.
+A double registered under a class or interface it is **not an instance of** is refused with a `ModuleDoubleException`, because it would otherwise reach a consumer that type-hints the real one and fail there instead. That holds for an object and for the name of a class. `null` is refused under a container id: the container reads it as "keep the service". Naming a module by anything but its Facade is refused for the same reason `swapModuleFactory()` refuses it.
 
 What is **not** checked is whether the module actually depends on what is being doubled. Reflection can see a module's `#[Provides]` ids and return types, its `#[ServiceMap]` accessors and its pillar constructors — and that misses a plugin-stack interface named only as a call argument, an app-wide binding autowired into a nested constructor, and anything a Provider registers from inside a method body. On the [reference application](reference-app.md) those are four of nine legitimate doubles, so such a check would refuse real tests rather than catch typos.
 

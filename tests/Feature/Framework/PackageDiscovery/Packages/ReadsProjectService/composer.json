@@ -1,0 +1,12 @@
+{
+    "name": "gacela-fixture/reads-project-service",
+    "description": "Reads a service that the project hands over",
+    "require": {
+        "gacela-project/gacela": "*"
+    },
+    "extra": {
+        "gacela": {
+            "config": "config/gacela.php"
+        }
+    }
+}

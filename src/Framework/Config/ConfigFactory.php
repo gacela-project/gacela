@@ -112,6 +112,9 @@ final class ConfigFactory
             ? new GacelaConfigUsingGacelaPhpFileFactory($gacelaPhpPath, $this->setup, $fileIo)
             : null;
         $this->mergeFileCacheSettings($projectSetup);
+        // A package may read a service the project hands over, and it runs
+        // before the project's file is merged.
+        $this->mergeExternalServices($projectSetup);
 
         // First, so the project has the last word: the fold below lets a later
         // source win, and so does the setup merge each of these performs.
@@ -267,6 +270,14 @@ final class ConfigFactory
         return $this->projectFile = !$alreadyInTheBase && $fileIo->existsFile($path)
             ? new GacelaConfigUsingGacelaPhpFileFactory($path, $this->setup, $fileIo)
             : false;
+    }
+
+    private function mergeExternalServices(?SetupGacela $projectSetup): void
+    {
+        $services = $projectSetup?->externalServices() ?? [];
+        if ($services !== [] && $this->setup instanceof SetupGacela) {
+            $this->setup->mergeExternalServices($services);
+        }
     }
 
     private function mergeFileCacheSettings(?SetupGacela $fileSetup): void

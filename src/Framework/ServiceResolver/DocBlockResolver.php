@@ -7,11 +7,15 @@ namespace Gacela\Framework\ServiceResolver;
 use Gacela\Framework\AbstractConfig;
 use Gacela\Framework\AbstractFacade;
 use Gacela\Framework\AbstractFactory;
+use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
+use Gacela\Framework\ClassResolver\Cache\CacheInterface;
 use Gacela\Framework\ClassResolver\DocBlockService\DocBlockParser;
 use Gacela\Framework\ClassResolver\DocBlockService\MissingClassDefinitionException;
 use Gacela\Framework\ClassResolver\DocBlockService\UseBlockParser;
 use ReflectionClass;
 
+use function class_exists;
+use function interface_exists;
 use function ltrim;
 use function sprintf;
 use function trigger_error;
@@ -107,12 +111,31 @@ final class DocBlockResolver
         $cacheKey = $this->generateCacheKey($method);
         $cache = ServiceResolverCache::getCacheInstance();
 
-        if (!$cache->has($cacheKey)) {
+        if (!$cache->has($cacheKey) || !$this->isStillTrue($cache, $cacheKey, $method)) {
             $className = $this->getClassFromDoc($method);
             $cache->put($cacheKey, $className);
         }
 
         return $cache->get($cacheKey);
+    }
+
+    /**
+     * A persisted answer outlives the line it was read from: map the accessor
+     * to another class, deploy without clearing the cache, and the old service
+     * keeps answering. The attribute costs one read per process to compare. A
+     * docblock would have to be parsed again, so there only a class that is
+     * gone counts, as in the class-name cache.
+     */
+    private function isStillTrue(CacheInterface $cache, string $cacheKey, string $method): bool
+    {
+        if (!$cache instanceof AbstractPhpFileCache) {
+            return true;
+        }
+
+        $cached = $cache->get($cacheKey);
+        $declared = ServiceMapAccessors::classNameFor(ReflectionClassPool::get($this->callerClass), $method);
+
+        return $declared === null ? class_exists($cached) || interface_exists($cached) : $declared === $cached;
     }
 
     private function generateCacheKey(string $method): string

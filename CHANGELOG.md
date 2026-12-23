@@ -12,14 +12,24 @@
 - `gacela.php` has the last word over an installed package when `Gacela::bootstrap()` gets no closure, as `docs/packages.md` says. The package won, also in every `vendor/bin/gacela` command
 - A second `dontDiscover()` in one file adds to the first. It replaced it, and the code of a refused package ran
 - A second `addHandlerRegistry()` for one registry adds to it, and a class added twice to a plugin stack appears once. Both held between two files only, not within one or through `extendGacelaConfig()`
-- A `gacela.php` that calls `resetInMemoryCache()` runs once per bootstrap, and so do the closure and the package files. They ran twice when the bootstrap got a closure, and `PackageConfigMergedEvent` fired twice
+- A `gacela.php` that calls `resetInMemoryCache()` runs once per bootstrap, and so do the closure and the package files. They ran twice when the bootstrap got a closure, and `PackageConfigMergedEvent` fired twice. A `Gacela::addGlobal()` in one of them is dropped by that reset, as it already was without a closure
+- `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored without a word, and the others stopped the test with a `TypeError`
+- `bootstrapModule()` refuses the name of a class that does not fit the type it replaces, as it already did for an object, and refuses `null`, which had no effect
+- `swapModuleConfig()` works after the module was used in the same test
+- `extendService()` receives a string or a number that a Provider sets. The container refused it with "The passed instance is not extendable"
 - `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
+- Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build with "non-existent service `gacela.container`". Symfony autowires the parameter
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+- A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
+- `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
+- A second bootstrap in one process finds config files added since the first
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
 - `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
+- `debug:graph`, its `--rules` check and `doctor` read the imports of a file with a braced namespace (`namespace App { ... }`). They saw none, so a forbidden dependency passed the check
+- A module in a namespace with a letter outside ASCII, such as `App\Über`, shows in every command. So does a Facade with a comment between `class` and `extends`, or with keywords in capitals
 
 ### Performance
 

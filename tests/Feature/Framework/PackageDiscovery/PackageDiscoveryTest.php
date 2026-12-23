@@ -118,6 +118,28 @@ final class PackageDiscoveryTest extends TestCase
         self::assertFalse(Config::getInstance()->getBool('audit.enabled'));
     }
 
+    /**
+     * The package runs before the file of the project is merged, and still
+     * reads what that file hands over.
+     */
+    public function test_a_package_reads_an_external_service_of_the_project(): void
+    {
+        $this->installed->install(['ReadsProjectService']);
+        $this->installed->writeGacelaPhp(<<<'PHP'
+            use Gacela\Framework\Bootstrap\GacelaConfig;
+
+            return static function (GacelaConfig $config): void {
+                $config->addExternalService('project.clock', new DateTimeImmutable('2001-01-01'));
+            };
+            PHP);
+
+        Gacela::bootstrap($this->installed->appRoot);
+        self::assertSame('2001', Config::getInstance()->get('package.saw'));
+
+        $this->bootstrap();
+        self::assertSame('2001', Config::getInstance()->get('package.saw'));
+    }
+
     public function test_dont_discover_in_the_bootstrap_closure_refuses_a_package(): void
     {
         $this->installed->install(['AuditTrail', 'LegacyNumbering']);

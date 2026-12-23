@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it

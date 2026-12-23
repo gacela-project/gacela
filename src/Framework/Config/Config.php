@@ -22,6 +22,7 @@ use function array_keys;
 use function array_map;
 use function array_replace;
 use function count;
+use function debug_backtrace;
 use function function_exists;
 use function is_array;
 use function is_bool;
@@ -31,6 +32,9 @@ use function is_string;
 use function str_ends_with;
 use function strval;
 use function time;
+
+use const DEBUG_BACKTRACE_IGNORE_ARGS;
+use const DEBUG_BACKTRACE_PROVIDE_OBJECT;
 
 final class Config implements ConfigInterface
 {
@@ -476,7 +480,22 @@ final class Config implements ConfigInterface
      */
     private function keyNotFound(string $key): ConfigException
     {
-        return ConfigException::keyNotFound($key, self::class, array_map(strval(...), array_keys($this->config)));
+        return ConfigException::keyNotFound($key, $this->readerClass(), array_map(strval(...), array_keys($this->config)));
+    }
+
+    /**
+     * The class that asked, read from the stack so that a read that finds its
+     * key pays nothing for it. A module Config forwards each getter to the one
+     * of the same name here; anything else read the project config directly.
+     */
+    private function readerClass(): string
+    {
+        $frames = debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS, 4);
+        if (!isset($frames[2], $frames[3]['object'])) {
+            return self::class;
+        }
+
+        return $frames[3]['function'] === $frames[2]['function'] ? $frames[3]['object']::class : self::class;
     }
 
     /**

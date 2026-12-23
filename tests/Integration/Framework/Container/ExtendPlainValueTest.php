@@ -40,6 +40,27 @@ final class ExtendPlainValueTest extends TestCase
         yield 'an array that is callable' => [[$className, 'getLastErrors']];
     }
 
+    /**
+     * The application container gets what `extendService()` declared this way.
+     */
+    public function test_an_extension_given_to_the_constructor_receives_a_plain_value(): void
+    {
+        $container = new Container([], ['id' => [static fn (mixed $current): array => ['extended', $current]]]);
+        $container->set('id', 'https://example.com');
+
+        self::assertSame(['extended', 'https://example.com'], $container->get('id'));
+    }
+
+    public function test_an_extension_of_an_alias_receives_a_plain_value(): void
+    {
+        $container = new Container();
+        $container->alias('short', 'id');
+        $container->extend('short', static fn (mixed $current): array => ['extended', $current]);
+        $container->set('id', 'text');
+
+        self::assertSame(['extended', 'text'], $container->get('id'));
+    }
+
     public function test_null_stays_null(): void
     {
         $container = new Container();

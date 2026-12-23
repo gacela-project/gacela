@@ -20,6 +20,7 @@ use Gacela\Framework\Container\Container;
 use Gacela\Framework\Event\Container\BindingRegisteredEvent;
 use Gacela\Framework\Event\Container\ServiceResolvedEvent;
 use Gacela\Framework\Event\GacelaEventInterface;
+use Gacela\Framework\Exception\GacelaNotBootstrappedException;
 use Gacela\Framework\Gacela;
 use PHPUnit\Exception as PHPUnitException;
 use PHPUnit\Framework\IncompleteTest;
@@ -37,6 +38,7 @@ use function interface_exists;
 use function is_object;
 use function is_string;
 use function is_subclass_of;
+use function ltrim;
 use function sprintf;
 
 /**
@@ -496,6 +498,9 @@ abstract class GacelaTestCase extends TestCase
      * the same string in `addBinding()` would be -- handing the string itself
      * back as the service is never what a caller meant. Any other value is the
      * service: a Provider can provide a string, a number or a list.
+     *
+     * PHP finds a class in any letter case. Only the exact name counts here, so
+     * the driver name `'pdo'` stays a string.
      */
     private static function doubleFactory(mixed $double): Closure
     {
@@ -503,7 +508,10 @@ abstract class GacelaTestCase extends TestCase
             return $double;
         }
 
-        if (is_string($double) && (class_exists($double) || interface_exists($double))) {
+        if (is_string($double)
+            && (class_exists($double) || interface_exists($double))
+            && (new ReflectionClass($double))->getName() === ltrim($double, '\\')
+        ) {
             return static fn (Container $container): mixed => $container->get($double);
         }
 
@@ -606,19 +614,35 @@ abstract class GacelaTestCase extends TestCase
      * resolved perfectly well while nothing was watching.
      *
      * Checked first so the failure names the cause rather than the symptom.
-     * A bootstrap through `bootstrapGacela()` records its own start and finish
-     * whatever else happens, so an empty recording can only mean the listener
-     * was never registered.
+     * A bootstrap through `bootstrapGacela()` records its own start and finish,
+     * so an empty recording means that the listener was never registered, or
+     * that the application turned listeners off.
      */
     private function assertGacelaEventsAreBeingRecorded(): void
     {
-        $message = <<<'MESSAGE'
-            No Gacela events were recorded, so this assertion cannot answer anything.
-            Bootstrap with $this->bootstrapGacela(...) instead of Gacela::bootstrap(...):
-            it registers the listener these assertions read.
-            MESSAGE;
+        $message = $this->applicationDisablesListeners()
+            ? <<<'MESSAGE'
+                No Gacela events were recorded, because the application calls disableEventListeners().
+                Assert on something other than events, or leave that call out for this test.
+                MESSAGE
+            : <<<'MESSAGE'
+                No Gacela events were recorded, so this assertion cannot answer anything.
+                Bootstrap with $this->bootstrapGacela(...) instead of Gacela::bootstrap(...):
+                it registers the listener these assertions read.
+                MESSAGE;
 
         self::assertNotSame([], $this->recordedGacelaEvents, $message);
+    }
+
+    private function applicationDisablesListeners(): bool
+    {
+        try {
+            $setup = Config::getInstance()->getSetupGacela();
+        } catch (GacelaNotBootstrappedException) {
+            return false;
+        }
+
+        return $setup instanceof SetupGacela && !$setup->areEventListenersEnabled();
     }
 
     /**

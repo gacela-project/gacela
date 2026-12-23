@@ -32,6 +32,7 @@ use Gacela\Framework\Plugins\Membership\MembershipCache;
 use Gacela\Framework\Plugins\Membership\MembershipScanner;
 use Throwable;
 
+use function array_fill_keys;
 use function array_keys;
 use function array_map;
 use function in_array;
@@ -137,6 +138,7 @@ final class Container implements ContainerInterface
             $compiledPlans,
             $planCache ?? SharedPlanCache::getInstance(),
         ))->withSelfReference($this);
+        $this->extendedIds = array_fill_keys(array_keys($instancesToExtend), true);
     }
 
     /**
@@ -364,7 +366,7 @@ final class Container implements ContainerInterface
 
     public function extend(string $id, Closure $instance): Closure
     {
-        $this->extendedIds[$id] = true;
+        $this->extendedIds[$this->idBehind($id)] = true;
 
         return $this->inner->extend($id, $instance);
     }
@@ -465,13 +467,7 @@ final class Container implements ContainerInterface
      */
     public function isRegistered(string $id): bool
     {
-        $aliases = $this->aliases;
-        while (isset($aliases[$id])) {
-            $target = $aliases[$id];
-            // Followed once, so aliases that point at each other end here.
-            unset($aliases[$id]);
-            $id = $target;
-        }
+        $id = $this->idBehind($id);
 
         if ($this->has($id)) {
             return true;
@@ -771,6 +767,19 @@ final class Container implements ContainerInterface
         }
 
         return $members;
+    }
+
+    private function idBehind(string $alias): string
+    {
+        $aliases = $this->aliases;
+        while (isset($aliases[$alias])) {
+            $target = $aliases[$alias];
+            // Followed once, so aliases that point at each other end here.
+            unset($aliases[$alias]);
+            $alias = $target;
+        }
+
+        return $alias;
     }
 
     /**

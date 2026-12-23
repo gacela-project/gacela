@@ -294,6 +294,8 @@ final class ModuleSliceTest extends GacelaTestCase
         yield 'a string' => ['a double'];
         yield 'an empty string' => [''];
         yield 'a function name' => ['strtolower'];
+        yield 'a driver name PHP reads as a class' => ['pdo'];
+        yield 'a word PHP reads as an interface' => ['iterator'];
         yield 'an int' => [0];
         yield 'false' => [false];
         yield 'an array' => [['a', 'b']];

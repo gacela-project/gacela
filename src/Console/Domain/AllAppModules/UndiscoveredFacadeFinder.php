@@ -94,7 +94,7 @@ final class UndiscoveredFacadeFinder
                 $realPath,
                 $fullyQualifiedClassName,
                 UndiscoveredFacadeProblem::NotLoadable,
-                ClassLoadFailures::lastReasonFor($fullyQualifiedClassName),
+                'its file ran already and declared other classes, not this one',
             );
         }
 

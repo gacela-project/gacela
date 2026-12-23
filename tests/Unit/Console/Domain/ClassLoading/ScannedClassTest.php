@@ -94,6 +94,46 @@ final class ScannedClassTest extends TestCase
         yield 'project events' => [static fn (OuterIterator $files): array => (new ProjectEventFinder($files))->find()];
     }
 
+    /**
+     * The first run stopped at a parent that was missing. Nothing was declared,
+     * so the file can run again once the parent is there.
+     */
+    public function test_a_file_that_ran_and_declared_nothing_can_be_loaded(): void
+    {
+        file_put_contents($this->file, '<?php return [];');
+        require $this->file;
+
+        self::assertTrue(ScannedClass::canBeLoaded($this->nameOfFile(), $this->file));
+    }
+
+    public function test_a_file_that_declared_only_a_function_cannot_be_loaded(): void
+    {
+        file_put_contents($this->file, '<?php namespace ' . $this->namespace . '; function helper(): void {}');
+        require $this->file;
+
+        self::assertFalse(ScannedClass::canBeLoaded($this->nameOfFile(), $this->file));
+    }
+
+    /**
+     * The list of included files keeps the path as it was written, and a scan
+     * asks with the real one.
+     */
+    public function test_a_file_that_ran_through_a_symlink_is_recognised(): void
+    {
+        $link = $this->directory . DIRECTORY_SEPARATOR . 'link.php';
+        if (!@symlink($this->file, $link)) {
+            self::markTestSkipped('Symlinks are not available here.');
+        }
+
+        try {
+            require $link;
+        } finally {
+            unlink($link);
+        }
+
+        self::assertFalse(ScannedClass::canBeLoaded($this->nameOfFile(), $this->file));
+    }
+
     public function test_a_class_its_own_file_declared_can_be_loaded(): void
     {
         self::assertTrue(ScannedClass::canBeLoaded(self::class, __FILE__));

@@ -89,7 +89,7 @@ If a request in a large application feels slow, the module count is not the firs
 
 Everything above assumes PHP-FPM: one long-lived pool, compiled code shared between requests. A command-line tool built on Gacela, a compiler or a code generator, starts a fresh PHP process for every command, and some of the advice changes.
 
-**Most of the bootstrap is compiling classes.** Measured on PHP 8.5 with OPcache off, which is the CLI default: a fresh `Gacela::bootstrap()` takes about 3.5 ms. About 3.4 ms of that is compiling the roughly fifty framework classes it loads, and the bootstrap logic itself takes about 0.1 ms. Enable OPcache for the CLI with a file cache, so the compiled code outlives the process:
+**Most of the bootstrap is compiling classes.** Measured on PHP 8.5 with OPcache off, which is the CLI default: a fresh `Gacela::bootstrap()` takes about 3.5 ms. About 3.4 ms of that is compiling some 70 classes of the framework and its container, and the bootstrap logic itself takes about 0.1 ms. Enable OPcache for the CLI with a file cache, so the compiled code outlives the process:
 
 ```ini
 ; php.ini, or a file in PHP_INI_SCAN_DIR

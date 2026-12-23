@@ -47,6 +47,29 @@ final class GacelaTestCaseTest extends GacelaTestCase
         self::assertStringNotContainsString('was not resolved', $message);
     }
 
+    public function test_an_application_that_disables_listeners_is_named_as_the_cause(): void
+    {
+        $this->bootstrapGacela(__DIR__, static function (GacelaConfig $config): void {
+            $config->disableEventListeners();
+        });
+
+        $message = self::failureMessageOf(
+            fn (): mixed => $this->assertServiceResolved(StringValueInterface::class),
+        );
+
+        self::assertStringContainsString('disableEventListeners()', $message);
+        self::assertStringNotContainsString('bootstrapGacela', $message);
+    }
+
+    public function test_an_assertion_before_any_bootstrap_names_the_missing_one(): void
+    {
+        $message = self::failureMessageOf(
+            fn (): mixed => $this->assertServiceResolved(StringValueInterface::class),
+        );
+
+        self::assertStringContainsString('bootstrapGacela', $message);
+    }
+
     public function test_the_binding_assertion_names_the_same_cause(): void
     {
         Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {

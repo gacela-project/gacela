@@ -10,6 +10,7 @@ use Gacela\Framework\AbstractFacade;
 use Gacela\Framework\AbstractFactory;
 use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\Bootstrap\SetupGacela;
+use Gacela\Framework\ClassResolver\AbstractClassResolver;
 use Gacela\Framework\ClassResolver\Cache\InMemoryCache;
 use Gacela\Framework\ClassResolver\GlobalInstance\AnonymousGlobal;
 use Gacela\Framework\Config\Config;
@@ -296,11 +297,13 @@ trait ContainerFixture
         $namespace = (new ReflectionClass($facadeClass))->getNamespaceName();
         AnonymousGlobal::overrideExistingResolvedClass($namespace . '\\' . $resolvableType, $double);
 
-        // A Facade resolved before the swap holds its Factory in a static, and
-        // a Factory holds the container built from its Provider and Config. A
-        // swap nothing re-reads is a swap that silently did not happen.
+        // A Facade resolved before the swap holds its Factory in a static, a
+        // Factory holds its Config and the container built from its Provider,
+        // and the resolver holds the Factory. A swap nothing re-reads is a swap
+        // that silently did not happen.
         AbstractFacade::resetCache();
         AbstractFactory::resetCache();
+        AbstractClassResolver::resetInstances();
     }
 
     private function registerContainerTempDirsCleanup(): void

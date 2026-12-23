@@ -150,9 +150,9 @@ abstract class GacelaTestCase extends TestCase
      *
      * Bootstraps once, like {@see bootstrapGacela()}; `tearDown()` drops it.
      *
-     * @param class-string                                $facadeClass the module under test
-     * @param array<string, object|Closure|class-string> $doubles     class, interface or container id => its replacement
-     * @param null|Closure(GacelaConfig):void             $configFn    composed with the narrowing, not instead of it
+     * @param class-string                    $facadeClass the module under test
+     * @param array<string, mixed>            $doubles     class, interface or container id => its replacement
+     * @param null|Closure(GacelaConfig):void $configFn    composed with the narrowing, not instead of it
      */
     protected function bootstrapModule(
         string $appRootDir,
@@ -162,11 +162,13 @@ abstract class GacelaTestCase extends TestCase
     ): void {
         $moduleDir = $this->moduleDirectoryOf($facadeClass, $appRootDir);
 
+        /** @var mixed $double */
         foreach ($doubles as $id => $double) {
             $this->assertDoubleIsUsableAs($id, $double);
         }
 
         $this->bootstrapGacela($appRootDir, static function (GacelaConfig $config) use ($doubles, $configFn): void {
+            /** @var mixed $double */
             foreach ($doubles as $id => $double) {
                 self::registerDoubleIn($config, $id, $double);
             }
@@ -383,11 +385,19 @@ abstract class GacelaTestCase extends TestCase
         // A pillar double is checked where it is applied: the swap derives the
         // module from the Facade and refuses anything else, with this same
         // exception, so a second check here would only move the throw earlier.
-        if (self::isPillarDouble($double) || !is_object($double) || $double instanceof Closure) {
+        if (self::isPillarDouble($double) || $double instanceof Closure) {
             return;
         }
 
-        if ((class_exists($id) || interface_exists($id)) && !$double instanceof $id) {
+        if (!class_exists($id) && !interface_exists($id)) {
+            if ($double === null) {
+                throw ModuleDoubleException::isNull($id);
+            }
+
+            return;
+        }
+
+        if (!is_object($double) && !is_string($double) || !is_a($double, $id, true)) {
             throw ModuleDoubleException::notAnInstanceOf($id, $double);
         }
     }
@@ -465,7 +475,8 @@ abstract class GacelaTestCase extends TestCase
         if (!class_exists($id) && !interface_exists($id)) {
             // The extension is handed the service it replaces and the module's
             // own container, in that order.
-            $config->extendService($id, static fn (mixed $current, Container $container): mixed => $factory($container));
+            $config->extendService($id, static fn (mixed $current, Container $container): mixed => $factory($container)
+                ?? throw ModuleDoubleException::isNull($id));
 
             return;
         }
@@ -483,7 +494,8 @@ abstract class GacelaTestCase extends TestCase
      *
      * A class-string is a recipe rather than a value, so it is resolved the way
      * the same string in `addBinding()` would be -- handing the string itself
-     * back as the service is never what a caller meant.
+     * back as the service is never what a caller meant. Any other value is the
+     * service: a Provider can provide a string, a number or a list.
      */
     private static function doubleFactory(mixed $double): Closure
     {
@@ -491,12 +503,11 @@ abstract class GacelaTestCase extends TestCase
             return $double;
         }
 
-        if (is_object($double)) {
-            return static fn (): object => $double;
+        if (is_string($double) && (class_exists($double) || interface_exists($double))) {
+            return static fn (Container $container): mixed => $container->get($double);
         }
 
-        /** @var class-string $double */
-        return static fn (Container $container): mixed => $container->get($double);
+        return static fn (): mixed => $double;
     }
 
     /**
@@ -509,10 +520,11 @@ abstract class GacelaTestCase extends TestCase
      * again themselves -- a third clear here would be a call no test could tell
      * from its absence.
      *
-     * @param array<string, object|Closure|class-string> $doubles
+     * @param array<string, mixed> $doubles
      */
     private function applyResolvedClassDoubles(array $doubles): void
     {
+        /** @var mixed $double */
         foreach ($doubles as $id => $double) {
             if (self::isPillarDouble($double)) {
                 /** @var AbstractConfig|AbstractFactory|AbstractProvider $double */
@@ -545,8 +557,8 @@ abstract class GacelaTestCase extends TestCase
      * skipped: the resolver finds no class for it, and there is no constructor
      * to fill.
      *
-     * @param class-string                                $facadeClass
-     * @param array<string, object|Closure|class-string> $doubles
+     * @param class-string         $facadeClass
+     * @param array<string, mixed> $doubles
      */
     private function scopeDoublesToPillarsOf(string $facadeClass, array $doubles): void
     {
@@ -558,6 +570,7 @@ abstract class GacelaTestCase extends TestCase
 
         $container = AbstractClassResolver::pillarContainer();
 
+        /** @var mixed $double */
         foreach ($doubles as $id => $double) {
             if (self::isPillarDouble($double)) {
                 continue;

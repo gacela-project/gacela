@@ -110,6 +110,13 @@ final class Container implements ContainerInterface
     private array $attributeTagsJoined = [];
 
     /**
+     * The ids this container was asked to extend.
+     *
+     * @var array<string, true>
+     */
+    private array $extendedIds = [];
+
+    /**
      * @param BindingsMap $bindings
      * @param array<string, list<Closure>> $instancesToExtend
      * @param CompiledPlans $compiledPlans
@@ -325,6 +332,14 @@ final class Container implements ContainerInterface
      */
     public function set(string $id, mixed $instance): void
     {
+        // The inner container refuses to extend a string or a number, and calls
+        // a value that happens to be callable, such as `'strtolower'`.
+        if (isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance)) {
+            $this->inner->set($id, static fn (): mixed => $instance);
+
+            return;
+        }
+
         $this->inner->set($id, $instance);
     }
 
@@ -349,6 +364,8 @@ final class Container implements ContainerInterface
 
     public function extend(string $id, Closure $instance): Closure
     {
+        $this->extendedIds[$id] = true;
+
         return $this->inner->extend($id, $instance);
     }
 

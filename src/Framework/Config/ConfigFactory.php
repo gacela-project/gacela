@@ -99,7 +99,7 @@ final class ConfigFactory
 
         $gacelaPhpDefaultPath = $this->getGacelaPhpDefaultPath();
 
-        // Bootstrapping without a closure builds the setup by reading this very
+        // `SetupGacela::fromFile()` lets a caller build the setup from this very
         // file, and the base of the merge below is assembled from that setup --
         // so everything it declares is already in. Reading it again as a
         // separate source merges a second copy onto the first: two config items
@@ -158,8 +158,6 @@ final class ConfigFactory
             ClassInfo::resetCache();
         }
 
-        $this->announceDiscoveredPackages();
-
         return $this->memoize($merged);
     }
 
@@ -171,6 +169,32 @@ final class ConfigFactory
     public function dimensions(): ConfigDimensions
     {
         return ConfigDimensions::fromEnvironment($this->setup->getConfigDimensions());
+    }
+
+    /**
+     * One event per discovered package, in merge order.
+     *
+     * After the merge rather than during it: the dispatcher is derived from the
+     * merged listeners, so a listener registered in `gacela.php` -- the natural
+     * place to log what a boot picked up -- does not exist yet while the packages
+     * are being merged. Called by the bootstrap, which may merge twice when
+     * `gacela.php` asks for a reset.
+     *
+     * @internal
+     */
+    public function announceDiscoveredPackages(): void
+    {
+        if (!self::shouldDispatch(PackageConfigMergedEvent::class)) {
+            return;
+        }
+
+        foreach (PackageDiscoveryRegistry::discovered() as $package) {
+            self::dispatchEvent(new PackageConfigMergedEvent(
+                $package->name,
+                $package->configFile,
+                $package->position,
+            ));
+        }
     }
 
     /**
@@ -237,29 +261,6 @@ final class ConfigFactory
     private function packageCacheDirProvider(): ?Closure
     {
         return $this->setup->isFileCacheEnabled() ? $this->cacheDirProvider : null;
-    }
-
-    /**
-     * One event per discovered package, in merge order.
-     *
-     * After the merge rather than during it: the dispatcher is derived from the
-     * merged listeners, so a listener registered in `gacela.php` -- the natural
-     * place to log what a boot picked up -- does not exist yet while the packages
-     * are being merged.
-     */
-    private function announceDiscoveredPackages(): void
-    {
-        if (!self::shouldDispatch(PackageConfigMergedEvent::class)) {
-            return;
-        }
-
-        foreach (PackageDiscoveryRegistry::discovered() as $package) {
-            self::dispatchEvent(new PackageConfigMergedEvent(
-                $package->name,
-                $package->configFile,
-                $package->position,
-            ));
-        }
     }
 
     /**

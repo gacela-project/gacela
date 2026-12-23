@@ -9,6 +9,10 @@
 
 ### Fixed
 
+- `gacela.php` has the last word over an installed package when `Gacela::bootstrap()` gets no closure, as `docs/packages.md` says. The package won, also in every `vendor/bin/gacela` command
+- A second `dontDiscover()` in one file adds to the first. It replaced it, and the code of a refused package ran
+- A second `addHandlerRegistry()` for one registry adds to it, and a class added twice to a plugin stack appears once. Both held between two files only, not within one or through `extendGacelaConfig()`
+- `PackageConfigMergedEvent` fires once per package when `gacela.php` calls `resetInMemoryCache()`
 - `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))

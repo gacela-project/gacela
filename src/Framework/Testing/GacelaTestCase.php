@@ -27,6 +27,7 @@ use PHPUnit\Framework\IncompleteTest;
 use PHPUnit\Framework\SkippedTest;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use WeakMap;
 
 use function array_filter;
 use function array_map;
@@ -129,8 +130,10 @@ abstract class GacelaTestCase extends TestCase
      *   path a neighbour Facade reached through `getProvidedDependency()` or
      *   `#[ServiceMap]` travels;
      * - anything keyed by a **container id** replaces that id wherever it is
-     *   registered, including in the module's own Provider, which nothing
-     *   written at application level can otherwise reach.
+     *   registered.
+     *
+     * Both kinds also replace what the module's own Provider registers under
+     * the same key, also when it builds the service itself.
      *
      * A neighbour worth doubling has to leave its Facade non-`final`: a
      * consumer that type-hints a `final` class cannot be handed a stand-in for
@@ -166,14 +169,31 @@ abstract class GacelaTestCase extends TestCase
 
         /** @var mixed $double */
         foreach ($doubles as $id => $double) {
-            $this->assertDoubleIsUsableAs($id, $double);
+            $this->assertDoubleIsUsableAs(Container::idOfKey($id), $double);
         }
 
         $this->bootstrapGacela($appRootDir, static function (GacelaConfig $config) use ($doubles, $configFn): void {
+            $services = [];
             /** @var mixed $double */
-            foreach ($doubles as $id => $double) {
-                self::registerDoubleIn($config, $id, $double);
+            foreach ($doubles as $key => $double) {
+                if (self::isPillarDouble($double)) {
+                    continue;
+                }
+
+                $id = Container::idOfKey($key);
+                [$replacement, $extension] = self::servicesFor($id, $double);
+                self::registerDoubleIn($config, $id, $double, $extension);
+
+                // A type that stands for itself leaves what builds it.
+                if ($double !== $id || (!class_exists($id) && !interface_exists($id, false))) {
+                    $services[$id] = $replacement;
+                }
             }
+
+            // As the first plugin: the next one may use the module already.
+            $config->addPlugin(static function (Container $container) use ($services): void {
+                self::replaceInProviders($container, $services);
+            });
 
             if ($configFn instanceof Closure) {
                 $configFn($config);
@@ -459,26 +479,17 @@ abstract class GacelaTestCase extends TestCase
      * the bootstrap closure, so a binding written here loses to one the file
      * declares for the same class.
      *
-     * A **container id** is answered by an extension, because a Provider
-     * registers its own ids on the module's container after the application's
-     * services -- so nothing written at application level wins one, and
-     * `extendService()` is the single reach a bootstrap has into a module's own
-     * container. An id nothing registers anywhere is left alone: there is
-     * nothing in the module for the double to stand in for.
+     * A **container id** is answered by an extension, which replaces the service
+     * wherever `gacela.php` registers it. An id nothing registers anywhere is
+     * left alone: there is nothing for the double to stand in for.
+     *
+     * What a module's Provider registers comes after all of this, and is
+     * replaced in {@see replaceInProviders()}.
      */
-    private static function registerDoubleIn(GacelaConfig $config, string $id, mixed $double): void
+    private static function registerDoubleIn(GacelaConfig $config, string $id, mixed $double, Closure $extension): void
     {
-        if (self::isPillarDouble($double)) {
-            return;
-        }
-
-        $factory = self::doubleFactory($double);
-
         if (!class_exists($id) && !interface_exists($id, false)) {
-            // The extension is handed the service it replaces and the module's
-            // own container, in that order.
-            $config->extendService($id, static fn (mixed $current, Container $container): mixed => $factory($container)
-                ?? throw ModuleDoubleException::isNull($id));
+            $config->extendService($id, $extension);
 
             return;
         }
@@ -488,7 +499,55 @@ abstract class GacelaTestCase extends TestCase
          * @var class-string|object $double
          */
         $config->addBinding($id, $double);
-        $config->addLazy($id, $factory);
+        $config->addLazy($id, self::doubleFactory($double));
+    }
+
+    /**
+     * What a module's Provider registers, whether it builds the service itself,
+     * sets a plain value, or sets null for a dependency that is optional.
+     *
+     * @param array<string, Closure> $services
+     */
+    private static function replaceInProviders(Container $container, array $services): void
+    {
+        foreach ($services as $id => $service) {
+            $container->replaceInScopes(Container::idOfKey($id), $service);
+        }
+    }
+
+    /**
+     * The double as the replacement of what a Provider registers, and as the
+     * extension of what `gacela.php` registers. A module reads an id through
+     * both, and the second leaves what the first has just built, so a closure is
+     * called once for each service.
+     *
+     * A container keeps the service it has when it is given null, so a double
+     * that turns out to be null would be ignored without a word.
+     *
+     * @return array{Closure, Closure}
+     */
+    private static function servicesFor(string $id, mixed $double): array
+    {
+        $factory = self::doubleFactory($double);
+        /** @var WeakMap<Container, array{mixed}> $built */
+        $built = new WeakMap();
+
+        $build = static fn (Container $container): mixed => $factory($container) ?? throw ModuleDoubleException::isNull($id);
+
+        return [
+            static function (Container $container) use ($build, $built): mixed {
+                /** @var mixed $service */
+                $service = $build($container);
+                $built[$container] = [$service];
+
+                return $service;
+            },
+            static function (mixed $current, Container $container) use ($build, $built): mixed {
+                $own = $built[$container] ?? null;
+
+                return $own !== null && $own[0] === $current ? $current : $build($container);
+            },
+        ];
     }
 
     /**
@@ -533,7 +592,8 @@ abstract class GacelaTestCase extends TestCase
     private function applyResolvedClassDoubles(array $doubles): void
     {
         /** @var mixed $double */
-        foreach ($doubles as $id => $double) {
+        foreach ($doubles as $key => $double) {
+            $id = Container::idOfKey($key);
             if (self::isPillarDouble($double)) {
                 /** @var AbstractConfig|AbstractFactory|AbstractProvider $double */
                 $this->swapModulePillarDouble($id, $double);
@@ -579,7 +639,8 @@ abstract class GacelaTestCase extends TestCase
         $container = AbstractClassResolver::pillarContainer();
 
         /** @var mixed $double */
-        foreach ($doubles as $id => $double) {
+        foreach ($doubles as $key => $double) {
+            $id = Container::idOfKey($key);
             if (self::isPillarDouble($double)) {
                 continue;
             }

@@ -9,6 +9,7 @@ use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Config\Config;
 use Gacela\Framework\Container\Container;
 use Gacela\Framework\Event\ClassResolver\ResolvedClassCreatedEvent;
+use Gacela\Framework\Gacela;
 use Gacela\Framework\Testing\GacelaTestCase;
 use Gacela\Framework\Testing\ModuleDoubleException;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Billing\BillingFacade;
@@ -20,6 +21,8 @@ use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\Domain\P
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\PricingConfig;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\PricingFacade;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Pricing\PricingProvider;
+use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Returns\ReturnsFacade;
+use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Returns\ReturnsProvider;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Settings\SettingsFacade;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Settings\SettingsProvider;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shared\Clock\ClockInterface;
@@ -32,6 +35,7 @@ use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shared\Tax\TaxRa
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shared\Tax\ZeroTaxRate;
 use GacelaTest\Integration\Framework\Testing\ModuleSliceFixture\Shipping\ShippingFacade;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionClass;
 
 use function array_map;
@@ -347,6 +351,122 @@ final class ModuleSliceTest extends GacelaTestCase
         ]);
 
         self::assertSame('price:1000 shipping:500 tax:0 currency:EUR', (new OrderingFacade())->quote('widget'));
+    }
+
+    /**
+     * The Provider of the module registers after the application does, so these
+     * ids are answered by what it builds, not by what a bootstrap registers.
+     */
+    public function test_a_double_wins_over_what_the_modules_own_provider_builds(): void
+    {
+        $pricing = $this->createStub(PricingFacade::class);
+        $pricing->method('priceOf')->willReturn(7);
+
+        $this->bootstrapModule(self::FIXTURE_DIR, ReturnsFacade::class, doubles: [
+            PricingFacade::class => $pricing,
+            TaxRateInterface::class => ZeroTaxRate::class,
+        ]);
+
+        self::assertSame('price:7 tax:0 note:from the provider reason:none', (new ReturnsFacade())->refund('widget'));
+    }
+
+    /**
+     * The swap of a pillar drops the containers of the modules, and must keep
+     * the one that knows the doubles.
+     */
+    public function test_a_double_wins_beside_the_double_of_a_pillar(): void
+    {
+        $pillar = new class() extends AbstractFactory {
+        };
+
+        $this->bootstrapModule(self::FIXTURE_DIR, ReturnsFacade::class, doubles: [
+            TaxRateInterface::class => ZeroTaxRate::class,
+            ShippingFacade::class => $pillar,
+        ]);
+        self::assertSame('price:1000 tax:0 note:from the provider reason:none', (new ReturnsFacade())->refund('widget'));
+
+        $this->swapModuleFactory(ShippingFacade::class, $pillar);
+        self::assertSame('price:1000 tax:0 note:from the provider reason:none', (new ReturnsFacade())->refund('widget'));
+    }
+
+    public function test_a_double_wins_for_a_plugin_that_uses_the_module(): void
+    {
+        $seen = '';
+
+        $this->bootstrapModule(
+            self::FIXTURE_DIR,
+            ReturnsFacade::class,
+            doubles: [TaxRateInterface::class => ZeroTaxRate::class],
+            configFn: static function (GacelaConfig $config) use (&$seen): void {
+                $config->addPlugin(static function () use (&$seen): void {
+                    $seen = (new ReturnsFacade())->refund('widget');
+                });
+            },
+        );
+
+        self::assertSame('price:1000 tax:0 note:from the provider reason:none', $seen);
+    }
+
+    /**
+     * A mock that is built twice waits for its call on the wrong one.
+     */
+    public function test_a_closure_double_is_called_once_for_a_module(): void
+    {
+        $calls = 0;
+
+        $this->bootstrapModule(self::FIXTURE_DIR, ReturnsFacade::class, doubles: [
+            ReturnsProvider::NOTE => static function () use (&$calls): string {
+                return 'call ' . ++$calls;
+            },
+        ]);
+
+        self::assertSame('price:1000 tax:2100 note:call 1 reason:none', (new ReturnsFacade())->refund('widget'));
+        self::assertSame(1, $calls);
+    }
+
+    #[TestWith([PricingFacade::class])]
+    #[TestWith([TaxRateInterface::class])]
+    public function test_a_type_that_stands_for_itself_leaves_what_the_provider_builds(string $type): void
+    {
+        $this->bootstrapModule(self::FIXTURE_DIR, ReturnsFacade::class, doubles: [$type => $type]);
+
+        self::assertSame('price:1000 tax:2100 note:from the provider reason:none', (new ReturnsFacade())->refund('widget'));
+    }
+
+    #[TestWith(['broken'])]
+    #[TestWith([ReturnsProvider::REASON], 'the same as its id')]
+    public function test_a_double_wins_over_a_dependency_that_the_provider_leaves_out(string $reason): void
+    {
+        $this->bootstrapModule(self::FIXTURE_DIR, ReturnsFacade::class, doubles: [ReturnsProvider::REASON => $reason]);
+
+        self::assertSame('price:1000 tax:2100 note:from the provider reason:' . $reason, (new ReturnsFacade())->refund('widget'));
+    }
+
+    /**
+     * Which module is used first, or a look at the double, changes nothing.
+     */
+    public function test_a_double_wins_after_the_test_read_it_from_the_container(): void
+    {
+        $this->bootstrapModule(self::FIXTURE_DIR, ReturnsFacade::class, doubles: [TaxRateInterface::class => ZeroTaxRate::class]);
+
+        self::assertInstanceOf(ZeroTaxRate::class, Gacela::get(TaxRateInterface::class));
+        self::assertSame('price:1000 tax:0 note:from the provider reason:none', (new ReturnsFacade())->refund('widget'));
+    }
+
+    public function test_a_double_wins_when_the_application_has_the_container_id_too(): void
+    {
+        $this->bootstrapModule(
+            self::FIXTURE_DIR,
+            ReturnsFacade::class,
+            doubles: [ReturnsProvider::NOTE => 'the double'],
+            configFn: static fn (GacelaConfig $config): GacelaConfig => $config->addLazy(
+                ReturnsProvider::NOTE,
+                static fn (): object => (object) ['from' => 'the application'],
+            ),
+        );
+
+        self::assertSame('price:1000 tax:2100 note:the double reason:none', (new ReturnsFacade())->refund('widget'));
+        self::assertSame('the double', Gacela::container()->get(ReturnsProvider::NOTE));
     }
 
     /**

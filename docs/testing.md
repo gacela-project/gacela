@@ -116,7 +116,9 @@ Two things happen.
 | an `AbstractFactory` / `AbstractConfig` / `AbstractProvider` instance | that pillar of the module its key's **Facade** names — the `swapModule*()` calls below |
 | any other object, keyed by a class or interface | a container binding, a lazy service, a binding scoped to the module's pillars, and a resolved-class override — the last is the path a neighbour Facade reached through `getProvidedDependency()` or `#[ServiceMap]` travels |
 | a `Closure` or a class-string, keyed by a class or interface | a container binding, a lazy service, and a binding scoped to the module's pillars |
-| anything but `null`, keyed by a **container id** | a replacement for that id wherever it is registered, including in the module's own Provider — which nothing written at application level can otherwise reach. A string, a number or a list is the value itself. The exact name of a class is built by the container; `static fn () => 'DateTime'` gives the string |
+| anything but `null`, keyed by a **container id** | a replacement for that id wherever it is registered. A string, a number or a list is the value itself. The exact name of a class is built by the container; `static fn () => 'DateTime'` gives the string |
+
+Whatever a module's Provider registers under the same key is replaced too, also when it builds the service itself (`#[Provides(BillingFacade::class)]` that returns `new BillingFacade()`), or registers `null` for an optional one. A double of a `factory()` service is called for each read, like the service. The exception is a contextual binding, `$container->when(...)->needs(...)->give(...)`: that class keeps what the Provider gives it.
 
 The third argument is a `GacelaConfig` closure, composed with the narrowing rather than replacing it, for a slice that still has to configure the application it is a slice of:
 

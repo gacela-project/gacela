@@ -55,6 +55,9 @@ final class ConfigFactory
 
     private ?PackageDiscovery $packageDiscovery = null;
 
+    /** False when there is no project file left to read. */
+    private GacelaConfigUsingGacelaPhpFileFactory|false|null $projectFile = null;
+
     /**
      * @param ?Closure(): string $cacheDirProvider where the resolved list of
      *                                             package config files is
@@ -97,21 +100,7 @@ final class ConfigFactory
 
         $fileIo = $this->createFileIo();
 
-        $gacelaPhpDefaultPath = $this->getGacelaPhpDefaultPath();
-
-        // `SetupGacela::fromFile()` lets a caller build the setup from this very
-        // file, and the base of the merge below is assembled from that setup --
-        // so everything it declares is already in. Reading it again as a
-        // separate source merges a second copy onto the first: two config items
-        // for one addAppConfig(), and a plugin declared once running twice,
-        // since a plugin is a class-string or a closure and has none of the
-        // identity a plugin *stack* deduplicates by.
-        $alreadyInTheBase = $this->setup instanceof SetupGacela
-            && $this->setup->wasBuiltFrom($gacelaPhpDefaultPath);
-
-        $projectFactory = !$alreadyInTheBase && $fileIo->existsFile($gacelaPhpDefaultPath)
-            ? new GacelaConfigUsingGacelaPhpFileFactory($gacelaPhpDefaultPath, $this->setup, $fileIo)
-            : null;
+        $projectFactory = $this->projectFile($fileIo) ?: null;
 
         // Read before anything is merged, and memoized there so the file is
         // still read exactly once: the discovery below runs arbitrary PHP from
@@ -169,6 +158,20 @@ final class ConfigFactory
     public function dimensions(): ConfigDimensions
     {
         return ConfigDimensions::fromEnvironment($this->setup->getConfigDimensions());
+    }
+
+    /**
+     * Answers before any package runs and before anything is merged, so the
+     * bootstrap can reset first and build the configuration once.
+     *
+     * @internal
+     */
+    public function projectAsksForAReset(): bool
+    {
+        $projectFile = $this->projectFile($this->createFileIo());
+
+        return $projectFile instanceof GacelaConfigUsingGacelaPhpFileFactory
+            && $projectFile->createSetup()?->shouldResetInMemoryCache() === true;
     }
 
     /**
@@ -242,6 +245,28 @@ final class ConfigFactory
             ...$fromBootstrap,
             ...($projectSetup?->getDontDiscover() ?? []),
         ], $deferCache);
+    }
+
+    private function projectFile(FileIoInterface $fileIo): GacelaConfigUsingGacelaPhpFileFactory|false
+    {
+        if ($this->projectFile !== null) {
+            return $this->projectFile;
+        }
+
+        $path = $this->getGacelaPhpDefaultPath();
+
+        // `SetupGacela::fromFile()` lets a caller build the setup from this very
+        // file, and the base of the merge is assembled from that setup -- so
+        // everything it declares is already in. Reading it again as a separate
+        // source merges a second copy onto the first: two config items for one
+        // addAppConfig(), and a plugin declared once running twice, since a
+        // plugin is a class-string or a closure and has none of the identity a
+        // plugin *stack* deduplicates by.
+        $alreadyInTheBase = $this->setup instanceof SetupGacela && $this->setup->wasBuiltFrom($path);
+
+        return $this->projectFile = !$alreadyInTheBase && $fileIo->existsFile($path)
+            ? new GacelaConfigUsingGacelaPhpFileFactory($path, $this->setup, $fileIo)
+            : false;
     }
 
     private function mergeFileCacheSettings(?SetupGacela $fileSetup): void

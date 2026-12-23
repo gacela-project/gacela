@@ -101,11 +101,14 @@ final class Gacela
 
         $config = self::createConfig($setup, $appRootDir);
 
-        // With a closure, `gacela.php` is merged into the setup only here, after
-        // the caches it may ask to reset were already in use: reset, then build
-        // again from the same closure. Memoized, so nothing is read twice
-        // unless the reset happens.
-        if (!$resetFirst && self::assemblesAReset($config)) {
+        if (!$resetFirst && $config->getFactory()->projectAsksForAReset()) {
+            // Read once: the config keeps what `gacela.php` declared.
+            self::resetCache();
+            Config::useInstance($config);
+        } elseif (!$resetFirst && self::assemblesAReset($config)) {
+            // A package or `gacela-{env}.php` asked. They are read during the
+            // merge, when the caches are already in use: reset, then build
+            // again from the same closure.
             self::resetCache();
             HealthCheckRegistry::reset();
             $config = self::createConfig(self::processConfigFnIntoSetup($configFn), $appRootDir);

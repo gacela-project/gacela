@@ -34,6 +34,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/CrossModuleCallRules.php';
         require_once __DIR__ . '/DeclaredModuleDependencyRules.php';
         require_once __DIR__ . '/ServiceMapMissingRules.php';
+        require_once __DIR__ . '/TraitRules.php';
 
         $registration->registerHooksFromClass(ServiceMapPseudoMethods::class);
         $registration->registerHooksFromClass(ProvidedDependencyReturnType::class);
@@ -41,6 +42,12 @@ final class Plugin implements PluginEntryPointInterface
 
         $this->registerCrossModule($registration, CrossModuleSettings::fromPluginConfig($config));
         $this->registerModuleRules($registration, ModuleRulesSettings::fromPluginConfig($config));
+
+        // Once for both, or a trait would be judged twice.
+        if (CrossModuleRules::isConfigured() || DeclaredModuleDependencyRules::isConfigured()) {
+            $registration->registerHooksFromClass(TraitRules::class);
+        }
+
         $this->registerServiceMapMissing($registration, $config);
     }
 

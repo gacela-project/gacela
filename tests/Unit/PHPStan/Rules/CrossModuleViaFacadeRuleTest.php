@@ -42,6 +42,22 @@ final class CrossModuleViaFacadeRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * PHPStan hands a class over without the body of its traits, so a `new`
+     * moved into a trait was no longer reported.
+     */
+    public function test_a_reference_written_in_a_trait_is_reported_as_the_trait(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/Fixture/CrossModule/User/NamesInATrait.php', __DIR__ . '/Fixture/CrossModule/User/UsesATraitFactory.php'],
+            [[
+                sprintf('Class %1$s\User\NamesInATrait references %1$s\Shop\Domain\ShopService from another module (%1$s\Shop). Cross-module access must go through a Facade.', self::ROOT),
+                9,
+                $this->expectedTip(self::ROOT . '\\Shop'),
+            ]],
+        );
+    }
+
     public function test_a_separator_only_root_fails_when_phpstan_builds_the_rule(): void
     {
         $this->expectException(InvalidArgumentException::class);

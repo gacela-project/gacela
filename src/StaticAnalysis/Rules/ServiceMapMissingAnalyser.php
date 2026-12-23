@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\StaticAnalysis\Rules;
 
+use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use Gacela\StaticAnalysis\AnalysedClassInterface;
 use Gacela\StaticAnalysis\ClassAnalyserInterface;
@@ -11,18 +12,24 @@ use Gacela\StaticAnalysis\ResolvedName;
 use Gacela\StaticAnalysis\ShortName;
 use Gacela\StaticAnalysis\Violation;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\TraitUse;
 
+use function array_filter;
+use function array_keys;
 use function in_array;
 use function ltrim;
 use function preg_match;
 use function preg_match_all;
 use function sprintf;
 
+use function strcasecmp;
 use function strtolower;
 
 use const PREG_SET_ORDER;
@@ -65,8 +72,6 @@ use const PREG_SET_ORDER;
  */
 final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
 {
-    private const ATTRIBUTE = 'ServiceMap';
-
     /** One class name, optionally qualified, and nothing else. */
     private const CLASS_NAME = '#^\\\\?[A-Za-z_\\x80-\\xff][A-Za-z0-9_\\x80-\\xff]*(?:\\\\[A-Za-z_\\x80-\\xff][A-Za-z0-9_\\x80-\\xff]*)*$#';
 
@@ -136,10 +141,11 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
         // match in an empty string, so the loop below is already the answer.
         $docBlock = $node->getDocComment()?->getText() ?? '';
 
-        $declared = $this->accessorsDeclaredByAttribute($node);
+        $documented = $this->accessorsDocumented($docBlock);
+        $declared = $this->accessorsDeclaredByAttribute($node, $documented);
         $missing = [];
 
-        foreach ($this->accessorsDocumented($docBlock) as $method => $type) {
+        foreach ($documented as $method => $type) {
             if (in_array($method, $declared, true)) {
                 continue;
             }
@@ -218,23 +224,31 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
      * Attributes are read off this class only, never its parents -- which is
      * what the runtime does, because PHP does not inherit attributes.
      *
+     * @param array<string, string> $documented method name => type as written
+     *
      * @return list<string>
      */
-    private function accessorsDeclaredByAttribute(ClassLike $node): array
+    private function accessorsDeclaredByAttribute(ClassLike $node, array $documented): array
     {
         $declared = [];
 
         foreach ($node->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                if (ShortName::of(ResolvedName::of($attribute->name)) !== self::ATTRIBUTE) {
+                // The resolved name, not the short one: another `ServiceMap` declares
+                // nothing the runtime reads.
+                if (strcasecmp(ResolvedName::of($attribute->name), ServiceMap::class) !== 0) {
                     continue;
                 }
 
-                $method = $this->methodArgument($attribute->args);
-
-                if ($method !== null) {
-                    $declared[] = $method;
+                $argument = $this->argument($attribute->args, 'method', 0);
+                if (!$argument instanceof Expr) {
+                    continue;
                 }
+
+                $method = $this->stringValue($argument, $node);
+                $declared = $method !== null
+                    ? [...$declared, $method]
+                    : [...$declared, ...$this->accessorsThatCouldBe($attribute->args, $documented)];
             }
         }
 
@@ -242,26 +256,97 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * `method` is the attribute's first parameter, so both spellings reach it:
-     * `#[ServiceMap('getFacade', X::class)]` and
-     * `#[ServiceMap(method: 'getFacade', className: X::class)]`.
+     * An attribute can write the name in a way this does not read, such as a
+     * constant of an interface. It then declares one of the accessors that
+     * return its class, or any of them when none does: declaring one twice is
+     * worse than not reporting it.
+     *
+     * @param list<Arg>             $args
+     * @param array<string, string> $documented method name => type as written
+     *
+     * @return list<string>
+     */
+    private function accessorsThatCouldBe(array $args, array $documented): array
+    {
+        $className = $this->argument($args, 'className', 1);
+        if (!$className instanceof ClassConstFetch || !$className->class instanceof Name) {
+            return array_keys($documented);
+        }
+
+        $shortName = ShortName::of(ResolvedName::of($className->class));
+        $sameType = array_filter(
+            $documented,
+            static fn (string $type): bool => strcasecmp(ShortName::of($type), $shortName) === 0,
+        );
+
+        return array_keys($sameType === [] ? $documented : $sameType);
+    }
+
+    /**
+     * Both spellings reach an argument: `#[ServiceMap('getFacade', X::class)]`
+     * and `#[ServiceMap(method: 'getFacade', className: X::class)]`.
      *
      * @param list<Arg> $args
      */
-    private function methodArgument(array $args): ?string
+    private function argument(array $args, string $name, int $index): ?Expr
     {
         foreach ($args as $position => $arg) {
-            // Named, it is whichever argument says `method:` -- which need not
-            // be written first. Unnamed, it is the first one, and only that one.
-            $isMethod = $arg->name instanceof Identifier
-                ? $arg->name->toString() === 'method'
-                : $position === 0;
+            // Named, it is whichever argument says so -- which need not be
+            // written in order. Unnamed, only its position tells.
+            $isWanted = $arg->name instanceof Identifier
+                ? $arg->name->toString() === $name
+                : $position === $index;
 
-            if ($isMethod && $arg->value instanceof String_) {
-                return $arg->value->value;
+            if ($isWanted) {
+                return $arg->value;
             }
         }
 
         return null;
+    }
+
+    /**
+     * A literal, or a constant of this class that holds one:
+     * `method: self::ACCESSOR`.
+     */
+    private function stringValue(Expr $value, ClassLike $node): ?string
+    {
+        if ($value instanceof String_) {
+            return $value->value;
+        }
+
+        if (!$value instanceof ClassConstFetch
+            || !$value->class instanceof Name
+            || !$value->name instanceof Identifier
+            || !$this->names($value->class, $node)
+        ) {
+            return null;
+        }
+
+        foreach ($node->getConstants() as $constants) {
+            foreach ($constants->consts as $constant) {
+                if ($constant->name->toString() === $value->name->toString() && $constant->value instanceof String_) {
+                    return $constant->value->value;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function names(Name $name, ClassLike $node): bool
+    {
+        if (in_array(strtolower($name->toString()), ['self', 'static'], true)) {
+            return true;
+        }
+
+        // php-parser fills the property. Psalm's own resolver leaves it unset,
+        // where a plain read is an error, and writes the attribute.
+        return $this->isSameClass($name, $node->namespacedName ?? $node->getAttribute('namespacedName'));
+    }
+
+    private function isSameClass(Name $name, mixed $own): bool
+    {
+        return $own instanceof Name && strcasecmp(ResolvedName::of($name), $own->toString()) === 0;
     }
 }

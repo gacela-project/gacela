@@ -68,7 +68,7 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
         }
 
         ReportedIssues::report(
-            self::violationsFor($expr, $callingClass, $source->getNodeTypeProvider()),
+            self::violationsFor($expr, $callingClass, $source->getNodeTypeProvider(), $event->getContext()->self),
             $expr,
             $source,
         );
@@ -80,15 +80,19 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
      * What the rule finds, apart from the reporting -- see
      * {@see ClassRules::violationsIn()} for why the two are split.
      *
+     * @param string|null $self the class `$this` stands for, which in a trait is
+     *                          the one that uses it and not the calling class
+     *
      * @return list<Violation>
      */
     public static function violationsFor(
         MethodCall|NullsafeMethodCall $expr,
         string $callingClass,
         NodeTypeProvider $types,
+        ?string $self = null,
     ): array {
-        return self::$analyser instanceof \Gacela\StaticAnalysis\Rules\CrossModuleMethodCallAnalyser
-            ? self::$analyser->analyse($callingClass, self::receiverClasses($expr, $types))
+        return self::$analyser instanceof CrossModuleMethodCallAnalyser
+            ? self::$analyser->analyse($callingClass, self::receiverClasses($expr, $types), $self)
             : [];
     }
 

@@ -77,6 +77,7 @@ final class MakeModuleCommandTest extends TestCase
 > Path 'data/TestModule/{$fileName}Config.php' created successfully
 > Path 'data/TestModule/{$fileName}Provider.php' created successfully
 Module 'TestModule' created successfully
+Composer cannot load Psr4CodeGeneratorData\TestModule\\{$fileName}Facade yet. Run: composer dump-autoload
 OUT;
 
         if (strcasecmp(substr(PHP_OS, 0, 3), 'WIN') === 0) {
@@ -355,6 +356,7 @@ OUT;
 > Path 'data/MinimalModule/MinimalModuleFacade.php' created successfully
 > Path 'data/MinimalModule/MinimalModuleFactory.php' created successfully
 Module 'MinimalModule' created successfully
+Composer cannot load Psr4CodeGeneratorData\MinimalModule\MinimalModuleFacade yet. Run: composer dump-autoload
 OUT;
 
         if (strcasecmp(substr(PHP_OS, 0, 3), 'WIN') === 0) {

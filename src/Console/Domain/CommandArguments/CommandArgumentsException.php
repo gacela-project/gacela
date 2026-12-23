@@ -12,18 +12,21 @@ use function str_replace;
 use function strcasecmp;
 use function strlen;
 use function strncasecmp;
+use function strpos;
 use function substr;
 
 final class CommandArgumentsException extends RuntimeException
 {
-    public static function noAutoloadFound(): self
+    public static function noPsr4Mapping(string $desiredNamespace): self
     {
-        return new self('No autoload found in your composer.json');
-    }
+        $separator = strpos($desiredNamespace, '/');
 
-    public static function noAutoloadPsr4Found(): self
-    {
-        return new self('No autoload psr-4 match found in your composer.json');
+        return new self(sprintf(
+            "composer.json maps no namespace to a directory, so there is nowhere to write %s. Add this to it, then run `composer dump-autoload`:\n\n"
+            . '  "autoload": { "psr-4": { "%s\\\\": "src/" } }',
+            $desiredNamespace,
+            $separator === false ? 'App' : substr($desiredNamespace, 0, $separator),
+        ));
     }
 
     /**

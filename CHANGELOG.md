@@ -4,10 +4,12 @@
 
 ### Added
 
+- `make:module` and `make:file` say to run `composer dump-autoload` when Composer cannot load the new class yet
 - `debug:provides` suggests the closest ids for one it cannot find, and Tab completes them
 
 ### Fixed
 
+- `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`

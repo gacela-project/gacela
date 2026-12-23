@@ -121,6 +121,7 @@ final class MakeFileCommand extends Command
             return self::SUCCESS;
         }
 
+        $absolutePath = '';
         foreach ($filenames as $filename) {
             $absolutePath = $this->getFacade()->generateFileContent(
                 $commandArguments,
@@ -129,6 +130,8 @@ final class MakeFileCommand extends Command
             );
             $output->writeln(sprintf("> Path '%s' created successfully", $absolutePath));
         }
+
+        ConsoleSection::autoloadHint($output, $commandArguments->namespace(), $absolutePath);
 
         return self::SUCCESS;
     }

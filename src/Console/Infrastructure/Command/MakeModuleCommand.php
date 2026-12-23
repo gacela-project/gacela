@@ -127,6 +127,7 @@ final class MakeModuleCommand extends Command
             return self::SUCCESS;
         }
 
+        $facadePath = null;
         foreach ($files as [$filename, $subDirectory]) {
             $fullPath = match ($template) {
                 'service' => $this->getFacade()->generateServiceFileContent($commandArguments, $filename, $shortName, $subDirectory),
@@ -135,9 +136,11 @@ final class MakeModuleCommand extends Command
             };
 
             $output->writeln(sprintf("> Path '%s' created successfully", $fullPath));
+            $facadePath ??= $fullPath;
         }
 
         $output->writeln(sprintf("Module '%s' created successfully", $commandArguments->basename()));
+        ConsoleSection::autoloadHint($output, $commandArguments->namespace(), (string) $facadePath);
 
         return self::SUCCESS;
     }

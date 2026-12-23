@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Console\CacheWarm;
 
+use Gacela\Console\Application\CacheWarm\CacheManager;
 use Gacela\Console\Infrastructure\Command\CacheWarmCommand;
+use Gacela\Console\Infrastructure\ConsoleBootstrap;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Cache\FileCache;
 use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
@@ -20,6 +22,7 @@ use GacelaTest\Fixtures\ReadOnlyDirTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\Console\Tester\CommandTester;
 
 use function bin2hex;
@@ -286,6 +289,45 @@ final class CacheWarmCommandTest extends TestCase
 
         self::assertStringContainsString('Cleared existing cache', $output);
         self::assertStringContainsString('Cache warming complete!', $output);
+    }
+
+    /**
+     * @param array<string, bool> $options
+     */
+    #[DataProvider('repeatedClearRuns')]
+    public function test_cache_warm_with_clear_writes_the_class_names_on_every_run(string $modulePath, array $options): void
+    {
+        for ($run = 1; $run <= 3; ++$run) {
+            // Like the binary: the console resolves its own classes, and so reads
+            // the file of the previous run, before the command removes it.
+            Gacela::bootstrap(__DIR__, static function (GacelaConfig $config) use ($modulePath): void {
+                $config->resetInMemoryCache();
+                $config->enableFileCache(__DIR__ . '/cache');
+                $config->setAppModulePaths([$modulePath]);
+            });
+            $cacheFile = (new CacheManager())->getCacheFilePath();
+            $console = new ConsoleBootstrap();
+            $console->setAutoExit(false);
+            $command = new ApplicationTester($console);
+
+            self::assertSame(Command::SUCCESS, $command->run(['cache:warm', '--clear' => true, ...$options]), 'run ' . $run . $command->getDisplay());
+            self::assertFileExists($cacheFile, 'run ' . $run);
+        }
+
+        unlink($cacheFile);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, bool>}>
+     */
+    public static function repeatedClearRuns(): iterable
+    {
+        $withoutModules = dirname(__DIR__, 3) . '/Fixtures';
+
+        yield 'modules' => [__DIR__ . '/TestModule', []];
+        yield 'modules with attributes' => [__DIR__ . '/TestModule', ['--attributes' => true]];
+        yield 'no modules' => [$withoutModules, []];
+        yield 'no modules with attributes' => [$withoutModules, ['--attributes' => true]];
     }
 
     public function test_cache_warm_finds_test_modules(): void

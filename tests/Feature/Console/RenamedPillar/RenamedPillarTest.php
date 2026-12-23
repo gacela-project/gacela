@@ -7,6 +7,7 @@ namespace GacelaTest\Feature\Console\RenamedPillar;
 use Composer\Autoload\ClassLoader;
 use Gacela\Console\Infrastructure\Command\DebugModuleCommand;
 use Gacela\Console\Infrastructure\Command\DebugModulesCommand;
+use Gacela\Console\Infrastructure\Command\DoctorCommand;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Gacela;
 use GacelaTest\Feature\Util\DirectoryUtil;
@@ -35,6 +36,9 @@ final class RenamedPillarTest extends TestCase
 
     private ClassLoader $loader;
 
+    /** The name that the configuration still has for an event that was renamed. */
+    private string $eventClass = '';
+
     /** @var array<string, int> how often the loader was asked for each file */
     private array $asked = [];
 
@@ -46,15 +50,15 @@ final class RenamedPillarTest extends TestCase
         mkdir($directory, 0o777, true);
         file_put_contents($directory . 'ShopFacade.php', sprintf('<?php namespace %s\Shop; final class ShopFacade extends \Gacela\Framework\AbstractFacade {}', $namespace));
         file_put_contents($directory . 'ShopFactory.php', sprintf('<?php namespace %s\Shop; final class StoreFactory extends \Gacela\Framework\AbstractFactory {}', $namespace));
+        file_put_contents($directory . 'OrderEvent.php', sprintf('<?php namespace %s\Shop; abstract class OrderPlaced implements \Gacela\Framework\Event\GacelaEventInterface {}', $namespace));
 
         $this->loader = $this->loaderThatAnswersOnce();
         $this->loader->addPsr4($namespace . '\\', $this->root);
         $this->loader->register();
 
-        Gacela::bootstrap($this->root, static function (GacelaConfig $config): void {
-            $config->resetInMemoryCache();
-            $config->setFileCache(false);
-        });
+        $this->eventClass = $namespace . '\Shop\OrderEvent';
+
+        $this->bootstrap();
     }
 
     protected function tearDown(): void
@@ -77,6 +81,44 @@ final class RenamedPillarTest extends TestCase
         self::assertSame(0, $tester->execute($input));
         self::assertStringContainsString('ShopFacade', $tester->getDisplay());
         self::assertSame(1, $this->asked['ShopFactory.php'] ?? 0);
+    }
+
+    /**
+     * As two tests of one class do, each with its own bootstrap.
+     */
+    public function test_the_next_search_after_a_reset_does_not_run_it_again(): void
+    {
+        (new CommandTester(new DebugModulesCommand()))->execute([]);
+        $this->bootstrap();
+
+        (new CommandTester(new DebugModulesCommand()))->execute([]);
+
+        self::assertSame(1, $this->asked['ShopFactory.php'] ?? 0);
+    }
+
+    /**
+     * The search for events runs the file, and then a check asks for the name
+     * that the configuration has.
+     */
+    public function test_doctor_names_a_listener_of_an_event_that_was_renamed(): void
+    {
+        $tester = new CommandTester(new DoctorCommand());
+
+        $tester->execute([]);
+
+        self::assertStringContainsString($this->eventClass, $tester->getDisplay());
+        self::assertStringContainsString('names no class or interface', $tester->getDisplay());
+        self::assertSame(1, $this->asked['OrderEvent.php'] ?? 0);
+    }
+
+    private function bootstrap(): void
+    {
+        Gacela::bootstrap($this->root, function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->setFileCache(false);
+            $config->registerSpecificListener($this->eventClass, static function (): void {
+            });
+        });
     }
 
     private function loaderThatAnswersOnce(): ClassLoader

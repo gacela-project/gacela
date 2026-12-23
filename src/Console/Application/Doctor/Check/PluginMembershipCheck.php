@@ -7,6 +7,7 @@ namespace Gacela\Console\Application\Doctor\Check;
 use Closure;
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\Plugins\Membership\ListenerMember;
 use Gacela\Framework\Plugins\Membership\Members;
 use Gacela\Framework\Plugins\Membership\PluginMember;
@@ -19,7 +20,6 @@ use function array_map;
 use function class_exists;
 use function count;
 use function in_array;
-use function interface_exists;
 use function is_a;
 use function sprintf;
 
@@ -158,7 +158,7 @@ final class PluginMembershipCheck implements HealthCheck
     private function listenerProblemWith(ListenerMember $member): ?string
     {
         $listener = sprintf('%s::%s()', $member->class, $member->method);
-        if (!class_exists($member->event) && !interface_exists($member->event, false)) {
+        if (!ScannedClass::exists($member->event)) {
             return sprintf('%s — #[AsListener] listens to "%s", and no such class or interface exists', $listener, $member->event);
         }
 

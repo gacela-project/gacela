@@ -111,12 +111,12 @@ final class AllAppModulesFinder
         }
 
         try {
-            // Through the memory of the resolver, under the name it uses. It asks
-            // for the pillars of a module next, and a second question would run
-            // a file without the class a second time.
-            if (!(new ClassValidator())->isClassNameValid('\\' . $fullyQualifiedClassName)
-                || !class_exists($fullyQualifiedClassName, false)
-            ) {
+            if (!class_exists($fullyQualifiedClassName)) {
+                // The resolver asks for the pillars of the module next.
+                if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
+                    ClassValidator::rememberFileWithoutClass($fullyQualifiedClassName);
+                }
+
                 return null;
             }
         } catch (Throwable $throwable) {

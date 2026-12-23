@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Gacela\Console\Application\IdeMeta;
 
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Console\Domain\IdeMeta\ProvidedDependencyMap;
 use Gacela\Framework\Attribute\ProvidesScanner;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
 
-use function class_exists;
 use function count;
-use function interface_exists;
 
 /**
  * Reads the type of every string-keyed service an application provides.
@@ -82,11 +81,7 @@ final class IdeMetadataScanner
             // renderer always writes, the same way both analysers answer it.
             // Writing the #[Provides] return type over it would replace the
             // declared contract with today's implementation of it.
-            if (class_exists($id)) {
-                continue;
-            }
-
-            if (interface_exists($id, false)) {
+            if (ScannedClass::exists($id)) {
                 continue;
             }
 
@@ -121,7 +116,7 @@ final class IdeMetadataScanner
 
         $name = $this->resolveRelativeType($returnType->getName(), $method->getDeclaringClass());
 
-        return class_exists($name) || interface_exists($name, false) ? $name : null;
+        return ScannedClass::exists($name) ? $name : null;
     }
 
     /**

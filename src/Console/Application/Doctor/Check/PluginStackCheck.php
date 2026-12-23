@@ -6,9 +6,9 @@ namespace Gacela\Console\Application\Doctor\Check;
 
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 
 use function class_exists;
-use function interface_exists;
 use function is_a;
 use function sprintf;
 
@@ -83,11 +83,11 @@ final class PluginStackCheck implements HealthCheck
      */
     private function problemWith(string $plugin, string $contract): ?string
     {
-        if (!class_exists($plugin)) {
+        if (!ScannedClass::exists($plugin) || !class_exists($plugin, false)) {
             return sprintf('%s — registered in the "%s" stack, and no such class exists', $plugin, $contract);
         }
 
-        if (!interface_exists($contract) && !class_exists($contract, false)) {
+        if (!ScannedClass::exists($contract)) {
             return sprintf('%s — the "%s" stack names a contract that does not exist', $plugin, $contract);
         }
 

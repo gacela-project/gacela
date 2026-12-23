@@ -9,7 +9,7 @@ use Gacela\Console\Application\Debug\ConstructorInspector;
 use Gacela\Console\Application\Debug\ParameterInspection;
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\AllAppModules\AppModule;
-use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use ReflectionClass;
@@ -23,7 +23,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 use function array_map;
-use function class_exists;
 use function count;
 use function json_encode;
 use function sprintf;
@@ -389,8 +388,7 @@ final class DebugModulesCommand extends Command
 
         $candidate = substr($facadeClass, 0, -strlen('Facade')) . $suffix;
 
-        // The resolver was here before, and remembers a file without the class.
-        return (new ClassValidator())->isClassNameValid('\\' . $candidate) && class_exists($candidate, false) ? $candidate : null;
+        return ScannedClass::exists($candidate) && class_exists($candidate, false) ? $candidate : null;
     }
 
     private function writeHeader(OutputInterface $output, string $filter): void

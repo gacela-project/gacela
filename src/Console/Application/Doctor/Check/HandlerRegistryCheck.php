@@ -6,10 +6,10 @@ namespace Gacela\Console\Application\Doctor\Check;
 
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\Container\Container;
 
 use function class_exists;
-use function interface_exists;
 use function is_a;
 use function sprintf;
 
@@ -90,11 +90,11 @@ final class HandlerRegistryCheck implements HealthCheck
      */
     private function problemWith(string $handler, string $contract, string|int $key): ?string
     {
-        if (!class_exists($handler)) {
+        if (!ScannedClass::exists($handler) || !class_exists($handler, false)) {
             return sprintf('%s — registered as "%s" in the "%s" registry, and no such class exists', $handler, $key, $contract);
         }
 
-        if (!interface_exists($contract) && !class_exists($contract, false)) {
+        if (!ScannedClass::exists($contract)) {
             return sprintf('%s — the "%s" registry names a contract that does not exist', $handler, $contract);
         }
 

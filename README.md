@@ -34,6 +34,7 @@ Each module is built from four pillars — only the first two are required:
 
 ```bash
 composer require gacela-project/gacela
+composer require symfony/console   # for the vendor/bin/gacela commands
 ```
 
 Requires PHP 8.3+. Coming from 1.x? See [UPGRADE.md](UPGRADE.md).

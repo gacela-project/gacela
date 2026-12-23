@@ -5,6 +5,8 @@
 ### Fixed
 
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+- `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
+- `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
 
 ## [2.9.0](https://github.com/gacela-project/gacela/compare/2.8.0...2.9.0) - 2026-12-22
 

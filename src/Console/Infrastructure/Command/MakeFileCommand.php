@@ -82,8 +82,21 @@ final class MakeFileCommand extends Command
             return self::FAILURE;
         }
 
-        $commandArguments = $this->getFacade()->parseArguments($path);
         $shortName = $input->getOption('short-name') === true;
+        $clash = ModulePath::clashWithABaseClass($path, $shortName, $filenames);
+        if ($clash !== null) {
+            $output->writeln(sprintf(
+                '<error>"%s" cannot be a module: its %s would extend Gacela\'s %s.</error>',
+                $path,
+                $clash,
+                $clash,
+            ));
+            $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
+
+            return self::FAILURE;
+        }
+
+        $commandArguments = $this->getFacade()->parseArguments($path);
 
         $files = array_map(static fn (string $filename): array => [$filename, ''], $filenames);
 

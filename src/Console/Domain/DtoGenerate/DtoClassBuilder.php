@@ -58,8 +58,12 @@ final class DtoClassBuilder
             $parts[] = '';
         }
 
-        $parts[] = 'use ' . PublicApi::class . ';';
-        $parts[] = 'use ' . MissingDtoPropertyException::class . ';';
+        foreach ([PublicApi::class, MissingDtoPropertyException::class] as $import) {
+            if ($this->referenceTo($import, $shortName) === $this->shortNameOf($import)) {
+                $parts[] = 'use ' . $import . ';';
+            }
+        }
+
         $parts[] = '';
         $parts[] = '/**';
         $parts[] = ' * ' . self::GENERATED_MARKER . '. Do not edit -- regenerate it.';
@@ -70,7 +74,7 @@ final class DtoClassBuilder
         // Below the docblock, never above it: an attribute in front of a doc
         // comment leaves the comment attached to nothing, and the header saying
         // not to edit the file is the first thing a reader needs.
-        $parts[] = '#[PublicApi]';
+        $parts[] = '#[' . $this->referenceTo(PublicApi::class, $shortName) . ']';
         $parts[] = 'final class ' . $shortName;
         $parts[] = '{';
         $parts[] = $this->constructor($properties);
@@ -79,7 +83,7 @@ final class DtoClassBuilder
 
         foreach ($properties as $property => $type) {
             $parts[] = '';
-            $parts[] = $this->getter($property, $type);
+            $parts[] = $this->getter($property, $type, $this->referenceTo(MissingDtoPropertyException::class, $shortName));
             $parts[] = '';
             $parts[] = $this->wither($property, $type, $properties);
         }
@@ -137,7 +141,7 @@ final class DtoClassBuilder
             . '    }';
     }
 
-    private function getter(string $property, DtoType $type): string
+    private function getter(string $property, DtoType $type, string $exception): string
     {
         $method = 'get' . ucfirst($property);
         $doc = $type->description === ''
@@ -159,11 +163,12 @@ final class DtoClassBuilder
         // null somewhere else.
         return $doc . sprintf(
             "    public function %s(): %s\n    {\n        if (\$this->%s === null) {\n"
-            . "            throw MissingDtoPropertyException::forProperty(self::class, '%s');\n"
+            . "            throw %s::forProperty(self::class, '%s');\n"
             . "        }\n\n        return \$this->%s;\n    }",
             $method,
             $type->phpType(),
             $property,
+            $exception,
             $property,
             $property,
         );
@@ -215,6 +220,17 @@ final class DtoClassBuilder
             . implode("\n\n", $lines) . "\n\n"
             . "        return \$data;\n"
             . '    }';
+    }
+
+    /**
+     * The short name, unless the shape itself has it: a class cannot share the
+     * name of an import in its own file.
+     */
+    private function referenceTo(string $className, string $shapeShortName): string
+    {
+        $shortName = $this->shortNameOf($className);
+
+        return strcasecmp($shortName, $shapeShortName) === 0 ? '\\' . $className : $shortName;
     }
 
     private function namespaceOf(string $className): string

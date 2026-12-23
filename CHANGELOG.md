@@ -22,6 +22,9 @@
 - A second bootstrap in one process finds config files added since the first
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
+- `migrate:service-map` writes files that load. It broke a file with another class named `ServiceMap`, or with `namespace App` and `{` on separate lines, and in a file without a namespace it wrote an attribute that nobody reads. It also adds no second attribute when `method` is a constant of the class
+- `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, and then every command that looks for modules stopped
+- `dto:generate` writes a class that loads when the shape is named `PublicApi` or `MissingDtoPropertyException`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
 - `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a file with a braced namespace (`namespace App { ... }`). They saw none, so a forbidden dependency passed the check

@@ -44,10 +44,16 @@ final class ParseSource
      *
      * The difference is not cosmetic: reading `toString()` on this tree gives
      * `InvoiceRepository` for an imported class, which belongs to no module.
+     * The name of the class itself is an attribute too, and php-parser's
+     * property for it stays unset, so a plain read of it is an error.
      */
     public static function classInWithNameAttributes(string $php): ClassLike
     {
-        return self::classInStatements(self::resolveNames(self::parse($php), replaceNodes: false));
+        $class = self::classInStatements(self::resolveNames(self::parse($php), replaceNodes: false));
+        $class->setAttribute('namespacedName', $class->namespacedName);
+        unset($class->namespacedName);
+
+        return $class;
     }
 
     public static function methodIn(string $php, string $methodName): ClassMethod

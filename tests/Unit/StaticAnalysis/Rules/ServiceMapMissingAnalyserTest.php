@@ -529,6 +529,83 @@ final class ServiceMapMissingAnalyserTest extends TestCase
     }
 
     /**
+     * The runtime reads Gacela's attribute and no other of that name.
+     */
+    public function test_another_attribute_named_service_map_declares_nothing(): void
+    {
+        $source = '<?php namespace App\Wallet; use App\Maps\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade() */'
+            . " #[ServiceMap(method: 'getFacade', className: WalletFacade::class)]"
+            . ' final class WalletCommand { use ServiceResolverAwareTrait; }';
+        $analyser = new ServiceMapMissingAnalyser();
+        $class = new FakeAnalysedClass('App\Wallet\WalletCommand');
+
+        foreach ([ParseSource::classInAsPhpStanResolves($source), ParseSource::classInWithNameAttributes($source)] as $node) {
+            self::assertCount(1, $analyser->analyse($node, $class));
+        }
+    }
+
+    /**
+     * A name the analysis cannot read can be any accessor, so nothing is
+     * reported: following the report would declare one twice.
+     */
+    #[DataProvider('constantMethodNames')]
+    public function test_the_method_name_can_be_a_constant_of_the_class(string $reference, int $violations): void
+    {
+        self::assertCount($violations, $this->analyse(
+            '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade() */'
+            . sprintf(' #[ServiceMap(method: %s, className: WalletFacade::class)]', $reference)
+            . " final class WalletCommand { use ServiceResolverAwareTrait; const OTHER = 'getOther', FACADE = 'getFacade'; const INDIRECT = self::FACADE; }",
+        ));
+    }
+
+    /**
+     * The attribute covers one accessor, the one that returns its class.
+     */
+    public function test_an_unreadable_name_hides_only_the_accessor_that_returns_its_class(): void
+    {
+        $source = '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade()' . "\n" . ' * @method WalletFactory getFactory() */'
+            . ' #[ServiceMap(method: Names::FACADE, className: %s)]'
+            . ' final class WalletCommand { use ServiceResolverAwareTrait; }';
+        $analyser = new ServiceMapMissingAnalyser();
+
+        foreach ([ParseSource::classInAsPhpStanResolves(...), ParseSource::classInWithNameAttributes(...)] as $parse) {
+            self::assertSame(['getFactory' => 'WalletFactory'], $analyser->missingAccessors($parse(sprintf($source, 'WalletFacade::class'))));
+            self::assertSame([], $analyser->missingAccessors($parse(sprintf($source, 'Other::class'))));
+            self::assertSame([], $analyser->missingAccessors($parse(sprintf($source, "'App\\Wallet\\WalletFacade'"))));
+        }
+    }
+
+    public function test_the_class_can_name_itself_to_reach_its_constant(): void
+    {
+        $source = '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade()' . "\n" . ' * @method WalletFactory getFactory() */'
+            . ' #[ServiceMap(method: WalletCommand::FACADE, className: WalletFacade::class)]'
+            . " final class WalletCommand { use ServiceResolverAwareTrait; const FACADE = 'getFacade'; }";
+
+        foreach ([ParseSource::classInAsPhpStanResolves($source), ParseSource::classInWithNameAttributes($source)] as $node) {
+            self::assertSame(['getFactory' => 'WalletFactory'], (new ServiceMapMissingAnalyser())->missingAccessors($node));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function constantMethodNames(): iterable
+    {
+        yield 'self' => ['self::FACADE', 0];
+        yield 'static, in capitals' => ['STATIC::FACADE', 0];
+        yield 'a constant that names another method' => ['self::OTHER', 1];
+        yield 'a constant that holds another constant' => ['self::INDIRECT', 0];
+        yield 'a global constant' => ['FACADE', 0];
+        yield 'a concatenation' => ["'get' . 'Facade'", 0];
+        yield 'a constant of another class' => ['Names::FACADE', 0];
+        yield 'an inherited constant' => ['self::INHERITED', 0];
+    }
+
+    /**
      * @return list<Violation>
      */
     private function analyse(string $php): array

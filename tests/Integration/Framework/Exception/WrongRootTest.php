@@ -15,7 +15,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-use function array_map;
 use function bin2hex;
 use function chdir;
 use function dirname;
@@ -120,14 +119,15 @@ final class WrongRootTest extends TestCase
             <<<'PHP'
                 <?php
                 require %s;
+                ini_set('open_basedir', %s);
                 set_error_handler(static fn (int $level, string $message): never => throw new ErrorException($message));
                 echo '[', Gacela\Framework\Exception\ErrorSuggestionHelper::configFileElsewhere(__DIR__), ']';
                 PHP,
             var_export(realpath(__DIR__ . '/../../../../vendor') . '/autoload.php', true),
+            var_export(implode(PATH_SEPARATOR, [realpath(__DIR__ . '/../../../..'), realpath(dirname($script))]), true),
         ));
-        $allowed = implode(PATH_SEPARATOR, [realpath(__DIR__ . '/../../../..'), realpath(dirname($script))]);
 
-        exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-d', 'open_basedir=' . $allowed, $script])) . ' 2>&1', $output);
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1', $output);
 
         self::assertSame('[]', implode("\n", $output));
     }

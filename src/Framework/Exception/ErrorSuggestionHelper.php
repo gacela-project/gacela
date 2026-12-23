@@ -113,12 +113,12 @@ final class ErrorSuggestionHelper
      */
     public static function configFileElsewhere(string $rootDir): string
     {
-        $directory = $rootDir === '' ? false : realpath($rootDir);
-        if ($directory === false || is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {
-            return '';
-        }
-
         try {
+            $directory = $rootDir === '' ? false : @realpath($rootDir);
+            if ($directory === false || @is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {
+                return '';
+            }
+
             for ($level = 0; $level < self::DIRECTORIES_ABOVE_THE_ROOT; ++$level) {
                 $directory = dirname($directory);
                 if (@is_file($directory . DIRECTORY_SEPARATOR . 'gacela.php')) {

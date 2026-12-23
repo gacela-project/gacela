@@ -368,9 +368,7 @@ final class Container implements ContainerInterface
         $isPlainValue = isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance);
         $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
 
-        foreach ($this->ownExtensions[$id] ?? [] as $extension) {
-            $this->inner->extend($id, $extension);
-        }
+        $this->applyOwnExtensions($id);
     }
 
     public function remove(string $id): void
@@ -623,7 +621,7 @@ final class Container implements ContainerInterface
      */
     public function load(array $definitions, ?callable $onRegistered = null): array
     {
-        return $this->inner->load($definitions, $onRegistered);
+        return $this->extendLoaded($this->inner->load($definitions, $onRegistered));
     }
 
     /**
@@ -647,7 +645,7 @@ final class Container implements ContainerInterface
      */
     public function loadFile(string $file, ?callable $onRegistered = null): array
     {
-        return $this->inner->loadFile($file, $onRegistered);
+        return $this->extendLoaded($this->inner->loadFile($file, $onRegistered));
     }
 
     /**
@@ -862,6 +860,39 @@ final class Container implements ContainerInterface
     private function publicIdOf(string $id): string
     {
         return str_starts_with($id, self::PLUGIN_STACK_PREFIX) ? substr($id, strlen(self::PLUGIN_STACK_PREFIX)) : $id;
+    }
+
+    private function applyOwnExtensions(string $id): void
+    {
+        foreach ($this->ownExtensions[$id] ?? [] as $extension) {
+            try {
+                $this->inner->extend($id, $extension);
+            } catch (ContainerException $exception) {
+                // Nothing is stored here to extend: the Provider gave null, or a
+                // definition that only names a class to build.
+                if ($exception->getMessage() !== ContainerException::inheritedInstanceExtend($id)->getMessage()) {
+                    throw $exception;
+                }
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Definitions do not go through {@see set()}.
+     *
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private function extendLoaded(array $ids): array
+    {
+        foreach ($ids as $id) {
+            $this->applyOwnExtensions($id);
+        }
+
+        return $ids;
     }
 
     private function idBehind(string $alias): string

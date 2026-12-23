@@ -9,6 +9,7 @@ use Gacela\Framework\ServiceResolverAwareTrait;
 use Gacela\StaticAnalysis\AnalysedClassInterface;
 use Gacela\StaticAnalysis\ClassAnalyserInterface;
 use Gacela\StaticAnalysis\ResolvedName;
+use Gacela\StaticAnalysis\ShortName;
 use Gacela\StaticAnalysis\Violation;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -20,6 +21,8 @@ use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\TraitUse;
 
+use function array_filter;
+use function array_keys;
 use function in_array;
 use function ltrim;
 use function preg_match;
@@ -138,14 +141,11 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
         // match in an empty string, so the loop below is already the answer.
         $docBlock = $node->getDocComment()?->getText() ?? '';
 
-        $declared = $this->accessorsDeclaredByAttribute($node);
-        if ($declared === null) {
-            return [];
-        }
-
+        $documented = $this->accessorsDocumented($docBlock);
+        $declared = $this->accessorsDeclaredByAttribute($node, $documented);
         $missing = [];
 
-        foreach ($this->accessorsDocumented($docBlock) as $method => $type) {
+        foreach ($documented as $method => $type) {
             if (in_array($method, $declared, true)) {
                 continue;
             }
@@ -224,13 +224,11 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
      * Attributes are read off this class only, never its parents -- which is
      * what the runtime does, because PHP does not inherit attributes.
      *
-     * Null when an attribute writes the name in a way this does not read, such
-     * as a constant of an interface: it can be any accessor, and declaring one
-     * twice is worse than not reporting it.
+     * @param array<string, string> $documented method name => type as written
      *
-     * @return list<string>|null
+     * @return list<string>
      */
-    private function accessorsDeclaredByAttribute(ClassLike $node): ?array
+    private function accessorsDeclaredByAttribute(ClassLike $node, array $documented): array
     {
         $declared = [];
 
@@ -242,17 +240,15 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
                     continue;
                 }
 
-                $argument = $this->methodArgument($attribute->args);
+                $argument = $this->argument($attribute->args, 'method', 0);
                 if (!$argument instanceof Expr) {
                     continue;
                 }
 
                 $method = $this->stringValue($argument, $node);
-                if ($method === null) {
-                    return null;
-                }
-
-                $declared[] = $method;
+                $declared = $method !== null
+                    ? [...$declared, $method]
+                    : [...$declared, ...$this->accessorsThatCouldBe($attribute->args, $documented)];
             }
         }
 
@@ -260,22 +256,48 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * `method` is the attribute's first parameter, so both spellings reach it:
-     * `#[ServiceMap('getFacade', X::class)]` and
-     * `#[ServiceMap(method: 'getFacade', className: X::class)]`.
+     * An attribute can write the name in a way this does not read, such as a
+     * constant of an interface. It then declares one of the accessors that
+     * return its class, or any of them when none does: declaring one twice is
+     * worse than not reporting it.
+     *
+     * @param list<Arg>             $args
+     * @param array<string, string> $documented method name => type as written
+     *
+     * @return list<string>
+     */
+    private function accessorsThatCouldBe(array $args, array $documented): array
+    {
+        $className = $this->argument($args, 'className', 1);
+        if (!$className instanceof ClassConstFetch || !$className->class instanceof Name) {
+            return array_keys($documented);
+        }
+
+        $shortName = ShortName::of(ResolvedName::of($className->class));
+        $sameType = array_filter(
+            $documented,
+            static fn (string $type): bool => strcasecmp(ShortName::of($type), $shortName) === 0,
+        );
+
+        return array_keys($sameType === [] ? $documented : $sameType);
+    }
+
+    /**
+     * Both spellings reach an argument: `#[ServiceMap('getFacade', X::class)]`
+     * and `#[ServiceMap(method: 'getFacade', className: X::class)]`.
      *
      * @param list<Arg> $args
      */
-    private function methodArgument(array $args): ?Expr
+    private function argument(array $args, string $name, int $index): ?Expr
     {
         foreach ($args as $position => $arg) {
-            // Named, it is whichever argument says `method:` -- which need not
-            // be written first. Unnamed, it is the first one, and only that one.
-            $isMethod = $arg->name instanceof Identifier
-                ? $arg->name->toString() === 'method'
-                : $position === 0;
+            // Named, it is whichever argument says so -- which need not be
+            // written in order. Unnamed, only its position tells.
+            $isWanted = $arg->name instanceof Identifier
+                ? $arg->name->toString() === $name
+                : $position === $index;
 
-            if ($isMethod) {
+            if ($isWanted) {
                 return $arg->value;
             }
         }
@@ -318,7 +340,13 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
             return true;
         }
 
-        return $node->namespacedName instanceof Name
-            && strcasecmp(ResolvedName::of($name), $node->namespacedName->toString()) === 0;
+        // php-parser fills the property. Psalm's own resolver leaves it unset,
+        // where a plain read is an error, and writes the attribute.
+        return $this->isSameClass($name, $node->namespacedName ?? $node->getAttribute('namespacedName'));
+    }
+
+    private function isSameClass(Name $name, mixed $own): bool
+    {
+        return $own instanceof Name && strcasecmp(ResolvedName::of($name), $own->toString()) === 0;
     }
 }

@@ -94,7 +94,7 @@ final class ServiceMapMigrator
         $classes = $this->nodeFinder->findInstanceOf($ast, ClassLike::class);
 
         $imports = $this->importStatements($ast);
-        $attribute = $this->attributeName($ast, $classes, $imports);
+        $attribute = $this->attributeName($phpCode, $ast, $classes, $imports);
 
         $insertions = [];
         $declared = [];
@@ -132,7 +132,7 @@ final class ServiceMapMigrator
 
         $importInsertion = $attribute !== self::SHORT_NAME || $this->alreadyImported($imports)
             ? []
-            : $this->importInsertion($ast, $imports);
+            : $this->importInsertion($phpCode, $ast, $imports);
         if ($importInsertion !== [] && !$this->importsStartTheirLines($phpCode, $ast, $imports)) {
             return MigrationResult::unchanged($path, $phpCode);
         }
@@ -205,7 +205,7 @@ final class ServiceMapMigrator
      *
      * @return array<int, list<string>> one-based line => lines to put above it
      */
-    private function importInsertion(array $ast, array $imports): array
+    private function importInsertion(string $phpCode, array $ast, array $imports): array
     {
         $lastClassImport = null;
 
@@ -215,7 +215,7 @@ final class ServiceMapMigrator
             }
 
             if (strcasecmp($this->sortKey($import), self::IMPORT_SORT_KEY) > 0) {
-                return [$this->firstLine($import) => [self::IMPORT]];
+                return [$this->firstLine($phpCode, $import) => [self::IMPORT]];
             }
 
             $lastClassImport = $import;
@@ -226,16 +226,19 @@ final class ServiceMapMigrator
         }
 
         if ($imports !== []) {
-            return [$this->firstLine($imports[0]) => [self::IMPORT, '']];
+            return [$this->firstLine($phpCode, $imports[0]) => [self::IMPORT, '']];
         }
 
         $namespace = $this->nodeFinder->findFirstInstanceOf($ast, Namespace_::class);
         if ($namespace instanceof Namespace_) {
             // The first statement, not the line below `namespace`: in the braced
-            // form that line can be the brace itself.
+            // form that line can be the brace itself. A statement beside the
+            // brace leaves no line to write the import on.
             $first = $namespace->stmts[0] ?? null;
             if ($namespace->getAttribute('kind') === Namespace_::KIND_BRACED && $first instanceof Node) {
-                return [$this->firstLine($first) => [self::IMPORT, '']];
+                return $this->startsItsLine($phpCode, $first->getStartFilePos())
+                    ? [$this->firstLine($phpCode, $first) => [self::IMPORT, '']]
+                    : [];
             }
 
             return [$namespace->getStartLine() + 1 => ['', self::IMPORT]];
@@ -250,13 +253,14 @@ final class ServiceMapMigrator
      * `ServiceMap` in the file makes the import a fatal error, and a file with
      * no namespace and no imports would keep an attribute that names a global
      * class nobody reads. A `ServiceMap` of the same namespace needs no import,
-     * so its short name anywhere in the file takes the name as well.
+     * so its short name anywhere in the file, or as the type of an accessor,
+     * takes the name as well.
      *
      * @param array<array-key, Node> $ast
      * @param list<ClassLike> $classes
      * @param list<Use_|GroupUse> $imports
      */
-    private function attributeName(array $ast, array $classes, array $imports): string
+    private function attributeName(string $phpCode, array $ast, array $classes, array $imports): string
     {
         if ($this->alreadyImported($imports)) {
             return self::SHORT_NAME;
@@ -265,6 +269,12 @@ final class ServiceMapMigrator
         foreach ($classes as $class) {
             if ($class->name instanceof Identifier && strcasecmp($class->name->toString(), self::SHORT_NAME) === 0) {
                 return self::FULL_NAME;
+            }
+
+            foreach ($this->analyser->missingAccessors($class) as $type) {
+                if (strcasecmp(explode('\\', $type)[0], self::SHORT_NAME) === 0) {
+                    return self::FULL_NAME;
+                }
             }
         }
 
@@ -284,7 +294,7 @@ final class ServiceMapMigrator
             }
         }
 
-        return $this->importInsertion($ast, $imports) === [] ? self::FULL_NAME : self::SHORT_NAME;
+        return $this->importInsertion($phpCode, $ast, $imports) === [] ? self::FULL_NAME : self::SHORT_NAME;
     }
 
     private function importsAClass(Use_|GroupUse $import, UseItem $item): bool
@@ -368,11 +378,19 @@ final class ServiceMapMigrator
             && (!$first instanceof Node || $first->getStartLine() > $namespace->getStartLine());
     }
 
-    private function firstLine(Node $statement): int
+    /**
+     * Of the statement with the comments above it. One that ends the line before,
+     * as in `namespace App { // the app`, does not belong to it.
+     */
+    private function firstLine(string $phpCode, Node $statement): int
     {
-        $comments = $statement->getComments();
+        foreach ($statement->getComments() as $comment) {
+            if ($this->startsItsLine($phpCode, $comment->getStartFilePos())) {
+                return $comment->getStartLine();
+            }
+        }
 
-        return $comments === [] ? $statement->getStartLine() : $comments[0]->getStartLine();
+        return $statement->getStartLine();
     }
 
     /**
@@ -386,7 +404,8 @@ final class ServiceMapMigrator
     {
         foreach ($imports as $import) {
             foreach ($import->uses as $item) {
-                if (strcasecmp($this->importedName($import, $item), ServiceMap::class) === 0
+                if ($this->importsAClass($import, $item)
+                    && strcasecmp($this->importedName($import, $item), ServiceMap::class) === 0
                     && strcasecmp($item->getAlias()->toString(), self::SHORT_NAME) === 0
                 ) {
                     return true;

@@ -560,6 +560,24 @@ final class ServiceMapMissingAnalyserTest extends TestCase
         ));
     }
 
+    /**
+     * The attribute covers one accessor, the one that returns its class.
+     */
+    public function test_an_unreadable_name_hides_only_the_accessor_that_returns_its_class(): void
+    {
+        $source = '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade()' . "\n" . ' * @method WalletFactory getFactory() */'
+            . ' #[ServiceMap(method: Names::FACADE, className: %s)]'
+            . ' final class WalletCommand { use ServiceResolverAwareTrait; }';
+        $analyser = new ServiceMapMissingAnalyser();
+
+        foreach ([ParseSource::classInAsPhpStanResolves(...), ParseSource::classInWithNameAttributes(...)] as $parse) {
+            self::assertSame(['getFactory' => 'WalletFactory'], $analyser->missingAccessors($parse(sprintf($source, 'WalletFacade::class'))));
+            self::assertSame([], $analyser->missingAccessors($parse(sprintf($source, 'Other::class'))));
+            self::assertSame([], $analyser->missingAccessors($parse(sprintf($source, "'App\\Wallet\\WalletFacade'"))));
+        }
+    }
+
     public function test_the_class_can_name_itself_to_reach_its_constant(): void
     {
         $source = '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
@@ -567,10 +585,9 @@ final class ServiceMapMissingAnalyserTest extends TestCase
             . ' #[ServiceMap(method: WalletCommand::FACADE, className: WalletFacade::class)]'
             . " final class WalletCommand { use ServiceResolverAwareTrait; const FACADE = 'getFacade'; }";
 
-        self::assertSame(
-            ['getFactory' => 'WalletFactory'],
-            (new ServiceMapMissingAnalyser())->missingAccessors(ParseSource::classInAsPhpStanResolves($source)),
-        );
+        foreach ([ParseSource::classInAsPhpStanResolves($source), ParseSource::classInWithNameAttributes($source)] as $node) {
+            self::assertSame(['getFactory' => 'WalletFactory'], (new ServiceMapMissingAnalyser())->missingAccessors($node));
+        }
     }
 
     /**

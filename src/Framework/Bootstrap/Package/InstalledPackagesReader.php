@@ -11,6 +11,8 @@ use function filesize;
 use function is_array;
 use function is_file;
 use function json_decode;
+use function preg_match;
+use function preg_quote;
 use function sprintf;
 
 /**
@@ -55,32 +57,28 @@ final class InstalledPackagesReader
      */
     public function read(): ?array
     {
-        $path = $this->path();
+        $contents = $this->contents();
 
-        if (!is_file($path)) {
+        return $contents === null ? null : $this->decode($contents);
+    }
+
+    /**
+     * The same, or an empty list when no package has the key anywhere.
+     *
+     * To decode the manifest of a real project takes over a millisecond, and
+     * without a file cache every bootstrap asks. To look for the key first
+     * takes a fiftieth of that, and most projects install no package with it.
+     *
+     * @return list<mixed>|null
+     */
+    public function readWhenAnyHas(string $key): ?array
+    {
+        $contents = $this->contents();
+        if ($contents === null) {
             return null;
         }
 
-        $contents = file_get_contents($path);
-
-        if ($contents === false) {
-            return null;
-        }
-
-        /** @var mixed $decoded */
-        $decoded = json_decode($contents, true);
-
-        if (!is_array($decoded)) {
-            return null;
-        }
-
-        /** @var mixed $packages */
-        $packages = $decoded['packages'] ?? $decoded;
-
-        // Keys dropped rather than preserved: every caller iterates, and
-        // Composer 1 wrote the list at the top level where Composer 2 writes it
-        // under `packages`.
-        return is_array($packages) ? array_values($packages) : null;
+        return preg_match('/"' . preg_quote($key, '/') . '"\s*:/', $contents) === 0 ? [] : $this->decode($contents);
     }
 
     /**
@@ -113,5 +111,34 @@ final class InstalledPackagesReader
         }
 
         return sprintf('%d-%d', $modifiedAt, $size);
+    }
+
+    private function contents(): ?string
+    {
+        $path = $this->path();
+        $contents = is_file($path) ? file_get_contents($path) : false;
+
+        return $contents === false ? null : $contents;
+    }
+
+    /**
+     * @return list<mixed>|null
+     */
+    private function decode(string $contents): ?array
+    {
+        /** @var mixed $decoded */
+        $decoded = json_decode($contents, true);
+
+        if (!is_array($decoded)) {
+            return null;
+        }
+
+        /** @var mixed $packages */
+        $packages = $decoded['packages'] ?? $decoded;
+
+        // Keys dropped rather than preserved: every caller iterates, and
+        // Composer 1 wrote the list at the top level where Composer 2 writes it
+        // under `packages`.
+        return is_array($packages) ? array_values($packages) : null;
     }
 }

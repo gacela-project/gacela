@@ -143,6 +143,23 @@ PHP_CONFIG);
         self::assertInstanceOf(stdClass::class, Config::getInstance()->getSetupGacela()->externalServices()['service']);
     }
 
+    public function test_with_an_environment_config_the_declaration_cache_is_written_once(): void
+    {
+        $this->writeConfig('gacela-test.php', 'var/environment');
+        $this->bootstrap();
+        $files = (array) glob(implode(DIRECTORY_SEPARATOR, [$this->root, 'var', 'environment', 'gacela-discovered-packages-*.php']));
+        self::assertCount(1, $files);
+        $aMinuteAgo = time() - 60;
+        touch((string) $files[0], $aMinuteAgo);
+        Gacela::resetCache();
+        Config::resetInstance();
+
+        $this->bootstrap();
+
+        clearstatcache();
+        self::assertSame($aMinuteAgo, filemtime((string) $files[0]));
+    }
+
     public function test_environment_config_can_disable_caching_before_the_deferred_write(): void
     {
         $this->writeConfig('gacela.php', 'var/cache');

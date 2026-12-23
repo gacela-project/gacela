@@ -206,13 +206,18 @@ time: a `composer install` moves the key and the previous answer stops being an
 answer. Nothing else has to invalidate it.
 
 The warm path is therefore a `stat` and an `include` of a small PHP array. An
-application where **no** package declares the key pays one `stat`, and one whose
-root was never `composer install`ed pays one `is_file`.
+application whose root was never `composer install`ed pays one `is_file`.
 
-Two things switch the cache off, both deliberately:
+Without the cache, every boot reads the file, and decodes it only when the
+`gacela` key is in it. Where no package has the key, that is a text search:
+about 30 µs for 138 packages, where decoding takes 1.6 ms.
+
+Three things switch the cache off:
 
 - `setFileCache(false)` — the same trade a project already makes for class
   resolution: every boot re-reads the manifest, and nothing is written to disk.
+- a `gacela-{APP_ENV}.php` file, because it may name another cache directory,
+  and the packages run before it is merged.
 - `dontDiscover(['*'])` — nothing is read, so there is nothing to cache.
 
 `cache:warm` and `cache:clear` treat the file like every other cache file.

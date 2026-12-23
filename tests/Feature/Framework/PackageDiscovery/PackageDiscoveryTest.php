@@ -35,6 +35,9 @@ final class PackageDiscoveryTest extends TestCase
 
     protected function setUp(): void
     {
+        // A bootstrap without a closure keeps what an earlier test resolved, and
+        // one that looks for modules below `tests/` resolves this fixture too.
+        Gacela::resetCache();
         $this->installed = new InstalledPackages();
         AuditRecorder::reset();
         BootLog::reset();

@@ -42,7 +42,9 @@ Rule of thumb: if the subject's average time is below ~0.2μs, it belongs in `in
 
 ## Memory is taken before the clock starts
 
-`tests/Benchmark/bootstrap.php` makes PHP take 16 MB from the system before a benchmark runs. phpbench turns the garbage collector off, so repeated bootstraps grow until PHP asks for its next 2 MB block. That moment used to fall near the 20 measured repeats, and the size of the source files decided whether it fell inside them: two pull requests that added one and three function calls to a bootstrap of 397 read as 8 to 12% slower in every run.
+`tests/Benchmark/bootstrap.php` makes PHP take 16 MB more from the system before a benchmark runs. phpbench turns the garbage collector off, so repeated bootstraps grow until PHP asks for its next 2 MB block. That moment used to fall near the 20 measured repeats, and the size of the source files decided whether it fell inside them: two pull requests that added one and three function calls to a bootstrap of 397 read as 8 to 12% slower in every run.
+
+CI copies the file out of the checkout and hands the copy to both commits, so a base without it, or a branch behind `main`, is measured the same way. The check compares times only. A change that uses more memory still shows in the `mem_peak` column of the report, but no longer reads as slower for asking the system for it.
 
 ## Retries: why the informational benches loosen the threshold
 

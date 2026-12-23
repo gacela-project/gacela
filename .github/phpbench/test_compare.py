@@ -52,6 +52,12 @@ class ComparisonPlanTest(unittest.TestCase):
             self.assertRegex(name, core[2])
             self.assertNotRegex(name, startup[2])
 
+    def test_every_run_gets_the_same_bootstrap(self):
+        plan = {"transition": True, "bootstrap": "/outside/bootstrap.php"}
+        for phase in ("base", "gate", "info"):
+            for command in compare.commands(plan, phase):
+                self.assertIn("--bootstrap=/outside/bootstrap.php", command)
+
     def test_strict_after_transition(self):
         self.assertEqual([("base_gate", "gate", None, 10)], compare.selections(False))
 
@@ -79,7 +85,7 @@ class NativePhpBenchTest(unittest.TestCase):
     def run_selection(self, directory, name, arguments, time=100):
         output = Path(directory) / (name + ".xml")
         config = json.loads(Path("phpbench.json").read_text())
-        config["runner.bootstrap"] = str(Path("vendor/autoload.php").resolve())
+        config["runner.bootstrap"] = str(Path("tests/Benchmark/bootstrap.php").resolve())
         config["runner.path"] = str(Path("tests/Benchmark").resolve())
         config["storage.xml_storage_path"] = str(Path(directory) / "storage")
         profile = Path(directory) / "phpbench.json"
@@ -116,7 +122,7 @@ final class DiagnosticFailureBench
 }
 """)
             config = json.loads(Path("phpbench.json").read_text())
-            config["runner.bootstrap"] = str(Path("vendor/autoload.php").resolve())
+            config["runner.bootstrap"] = str(Path("tests/Benchmark/bootstrap.php").resolve())
             config["runner.path"] = str(fixture)
             config["storage.xml_storage_path"] = str(Path(directory) / "storage")
             profile = Path(directory) / "phpbench.json"

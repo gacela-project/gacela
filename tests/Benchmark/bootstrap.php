@@ -2,8 +2,39 @@
 
 declare(strict_types=1);
 
-use GacelaTest\Benchmark\ReservedMemory;
+// Not relative to this file: CI benchmarks both commits with one copy of it,
+// kept outside the repository.
+require_once getcwd() . '/vendor/autoload.php';
 
-require_once __DIR__ . '/../../vendor/autoload.php';
+/**
+ * PHP asks the system for memory in blocks of 2 MB, and phpbench turns the
+ * garbage collector off, so a benchmark that repeats a bootstrap grows into a
+ * new block at some point. Whether the clock was running by then depended on
+ * the size of the source files.
+ *
+ * The blocks are taken here instead, before anything is measured.
+ */
+function takeMemoryBeforeTheClockStarts(int $bytes): void
+{
+    /** @var list<string> $held one piece of each block, or PHP would hand the block back */
+    static $held = [];
 
-ReservedMemory::take();
+    $pieces = [];
+    $taken = memory_get_usage(true);
+    $wanted = $taken + $bytes;
+
+    while ($taken < $wanted) {
+        $piece = str_repeat('.', 32 * 1024);
+        $pieces[] = $piece;
+
+        if (memory_get_usage(true) > $taken) {
+            $taken = memory_get_usage(true);
+            $held[] = $piece;
+        }
+    }
+
+    unset($pieces, $piece);
+    memory_reset_peak_usage();
+}
+
+takeMemoryBeforeTheClockStarts(16 * 1024 * 1024);

@@ -58,6 +58,8 @@ def commands(plan, phase):
         raise ValueError("Expected base, gate or info phase")
     for tag, group, pattern, tolerance in groups:
         command = ["vendor/bin/phpbench", "run", f"--group={group}", "--progress=plain"]
+        if plan.get("bootstrap"):
+            command.append("--bootstrap=" + plan["bootstrap"])
         if pattern:
             command.append(f"--filter={pattern}")
         if phase == "base":
@@ -72,9 +74,9 @@ def commands(plan, phase):
 def main():
     phase, *arguments = sys.argv[1:]
     if phase == "plan":
-        base, head = arguments
+        base, head, bootstrap = arguments
         transition = introduces_guard(source_at(base), source_at(head))
-        print(json.dumps({"base": base, "head": head, "transition": transition}))
+        print(json.dumps({"base": base, "head": head, "transition": transition, "bootstrap": bootstrap}))
         return
     with open(arguments[0], encoding="utf-8") as stream:
         plan = json.load(stream)

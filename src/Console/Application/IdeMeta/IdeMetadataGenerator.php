@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Application\IdeMeta;
 
 use Gacela\Console\Domain\AllAppModules\AllAppModulesFinder;
+use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\FileContent\FileContentIoInterface;
 use Gacela\Console\Domain\IdeMeta\IdeMetadataPath;
 use Gacela\Console\Domain\IdeMeta\IdeMetadataResult;
@@ -25,7 +26,10 @@ final class IdeMetadataGenerator
     ) {
     }
 
-    public function generate(bool $dryRun): IdeMetadataResult
+    /**
+     * @param ?list<AppModule> $modules every module of the project, or null to discover them
+     */
+    public function generate(bool $dryRun, ?array $modules = null): IdeMetadataResult
     {
         if (is_file(IdeMetadataPath::directoryIn($this->appRootDir))) {
             return new IdeMetadataResult(
@@ -38,7 +42,7 @@ final class IdeMetadataGenerator
 
         // Unfiltered on purpose: the file describes the whole application, and
         // a partial scan would drop every id the filter left out.
-        $map = $this->scanner->scan($this->modulesFinder->findAllAppModules(''));
+        $map = $this->scanner->scan($modules ?? $this->modulesFinder->findAllAppModules(''));
         $content = $this->renderer->render($map);
         $path = IdeMetadataPath::fileIn($this->appRootDir);
 

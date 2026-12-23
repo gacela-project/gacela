@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Console\IdeMeta;
 
+use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\IdeMeta\IdeMetadataPath;
+use Gacela\Console\Infrastructure\Command\DoctorCommand;
 use Gacela\Console\Infrastructure\Command\IdeMetaCommand;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Gacela;
@@ -169,6 +171,37 @@ final class IdeMetaCommandTest extends TestCase
     /**
      * @param array<string, bool> $input
      */
+    #[DataProvider('doctorFilters')]
+    public function test_doctor_compares_the_file_with_the_whole_application(string $filter): void
+    {
+        $this->ideMeta();
+
+        $doctor = new CommandTester(new DoctorCommand());
+        $doctor->execute(['filter' => $filter]);
+        self::assertStringContainsString('matches the #[Provides] attributes', $doctor->getDisplay());
+
+        file_put_contents(IdeMetadataPath::fileIn(__DIR__), '<?php');
+        $doctor->execute(['filter' => $filter]);
+        self::assertStringContainsString('no longer matches the #[Provides] attributes', $doctor->getDisplay());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function doctorFilters(): iterable
+    {
+        yield 'every module' => [''];
+        yield 'one module' => ['Billing'];
+    }
+
+    public function test_the_modules_the_caller_already_found_are_not_looked_for_again(): void
+    {
+        $facade = new ConsoleFacade();
+
+        self::assertGreaterThan(0, $facade->generateIdeMetadata(dryRun: true)->typedIds);
+        self::assertSame(0, $facade->generateIdeMetadata(dryRun: true, modules: [])->typedIds);
+    }
+
     private function ideMeta(array $input = []): CommandTester
     {
         $tester = new CommandTester(new IdeMetaCommand());

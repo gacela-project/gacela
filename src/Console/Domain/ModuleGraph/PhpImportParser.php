@@ -10,9 +10,14 @@ use function explode;
 use function in_array;
 use function is_array;
 use function preg_match;
+use function preg_match_all;
 use function preg_split;
+use function strpos;
+use function substr;
 use function token_get_all;
 use function trim;
+
+use const PREG_OFFSET_CAPTURE;
 
 /**
  * Extracts the class imports a php file declares.
@@ -77,7 +82,7 @@ final class PhpImportParser
      */
     private function topLevelUseStatements(string $phpSource): array
     {
-        $tokens = token_get_all($phpSource);
+        $tokens = token_get_all($this->upToTheLastImport($phpSource));
         $statements = [];
         $depth = 0;
 
@@ -88,12 +93,16 @@ final class PhpImportParser
                 ++$depth;
             } elseif ($token === '}') {
                 --$depth;
-            } elseif ($depth === 0 && is_array($token) && $token[0] === T_USE) {
+            } elseif ($depth === 0 && is_array($token) && $token[0] === T_USE && !$this->bindsVariables($tokens, $index)) {
                 $line = $token[2];
                 $statement = '';
                 for (++$index; $index < $total && $tokens[$index] !== ';'; ++$index) {
                     $current = $tokens[$index];
-                    $statement .= is_array($current) ? $current[1] : $current;
+                    $statement .= match (true) {
+                        !is_array($current) => $current,
+                        in_array($current[0], [T_COMMENT, T_DOC_COMMENT], true) => ' ',
+                        default => $current[1],
+                    };
                 }
 
                 $statements[] = ['text' => $statement, 'line' => $line];
@@ -101,6 +110,50 @@ final class PhpImportParser
         }
 
         return $statements;
+    }
+
+    /**
+     * Tokenizing is nearly the whole cost here, and the class bodies after the
+     * imports are most of a file. The match is loose: the word in a comment or
+     * a string only moves the cut further down, never in front of an import.
+     */
+    private function upToTheLastImport(string $phpSource): string
+    {
+        $count = preg_match_all('/\buse\b(?!\s*\()/i', $phpSource, $uses, PREG_OFFSET_CAPTURE);
+        if ($count === false) {
+            return $phpSource;
+        }
+
+        if ($count < 1) {
+            return '';
+        }
+
+        $lastUse = $uses[0][$count - 1][1];
+        $end = strpos($phpSource, ';', $lastUse);
+
+        // A comment inside the statement can hold a `;` of its own.
+        if ($end === false || preg_match('~/[*/]|#~', substr($phpSource, $lastUse, $end - $lastUse)) === 1) {
+            return $phpSource;
+        }
+
+        return substr($phpSource, 0, $end + 1);
+    }
+
+    /**
+     * `function () use ($rate)` binds variables and imports nothing.
+     *
+     * @param list<array{0: int, 1: string, 2: int}|string> $tokens
+     */
+    private function bindsVariables(array $tokens, int $useIndex): bool
+    {
+        for ($index = $useIndex + 1; isset($tokens[$index]); ++$index) {
+            $token = $tokens[$index];
+            if (!is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                return $token === '(';
+            }
+        }
+
+        return false;
     }
 
     /**

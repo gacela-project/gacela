@@ -92,6 +92,54 @@ final class PackageDiscoveryTest extends TestCase
         self::assertSame('the project decided', Gacela::getRequired(AuditSinkInterface::class)->label());
     }
 
+    /**
+     * `bin/gacela` bootstraps this way, and so does an application whose whole
+     * configuration is in `gacela.php`.
+     */
+    public function test_the_project_has_the_last_word_without_a_bootstrap_closure(): void
+    {
+        $this->installed->install(['AuditTrail']);
+        $this->installed->writeGacelaPhp(<<<'PHP'
+            use Gacela\Framework\Bootstrap\GacelaConfig;
+            use GacelaTest\Feature\Framework\PackageDiscovery\App\ProjectAuditSink;
+            use GacelaTest\Feature\Framework\PackageDiscovery\Packages\AuditTrail\AuditSinkInterface;
+
+            return static function (GacelaConfig $config): void {
+                $config->setFileCache(false);
+                $config->addBinding(AuditSinkInterface::class, ProjectAuditSink::class);
+                $config->addAppConfigKeyValue('audit.enabled', false);
+            };
+            PHP);
+
+        Gacela::bootstrap($this->installed->appRoot);
+
+        self::assertSame(['gacela-fixture/audit-trail'], $this->discoveredNames());
+        self::assertSame('the project decided', Gacela::getRequired(AuditSinkInterface::class)->label());
+        self::assertFalse(Config::getInstance()->getBool('audit.enabled'));
+    }
+
+    /**
+     * The package runs before the file of the project is merged, and still
+     * reads what that file hands over.
+     */
+    public function test_a_package_reads_an_external_service_of_the_project(): void
+    {
+        $this->installed->install(['ReadsProjectService']);
+        $this->installed->writeGacelaPhp(<<<'PHP'
+            use Gacela\Framework\Bootstrap\GacelaConfig;
+
+            return static function (GacelaConfig $config): void {
+                $config->addExternalService('project.clock', new DateTimeImmutable('2001-01-01'));
+            };
+            PHP);
+
+        Gacela::bootstrap($this->installed->appRoot);
+        self::assertSame('2001', Config::getInstance()->get('package.saw'));
+
+        $this->bootstrap();
+        self::assertSame('2001', Config::getInstance()->get('package.saw'));
+    }
+
     public function test_dont_discover_in_the_bootstrap_closure_refuses_a_package(): void
     {
         $this->installed->install(['AuditTrail', 'LegacyNumbering']);
@@ -278,6 +326,24 @@ final class PackageDiscoveryTest extends TestCase
         self::assertSame([], $this->discoveredNames());
     }
 
+    public function test_opt_outs_accumulate_within_one_file(): void
+    {
+        $this->installed->install(['AuditTrail', 'LegacyNumbering']);
+        $this->installed->writeGacelaPhp(<<<'PHP'
+            use Gacela\Framework\Bootstrap\GacelaConfig;
+
+            return static function (GacelaConfig $config): void {
+                $config->dontDiscover(['gacela-fixture/audit-trail']);
+                $config->dontDiscover(['gacela-fixture/legacy-numbering']);
+            };
+            PHP);
+
+        $this->bootstrap();
+
+        self::assertSame([], $this->discoveredNames());
+        self::assertSame([PackageRefusal::OptedOut, PackageRefusal::OptedOut], $this->refusalReasons());
+    }
+
     public function test_a_declared_config_that_is_not_there_does_not_stop_the_boot(): void
     {
         $this->installed->install(['MissingConfig', 'AuditTrail']);
@@ -325,6 +391,29 @@ final class PackageDiscoveryTest extends TestCase
             ['1 gacela-fixture/audit-trail', '2 gacela-fixture/legacy-numbering'],
             BootLog::lines(),
         );
+    }
+
+    public function test_a_reset_asked_for_in_gacela_php_announces_each_package_once(): void
+    {
+        $this->installed->install(['AuditTrail']);
+        $this->installed->writeGacelaPhp(<<<'PHP'
+            use Gacela\Framework\Bootstrap\GacelaConfig;
+            use Gacela\Framework\Event\Bootstrap\PackageConfigMergedEvent;
+            use GacelaTest\Feature\Framework\PackageDiscovery\App\BootLog;
+
+            return static function (GacelaConfig $config): void {
+                $config->resetInMemoryCache();
+                $config->setFileCache(false);
+                $config->registerSpecificListener(
+                    PackageConfigMergedEvent::class,
+                    static fn (PackageConfigMergedEvent $event): null => BootLog::recordMerge($event),
+                );
+            };
+            PHP);
+
+        Gacela::bootstrap($this->installed->appRoot, static function (GacelaConfig $config): void {});
+
+        self::assertSame(['1 gacela-fixture/audit-trail'], BootLog::lines());
     }
 
     public function test_the_resolved_list_is_written_to_the_cache_directory(): void

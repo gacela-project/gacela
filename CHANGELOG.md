@@ -24,6 +24,10 @@
 - `doctor` warns about an `extendService()` on an id that `addBinding()` declares, which never applies. It said that the id matched when a Provider also sets it
 - A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
+- `gacela.php` has the last word over an installed package when `Gacela::bootstrap()` gets no closure, as `docs/packages.md` says. The package won, also in every `vendor/bin/gacela` command
+- A second `dontDiscover()` in one file adds to the first. It replaced it, and the code of a refused package ran
+- A second `addHandlerRegistry()` for one registry adds to it, and a class added twice to a plugin stack appears once. Both held between two files only, not within one or through `extendGacelaConfig()`
+- A `gacela.php` that calls `resetInMemoryCache()` runs once per bootstrap, and so do the closure and the package files. They ran twice when the bootstrap got a closure, and `PackageConfigMergedEvent` fired twice. A `Gacela::addGlobal()` in one of them is dropped by that reset, as it already was without a closure
 - A second bootstrap in one process finds config files added since the first
 - The `cache:warm` report no longer advises `enableFileCache()` when it is already on and the file could not be written. "Memory used" is the peak during the run; it was almost always `0 B`
 - An id in `gacela.php` can be a numeric string, such as `addLazy('404', ...)`. PHP turns it into an int array key, and the bootstrap stopped with a `TypeError`. Merging two config files also renumbered such ids. `loadDefinitions()` still refuses one, as it takes a number for a list

@@ -55,6 +55,9 @@ final class ConfigFactory
 
     private ?PackageDiscovery $packageDiscovery = null;
 
+    /** False when there is no project file left to read. */
+    private GacelaConfigUsingGacelaPhpFileFactory|false|null $projectFile = null;
+
     /**
      * @param ?Closure(): string $cacheDirProvider where the resolved list of
      *                                             package config files is
@@ -97,21 +100,7 @@ final class ConfigFactory
 
         $fileIo = $this->createFileIo();
 
-        $gacelaPhpDefaultPath = $this->getGacelaPhpDefaultPath();
-
-        // Bootstrapping without a closure builds the setup by reading this very
-        // file, and the base of the merge below is assembled from that setup --
-        // so everything it declares is already in. Reading it again as a
-        // separate source merges a second copy onto the first: two config items
-        // for one addAppConfig(), and a plugin declared once running twice,
-        // since a plugin is a class-string or a closure and has none of the
-        // identity a plugin *stack* deduplicates by.
-        $alreadyInTheBase = $this->setup instanceof SetupGacela
-            && $this->setup->wasBuiltFrom($gacelaPhpDefaultPath);
-
-        $projectFactory = !$alreadyInTheBase && $fileIo->existsFile($gacelaPhpDefaultPath)
-            ? new GacelaConfigUsingGacelaPhpFileFactory($gacelaPhpDefaultPath, $this->setup, $fileIo)
-            : null;
+        $projectFactory = $this->projectFile($fileIo) ?: null;
 
         // Read before anything is merged, and memoized there so the file is
         // still read exactly once: the discovery below runs arbitrary PHP from
@@ -123,6 +112,9 @@ final class ConfigFactory
             ? new GacelaConfigUsingGacelaPhpFileFactory($gacelaPhpPath, $this->setup, $fileIo)
             : null;
         $this->mergeFileCacheSettings($projectSetup);
+        // A package may read a service the project hands over, and it runs
+        // before the project's file is merged.
+        $this->mergeExternalServices($projectSetup);
 
         // First, so the project has the last word: the fold below lets a later
         // source win, and so does the setup merge each of these performs.
@@ -158,8 +150,6 @@ final class ConfigFactory
             ClassInfo::resetCache();
         }
 
-        $this->announceDiscoveredPackages();
-
         return $this->memoize($merged);
     }
 
@@ -171,6 +161,46 @@ final class ConfigFactory
     public function dimensions(): ConfigDimensions
     {
         return ConfigDimensions::fromEnvironment($this->setup->getConfigDimensions());
+    }
+
+    /**
+     * Answers before any package runs and before anything is merged, so the
+     * bootstrap can reset first and build the configuration once.
+     *
+     * @internal
+     */
+    public function projectAsksForAReset(): bool
+    {
+        $projectFile = $this->projectFile($this->createFileIo());
+
+        return $projectFile instanceof GacelaConfigUsingGacelaPhpFileFactory
+            && $projectFile->createSetup()?->shouldResetInMemoryCache() === true;
+    }
+
+    /**
+     * One event per discovered package, in merge order.
+     *
+     * After the merge rather than during it: the dispatcher is derived from the
+     * merged listeners, so a listener registered in `gacela.php` -- the natural
+     * place to log what a boot picked up -- does not exist yet while the packages
+     * are being merged. Called by the bootstrap, which may merge twice when
+     * `gacela.php` asks for a reset.
+     *
+     * @internal
+     */
+    public function announceDiscoveredPackages(): void
+    {
+        if (!self::shouldDispatch(PackageConfigMergedEvent::class)) {
+            return;
+        }
+
+        foreach (PackageDiscoveryRegistry::discovered() as $package) {
+            self::dispatchEvent(new PackageConfigMergedEvent(
+                $package->name,
+                $package->configFile,
+                $package->position,
+            ));
+        }
     }
 
     /**
@@ -220,6 +250,36 @@ final class ConfigFactory
         ], $deferCache);
     }
 
+    private function projectFile(FileIoInterface $fileIo): GacelaConfigUsingGacelaPhpFileFactory|false
+    {
+        if ($this->projectFile !== null) {
+            return $this->projectFile;
+        }
+
+        $path = $this->getGacelaPhpDefaultPath();
+
+        // `SetupGacela::fromFile()` lets a caller build the setup from this very
+        // file, and the base of the merge is assembled from that setup -- so
+        // everything it declares is already in. Reading it again as a separate
+        // source merges a second copy onto the first: two config items for one
+        // addAppConfig(), and a plugin declared once running twice, since a
+        // plugin is a class-string or a closure and has none of the identity a
+        // plugin *stack* deduplicates by.
+        $alreadyInTheBase = $this->setup instanceof SetupGacela && $this->setup->wasBuiltFrom($path);
+
+        return $this->projectFile = !$alreadyInTheBase && $fileIo->existsFile($path)
+            ? new GacelaConfigUsingGacelaPhpFileFactory($path, $this->setup, $fileIo)
+            : false;
+    }
+
+    private function mergeExternalServices(?SetupGacela $projectSetup): void
+    {
+        $services = $projectSetup?->externalServices() ?? [];
+        if ($services !== [] && $this->setup instanceof SetupGacela) {
+            $this->setup->mergeExternalServices($services);
+        }
+    }
+
     private function mergeFileCacheSettings(?SetupGacela $fileSetup): void
     {
         if ($this->setup instanceof SetupGacela && $fileSetup instanceof SetupGacela) {
@@ -237,29 +297,6 @@ final class ConfigFactory
     private function packageCacheDirProvider(): ?Closure
     {
         return $this->setup->isFileCacheEnabled() ? $this->cacheDirProvider : null;
-    }
-
-    /**
-     * One event per discovered package, in merge order.
-     *
-     * After the merge rather than during it: the dispatcher is derived from the
-     * merged listeners, so a listener registered in `gacela.php` -- the natural
-     * place to log what a boot picked up -- does not exist yet while the packages
-     * are being merged.
-     */
-    private function announceDiscoveredPackages(): void
-    {
-        if (!self::shouldDispatch(PackageConfigMergedEvent::class)) {
-            return;
-        }
-
-        foreach (PackageDiscoveryRegistry::discovered() as $package) {
-            self::dispatchEvent(new PackageConfigMergedEvent(
-                $package->name,
-                $package->configFile,
-                $package->position,
-            ));
-        }
     }
 
     /**

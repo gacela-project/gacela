@@ -64,10 +64,22 @@ final class Config implements ConfigInterface
 
     public static function createWithSetup(SetupGacelaInterface $setup): self
     {
-        self::$instance = new self($setup);
+        return self::useInstance(new self($setup));
+    }
+
+    /**
+     * Puts back a config that {@see resetInstance()} dropped, so the
+     * `gacela.php` it has read already is not read again.
+     *
+     * @internal
+     */
+    public static function useInstance(self $config): self
+    {
+        $setup = $config->setup;
+        self::$instance = $config;
         EventDispatcherProvider::setResolver(static fn (): EventDispatcherInterface => $setup->getEventDispatcher());
 
-        return self::$instance;
+        return $config;
     }
 
     /**

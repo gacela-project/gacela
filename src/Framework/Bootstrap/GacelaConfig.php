@@ -478,11 +478,13 @@ final class GacelaConfig
      * once the code it refuses had already run. `doctor` reports one written
      * there rather than letting it look effective.
      *
+     * Repeated calls add to the list: refusing twice refuses both.
+     *
      * @param list<string> $packages
      */
     public function dontDiscover(array $packages): self
     {
-        $this->dontDiscover = $packages;
+        $this->dontDiscover = array_values(array_unique([...$this->dontDiscover ?? [], ...$packages]));
 
         return $this;
     }
@@ -980,12 +982,15 @@ final class GacelaConfig
      *
      * Registries are frozen after boot: there is no runtime `register()` method.
      *
+     * Repeated calls for one registry add to it, and a dispatch key given twice
+     * keeps the last handler, as when two config sources declare it.
+     *
      * @param string $registryKey identifier under which the registry is resolved (typically an interface/class name)
      * @param array<string|int,class-string> $handlers map of dispatch key to handler class
      */
     public function addHandlerRegistry(string $registryKey, array $handlers): self
     {
-        $this->handlerRegistries[$registryKey] = $handlers;
+        $this->handlerRegistries[$registryKey] = array_replace($this->handlerRegistries[$registryKey] ?? [], $handlers);
 
         return $this;
     }
@@ -1007,7 +1012,7 @@ final class GacelaConfig
      * another package's `extendGacelaConfig`, an environment override --
      * contributes to a stack it did not declare, seed first. That is the same
      * rule {@see tag()} follows, and it is why there is no second verb for
-     * contributing.
+     * contributing. A class already in the stack keeps its first position.
      *
      * Which of the three collections to reach for: a registry answers *the one
      * implementation for this key*, a tag answers *all of these* untyped, and a
@@ -1020,10 +1025,10 @@ final class GacelaConfig
      */
     public function addPluginStack(string $contract, array $plugins): self
     {
-        $this->pluginStacks[$contract] = [
+        $this->pluginStacks[$contract] = array_values(array_unique([
             ...$this->pluginStacks[$contract] ?? [],
             ...$plugins,
-        ];
+        ]));
 
         return $this;
     }

@@ -204,6 +204,32 @@ final class GacelaConfigTest extends TestCase
     }
 
     /**
+     * Two sources that declare one registry add to it. An `extendGacelaConfig()`
+     * class runs on the same configuration as the closure that names it, so its
+     * handlers arrive as a second call.
+     */
+    public function test_a_second_call_for_one_handler_registry_adds_to_it(): void
+    {
+        $config = (new GacelaConfig())
+            ->addHandlerRegistry('payments', ['card' => 'App\Card', 1 => 'App\First'])
+            ->addHandlerRegistry('payments', ['paypal' => 'App\Paypal', 1 => 'App\Second']);
+
+        self::assertSame(
+            ['card' => 'App\Card', 1 => 'App\Second', 'paypal' => 'App\Paypal'],
+            $config->toTransfer()->handlerRegistries['payments'] ?? [],
+        );
+    }
+
+    public function test_a_class_added_twice_to_a_plugin_stack_keeps_its_first_position(): void
+    {
+        $config = (new GacelaConfig())
+            ->addPluginStack('App\Decorator', ['App\Vat'])
+            ->addPluginStack('App\Decorator', ['App\Terms', 'App\Vat', 'App\Terms']);
+
+        self::assertSame(['App\Vat', 'App\Terms'], $config->toTransfer()->pluginStacks['App\Decorator'] ?? []);
+    }
+
+    /**
      * The union rule is enforced when two *sources* are merged, and was not
      * when one source declared the same class twice -- the accumulator simply
      * overwrote, so `couponCode` silently went from `?string` to `?int` and the

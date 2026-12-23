@@ -66,8 +66,8 @@ touched, so a project that wants nothing but its own `gacela.php` deciding what
 runs at boot pays nothing for the feature and reads nothing from `vendor/`.
 
 Both forms are read from the bootstrap closure and from `gacela.php`, and they
-accumulate across the two — a closure and a `gacela.php` that each refuse a
-package are refusing both. **They cannot be read from `gacela-{APP_ENV}.php`**:
+accumulate, across the two and across repeated calls — a closure and a
+`gacela.php` that each refuse a package are refusing both. **They cannot be read from `gacela-{APP_ENV}.php`**:
 an environment file is merged *after* the packages, so an opt-out written there
 would arrive once the code it refuses had already run. `doctor` reports one
 written there rather than letting it look effective.

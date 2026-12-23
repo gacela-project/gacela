@@ -11,6 +11,7 @@ use Gacela\Framework\Config\GacelaFileConfig\Factory\GacelaConfigFileAssembler;
 use Gacela\Framework\Event\Bootstrap\GacelaBootstrapFinishedEvent;
 use GacelaTest\Fixtures\StringValue;
 use GacelaTest\Fixtures\StringValueInterface;
+use GacelaTest\Fixtures\ValueWithCallback;
 use PHPUnit\Framework\TestCase;
 
 use function array_keys;
@@ -47,13 +48,13 @@ final class PackageContributionTest extends TestCase
     public function test_every_plugin_stack_member_is_named_with_its_contract(): void
     {
         $contribution = $this->contributionOf(static function (GacelaConfig $config): void {
-            $config->addPluginStack(StringValueInterface::class, [StringValue::class, StringValue::class]);
+            $config->addPluginStack(StringValueInterface::class, [StringValue::class, ValueWithCallback::class]);
         });
 
         self::assertSame([
             'plugin stacks' => [
                 StringValueInterface::class . ' => ' . StringValue::class,
-                StringValueInterface::class . ' => ' . StringValue::class,
+                StringValueInterface::class . ' => ' . ValueWithCallback::class,
             ],
         ], $contribution->items());
     }

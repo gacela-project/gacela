@@ -48,13 +48,10 @@ use function is_a;
 use function is_callable;
 use function is_object;
 use function is_string;
-use function sprintf;
 
 final class Gacela
 {
     use EventDispatchingCapabilities;
-
-    private const GACELA_PHP_FILENAME = 'gacela.php';
 
     private const PACKAGE_NAME = 'gacela-project/gacela';
 
@@ -108,11 +105,14 @@ final class Gacela
 
         $config = self::createConfig($setup, $appRootDir);
 
-        // With a closure, `gacela.php` is merged into the setup only here, after
-        // the caches it may ask to reset were already in use: reset, then build
-        // again from the same closure. Memoized, so nothing is read twice
-        // unless the reset happens.
-        if (!$resetFirst && self::assemblesAReset($config)) {
+        if (!$resetFirst && $config->getFactory()->projectAsksForAReset()) {
+            // Read once: the config keeps what `gacela.php` declared.
+            self::resetCache();
+            Config::useInstance($config);
+        } elseif (!$resetFirst && self::assemblesAReset($config)) {
+            // A package or `gacela-{env}.php` asked. They are read during the
+            // merge, when the caches are already in use: reset, then build
+            // again from the same closure.
             self::resetCache();
             HealthCheckRegistry::reset();
             $config = self::createConfig(self::processConfigFnIntoSetup($configFn), $appRootDir);
@@ -121,6 +121,8 @@ final class Gacela
         // Before init(): the containers it builds take the shared plan cache,
         // so it has to hold what earlier processes planned by then.
         self::persistContainerPlans($config);
+
+        $config->getFactory()->announceDiscoveredPackages();
 
         if (self::shouldDispatch(GacelaBootstrapStartedEvent::class)) {
             self::dispatchEvent(new GacelaBootstrapStartedEvent($appRootDir));
@@ -349,26 +351,17 @@ final class Gacela
     }
 
     /**
+     * Without a closure the base is empty: `gacela.php` is merged by
+     * {@see ConfigFactory}, after the installed packages. As the base, it came
+     * before them, and a package had the last word over the project.
+     *
      * @param  null|Closure(GacelaConfig):void  $configFn
      */
     private static function processConfigFnIntoSetup(?Closure $configFn = null): SetupGacelaInterface
     {
-        if ($configFn instanceof Closure) {
-            return SetupGacela::fromCallable($configFn);
-        }
-
-        $gacelaFilePath = sprintf(
-            '%s%s%s',
-            self::rootDir(),
-            DIRECTORY_SEPARATOR,
-            self::GACELA_PHP_FILENAME,
-        );
-
-        if (is_file($gacelaFilePath)) {
-            return SetupGacela::fromFile($gacelaFilePath);
-        }
-
-        return new SetupGacela();
+        return $configFn instanceof Closure
+            ? SetupGacela::fromCallable($configFn)
+            : new SetupGacela();
     }
 
     private static function runPlugins(Config $config): void

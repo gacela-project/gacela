@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace GacelaTest\Feature\Framework\PluginStacks;
 
 use Closure;
+use Gacela\Container\Exception\ContainerException;
 use Gacela\Framework\Bootstrap\GacelaConfig;
+use Gacela\Framework\Event\Container\ServiceResolvedEvent;
 use Gacela\Framework\Exception\PluginStackException;
 use Gacela\Framework\Gacela;
+use Gacela\Framework\Plugins\LazyPluginStack;
 use Gacela\Framework\Plugins\PluginStack;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\CheckoutFacade;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\Discount;
@@ -15,6 +18,10 @@ use GacelaTest\Feature\Framework\PluginStacks\Checkout\FiveHundredOff;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\TenPercentOff;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+use function array_filter;
+use function str_contains;
 
 /**
  * An extension point declared in `gacela.php` and iterated by a module that
@@ -115,6 +122,98 @@ final class FeatureTest extends TestCase
 
         self::assertInstanceOf(FiveHundredOff::class, Gacela::container()->get(Discount::class));
         self::assertSame(900, (new CheckoutFacade())->priceOf(1000));
+    }
+
+    /**
+     * A test replaces the extension point this way.
+     */
+    public function test_another_stack_registered_for_the_interface_replaces_the_declared_one(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+        });
+        $container = Gacela::container();
+        $container->set(Discount::class, new LazyPluginStack(Discount::class, [FiveHundredOff::class], $container));
+
+        self::assertSame(500, (new CheckoutFacade())->priceOf(1000));
+    }
+
+    public function test_a_stack_that_was_read_cannot_be_replaced_and_the_error_names_the_interface(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+        });
+        (new CheckoutFacade())->priceOf(1000);
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage("'" . Discount::class . "' is frozen");
+
+        Gacela::container()->set(Discount::class, new LazyPluginStack(Discount::class, [FiveHundredOff::class], Gacela::container()));
+    }
+
+    /**
+     * Reading the stack has nothing to do with the implementation beside it,
+     * which can be expensive to build, or impossible.
+     */
+    public function test_reading_the_stack_does_not_build_the_implementation(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+            $config->addLazy(Discount::class, static fn (): never => throw new RuntimeException('built'));
+        });
+
+        self::assertSame(900, (new CheckoutFacade())->priceOf(1000));
+    }
+
+    public function test_a_listener_hears_of_the_interface_and_not_of_the_private_id(): void
+    {
+        $resolved = [];
+        $this->bootstrap(static function (GacelaConfig $config) use (&$resolved): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+            $config->registerSpecificListener(ServiceResolvedEvent::class, static function (ServiceResolvedEvent $event) use (&$resolved): void {
+                $resolved[] = $event->id();
+            });
+        });
+
+        (new CheckoutFacade())->priceOf(1000);
+
+        self::assertContains(Discount::class, $resolved);
+        self::assertSame([], array_filter($resolved, static fn (string $id): bool => str_contains($id, 'plugin-stack')));
+    }
+
+    public function test_a_hook_on_the_interface_runs_when_a_factory_reads_the_stack(): void
+    {
+        $hooked = [];
+        $this->bootstrap(static function (GacelaConfig $config) use (&$hooked): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+            $config->afterResolving(Discount::class, static function (object $resolved) use (&$hooked): void {
+                $hooked[] = $resolved::class;
+            });
+        });
+
+        (new CheckoutFacade())->priceOf(1000);
+
+        self::assertContains(LazyPluginStack::class, $hooked);
+    }
+
+    /**
+     * The private id is not a service anybody registered or can ask for.
+     */
+    public function test_a_stack_is_listed_and_counted_once(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+        });
+        $container = Gacela::container();
+
+        self::assertSame([Discount::class], $container->getRegisteredServices());
+        self::assertSame(1, $container->stats()->registeredServices);
+
+        (new CheckoutFacade())->priceOf(1000);
+        self::assertSame(1, $container->stats()->frozenServices);
+
+        $container->get(Discount::class);
+        self::assertSame(1, $container->stats()->frozenServices);
     }
 
     /**

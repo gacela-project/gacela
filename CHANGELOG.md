@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- `list:modules`, `doctor` and every other command that looks for modules no longer stop with "Cannot redeclare class" on a file that holds several classes and was loaded before the search
 - `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))

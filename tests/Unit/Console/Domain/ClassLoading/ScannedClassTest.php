@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GacelaTest\Unit\Console\Domain\ClassLoading;
+
+use ArrayIterator;
+use Closure;
+use Gacela\Console\Domain\AllAppModules\AllAppModulesFinder;
+use Gacela\Console\Domain\AllAppModules\AppModuleCreator;
+use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFinder;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
+use Gacela\Console\Domain\ProjectEvents\ProjectEventFinder;
+use Gacela\Framework\ClassResolver\Config\ConfigResolver;
+use Gacela\Framework\ClassResolver\Factory\FactoryResolver;
+use Gacela\Framework\ClassResolver\Provider\ProviderResolver;
+use IteratorIterator;
+use OuterIterator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use SplFileInfo;
+
+use function dirname;
+use function file_put_contents;
+use function mkdir;
+use function realpath;
+use function rmdir;
+use function spl_autoload_register;
+use function spl_autoload_unregister;
+use function sys_get_temp_dir;
+use function uniqid;
+use function unlink;
+
+final class ScannedClassTest extends TestCase
+{
+    private string $namespace = '';
+
+    private string $directory = '';
+
+    private string $file = '';
+
+    protected function setUp(): void
+    {
+        $this->namespace = uniqid('SeveralClasses');
+        $this->directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $this->namespace . DIRECTORY_SEPARATOR . 'Several';
+        mkdir($this->directory, 0777, true);
+        $path = $this->directory . DIRECTORY_SEPARATOR . 'SeveralFacade.php';
+        file_put_contents($path, '<?php namespace ' . $this->namespace . '\Several;'
+            . ' use Gacela\Framework\Event\GacelaEventInterface;'
+            . ' class First extends \RuntimeException {} class Second extends First {}');
+        $this->file = (string) realpath($path);
+    }
+
+    protected function tearDown(): void
+    {
+        unlink($this->file);
+        rmdir($this->directory);
+        rmdir(dirname($this->directory));
+    }
+
+    /**
+     * The autoloader finds the file by the name of the class, and would run it
+     * a second time: "Cannot redeclare class", which ends the process.
+     *
+     * @param Closure(OuterIterator<int, SplFileInfo>): mixed $scan
+     */
+    #[DataProvider('scans')]
+    public function test_a_file_that_already_ran_is_not_loaded_again(Closure $scan): void
+    {
+        require_once $this->file;
+
+        self::assertNotContains($this->nameOfFile(), $this->classesAskedFor($scan));
+    }
+
+    /**
+     * @param Closure(OuterIterator<int, SplFileInfo>): mixed $scan
+     */
+    #[DataProvider('scans')]
+    public function test_a_file_that_did_not_run_yet_is_loaded(Closure $scan): void
+    {
+        self::assertContains($this->nameOfFile(), $this->classesAskedFor($scan));
+    }
+
+    /**
+     * @return iterable<string, array{Closure(OuterIterator<int, SplFileInfo>): mixed}>
+     */
+    public static function scans(): iterable
+    {
+        yield 'modules' => [static fn (OuterIterator $files): array => (new AllAppModulesFinder(
+            $files,
+            new AppModuleCreator(new FactoryResolver(), new ConfigResolver(), new ProviderResolver()),
+        ))->findAllAppModules('')];
+        yield 'undiscovered facades' => [static fn (OuterIterator $files): array => (new UndiscoveredFacadeFinder($files, ['Facade']))->find()];
+        yield 'project events' => [static fn (OuterIterator $files): array => (new ProjectEventFinder($files))->find()];
+    }
+
+    public function test_a_class_its_own_file_declared_can_be_loaded(): void
+    {
+        self::assertTrue(ScannedClass::canBeLoaded(self::class, __FILE__));
+    }
+
+    /**
+     * @param Closure(OuterIterator<int, SplFileInfo>): mixed $scan
+     *
+     * @return list<string>
+     */
+    private function classesAskedFor(Closure $scan): array
+    {
+        $asked = [];
+        $autoloader = static function (string $class) use (&$asked): void {
+            $asked[] = $class;
+        };
+
+        spl_autoload_register($autoloader);
+        try {
+            $scan(new IteratorIterator(new ArrayIterator([new SplFileInfo($this->file)])));
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        return $asked;
+    }
+
+    private function nameOfFile(): string
+    {
+        return $this->namespace . '\Several\SeveralFacade';
+    }
+}

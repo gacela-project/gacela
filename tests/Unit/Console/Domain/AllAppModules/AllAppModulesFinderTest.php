@@ -116,6 +116,7 @@ final class AllAppModulesFinderTest extends TestCase
         yield 'letters outside ASCII' => ['TempUnusual\Über\ÜberFacade', '<?php namespace TempUnusual\Über; class ÜberFacade extends \Gacela\Framework\AbstractFacade {}'];
         yield 'keywords in capitals' => ['TempUnusual\Capital\CapitalFacade', "<?php\nNAMESPACE TempUnusual\\Capital;\nCLASS CapitalFacade EXTENDS \\Gacela\\Framework\\AbstractFacade {}"];
         yield 'comments between the words' => ['TempUnusual\Commented\CommentedFacade', "<?php\nnamespace /* the module */ TempUnusual\\Commented; class CommentedFacade // a Facade\n extends \\Gacela\\Framework\\AbstractFacade {}"];
+        yield 'a brace in the comment' => ['TempUnusual\Noted\NotedFacade', "<?php\nnamespace TempUnusual\\Noted; class /* {a} */ NotedFacade // a {Facade}\n # {b}\n extends \\Gacela\\Framework\\AbstractFacade {}"];
         yield 'a braced namespace' => ['TempUnusual\Braced\BracedFacade', "<?php\nnamespace TempUnusual\\Braced\n{\nclass BracedFacade extends \\Gacela\\Framework\\AbstractFacade {}\n}"];
     }
 

@@ -42,6 +42,7 @@
 
 - An id in `gacela.php` can be a numeric string, as in `addLazy('404', ...)`. The bootstrap stopped with a `TypeError`. `loadDefinitions()` still refuses one, and `debug:container` still stops on one
 - `extendService()` receives a string or a number that a Provider sets. It failed with "The passed instance is not extendable"
+- `extendProviderService()` extends the Provider's service when the application registers the same id too. The module stopped with "belongs to a parent container"
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there

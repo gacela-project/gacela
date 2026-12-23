@@ -129,6 +129,13 @@ final class Container implements ContainerInterface
     private array $extendedIds = [];
 
     /**
+     * Extensions that wait for this scope to register an id its parent has.
+     *
+     * @var array<string, list<Closure>>
+     */
+    private array $ownExtensions = [];
+
+    /**
      * @param BindingsMap $bindings
      * @param array<string, list<Closure>> $instancesToExtend
      * @param CompiledPlans $compiledPlans
@@ -358,13 +365,12 @@ final class Container implements ContainerInterface
 
         // The inner container refuses to extend a string or a number, and calls
         // a value that happens to be callable, such as `'strtolower'`.
-        if (isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance)) {
-            $this->inner->set($id, static fn (): mixed => $instance);
+        $isPlainValue = isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance);
+        $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
 
-            return;
+        foreach ($this->ownExtensions[$id] ?? [] as $extension) {
+            $this->inner->extend($id, $extension);
         }
-
-        $this->inner->set($id, $instance);
     }
 
     public function remove(string $id): void
@@ -391,6 +397,19 @@ final class Container implements ContainerInterface
         $this->extendedIds[$this->idBehind($id)] = true;
 
         return $this->inner->extend($id, $instance);
+    }
+
+    /**
+     * Extend what this scope registers under an id that its parent has too.
+     * {@see extend()} refuses that: it would change the service of the parent.
+     *
+     * @internal
+     */
+    public function extendOwn(string $id, Closure $extension): void
+    {
+        $id = $this->idBehind($id);
+        $this->extendedIds[$id] = true;
+        $this->ownExtensions[$id][] = $extension;
     }
 
     public function protect(Closure $instance): Closure

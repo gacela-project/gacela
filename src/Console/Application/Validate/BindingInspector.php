@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Application\Validate;
 
+use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Throwable;
 
 use function class_exists;
@@ -42,24 +44,34 @@ final class BindingInspector
         }
     }
 
+    /**
+     * The search for modules ran the files of the project before, and one that
+     * stopped halfway cannot run again: "Cannot redeclare class" ends the process.
+     */
     private function findingFor(string $key, mixed $value): ValidationFinding
     {
-        $keyIsType = class_exists($key) || interface_exists($key);
-
         if (is_string($value)) {
-            if (!class_exists($value)) {
+            $reason = ClassLoadFailures::reasonFor($value);
+            if ($reason !== null) {
+                return ValidationFinding::error(
+                    'Binding names a class that cannot be loaded',
+                    sprintf('%s -> %s: %s', $key, $value, $reason),
+                );
+            }
+
+            if (!ScannedClass::exists($value) || !class_exists($value, false)) {
                 return ValidationFinding::error(
                     'Binding value class does not exist',
                     sprintf('%s -> %s', $key, $value),
                 );
             }
 
-            if ($keyIsType && !is_subclass_of($value, $key) && $value !== $key) {
+            if ($value !== $key && ScannedClass::exists($key) && !is_subclass_of($value, $key)) {
                 return ValidationFinding::warning(
                     'Warning: Binding value may not be compatible with key',
                     sprintf('%s -> %s', $key, $value),
                     [
-                        sprintf('expected %s: %s', interface_exists($key) ? 'interface' : 'class', $key),
+                        sprintf('expected %s: %s', interface_exists($key, false) ? 'interface' : 'class', $key),
                         sprintf('actual:       %s', $this->describeTypeChain($value)),
                         sprintf('hint:         make %s extend or implement %s', $value, $key),
                     ],
@@ -67,7 +79,7 @@ final class BindingInspector
             }
         } elseif (is_object($value)
             // Callable objects (factories) are always valid; other objects must be instances of the key.
-            && !is_callable($value) && $keyIsType && !($value instanceof $key)
+            && !is_callable($value) && ScannedClass::exists($key) && !($value instanceof $key)
         ) {
             return ValidationFinding::error('Binding object is not instance of key', $key);
         }

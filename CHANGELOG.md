@@ -50,7 +50,7 @@
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
-- `doctor` fails on a binding to a class that does not exist, as its help says, and warns about a class that extends a pillar's base under a name nobody looks for, such as `BillingDependencyProvider`. It passed both
+- `doctor` fails on a binding to a class that does not exist, as its help says, so a build that passed can fail. For a class that Composer does not load, bind a closure. It also warns about a pillar under a name nobody looks for, such as `BillingDependencyProvider`. It passed both
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build. Symfony autowires the parameter
 
 #### CLI and discovery

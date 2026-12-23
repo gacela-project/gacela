@@ -13,6 +13,7 @@ use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
 use Gacela\Framework\ClassResolver\Cache\ClassNamePhpCache;
 use Gacela\Framework\ClassResolver\ClassResolverCache;
 use Gacela\Framework\Config\Config;
+use Gacela\Framework\Event\GacelaEventInterface;
 use Gacela\Framework\Gacela;
 use Gacela\Framework\Health\HealthStatus;
 use Gacela\Framework\Health\ModuleHealthCheckInterface;
@@ -27,6 +28,7 @@ use GacelaTest\Feature\Console\Doctor\Fixtures\UnhealthyHealthCheck;
 use GacelaTest\Feature\Console\Doctor\Fixtures\UnhealthyWithMetadataHealthCheck;
 use GacelaTest\Feature\Framework\PluginAttribute\Checkout\Discount;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
@@ -839,6 +841,28 @@ final class DoctorCommandTest extends TestCase
             putenv($environment === false ? 'APP_ENV' : 'APP_ENV=' . $environment);
             Gacela::resetCache();
         }
+    }
+
+    /**
+     * What a forgotten `use` line in `gacela.php` leaves.
+     *
+     * @param array<string, bool> $input
+     */
+    #[TestWith([[]])]
+    #[TestWith([['--json' => true]])]
+    public function test_a_binding_to_a_class_that_does_not_exist_fails_the_run(array $input): void
+    {
+        Gacela::bootstrap(__DIR__, function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->setFileCache(false, $this->cacheDir);
+            $config->addBinding(GacelaEventInterface::class, 'App\\NoSuchClass');
+        });
+
+        $tester = new CommandTester(new DoctorCommand());
+
+        self::assertSame(Command::FAILURE, $tester->execute($input));
+        self::assertStringContainsString('Binding value class does not exist', $tester->getDisplay());
+        self::assertStringContainsString('NoSuchClass', $tester->getDisplay());
     }
 
     /**

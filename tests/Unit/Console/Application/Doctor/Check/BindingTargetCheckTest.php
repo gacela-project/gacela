@@ -6,15 +6,19 @@ namespace GacelaTest\Unit\Console\Application\Doctor\Check;
 
 use ArrayObject;
 use Countable;
+use Error;
 use Gacela\Console\Application\Doctor\Check\BindingTargetCheck;
 use Gacela\Console\Application\Doctor\CheckStatus;
+use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Iterator;
 use ParseError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
+use function bin2hex;
 use function implode;
+use function random_bytes;
 use function spl_autoload_register;
 use function spl_autoload_unregister;
 use function substr;
@@ -48,6 +52,49 @@ final class BindingTargetCheckTest extends TestCase
         yield 'an object that does not fit' => [[Countable::class => new stdClass()], CheckStatus::Error, 'Countable'];
         yield 'an interface, which only an alias can name' => [[Countable::class => Iterator::class], CheckStatus::Error, 'Countable -> Iterator'];
         yield 'a numeric id' => [['404' => 'FakePage'], CheckStatus::Error, '404 -> FakePage'];
+    }
+
+    /**
+     * The application runs in both cases, so the build does too.
+     */
+    public function test_a_binding_that_nobody_reads_is_no_finding(): void
+    {
+        $result = (new BindingTargetCheck(['page' => 'FakePage', '404' => 'FakePage'], ['page', '404']))->run();
+
+        self::assertSame(CheckStatus::Ok, $result->status);
+    }
+
+    public function test_a_binding_of_a_class_that_builds_itself_is_a_warning(): void
+    {
+        $result = (new BindingTargetCheck([stdClass::class => 'FakeObject']))->run();
+
+        self::assertSame(CheckStatus::Warn, $result->status);
+        self::assertStringContainsString('stdClass -> FakeObject. The container builds stdClass itself instead', $result->details[0]);
+    }
+
+    /**
+     * The search for modules ran the file, which holds one class more and then
+     * stopped. To run it again would end the process.
+     */
+    public function test_a_file_that_stopped_halfway_does_not_run_again(): void
+    {
+        $asked = 0;
+        $class = 'Halfway' . bin2hex(random_bytes(4)) . '\\Exporter';
+        ClassLoadFailures::capture($class, new Error('Class "NotInstalled\\Writer" not found'), __FILE__);
+        $load = static function (string $name) use ($class, &$asked): void {
+            $asked += $name === $class ? 1 : 0;
+        };
+        spl_autoload_register($load);
+
+        try {
+            $result = (new BindingTargetCheck(['exporter' => $class]))->run();
+        } finally {
+            spl_autoload_unregister($load);
+        }
+
+        self::assertSame(0, $asked);
+        self::assertSame(CheckStatus::Error, $result->status);
+        self::assertStringContainsString('exporter -> ' . $class . ': Class "NotInstalled\\Writer" not found', $result->details[0]);
     }
 
     /**

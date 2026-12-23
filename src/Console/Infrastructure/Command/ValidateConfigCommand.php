@@ -9,6 +9,7 @@ use Gacela\Console\Application\Validate\BindingInspector;
 use Gacela\Console\Application\Validate\ValidationFinding;
 use Gacela\Console\Application\Validate\ValidationReport;
 use Gacela\Console\Application\Validate\ValidationSection;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Container\ValidationProblem;
 use Gacela\Framework\Config\Config;
 use Gacela\Framework\Container\Container;
@@ -241,7 +242,7 @@ final class ValidateConfigCommand extends Command
         $findings = [];
 
         try {
-            if (!class_exists($value)) {
+            if (!ScannedClass::exists($value) || !class_exists($value, false)) {
                 return [];
             }
 

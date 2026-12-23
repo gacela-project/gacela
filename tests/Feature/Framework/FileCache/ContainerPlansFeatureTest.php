@@ -10,6 +10,7 @@ use Gacela\Framework\Container\Container;
 use Gacela\Framework\Container\SharedPlanCache;
 use Gacela\Framework\Gacela;
 use GacelaTest\Feature\Framework\FileCache\Module\Persistence\FakeRepository;
+use GacelaTest\Feature\Framework\FileCache\ObjectDefault\PriceList;
 use GacelaTest\Feature\Util\DirectoryUtil;
 use PHPUnit\Framework\TestCase;
 
@@ -50,6 +51,20 @@ final class ContainerPlansFeatureTest extends TestCase
 
         self::assertNotSame([], $planned);
         self::assertEqualsCanonicalizing($planned, SharedPlanCache::getInstance()->classes());
+    }
+
+    public function test_an_object_as_a_constructor_default_does_not_stop_the_next_process(): void
+    {
+        $this->bootstrapWithFileCache();
+        (new Container())->get(PriceList::class);
+        (new Module\Facade())->getName();
+        SharedPlanCache::writeIfGrown();
+        self::assertFileExists($this->plansFile());
+
+        $this->bootstrapWithFileCache();
+
+        self::assertNotSame([], SharedPlanCache::getInstance()->classes());
+        self::assertSame(5, (new Container())->get(PriceList::class)->minimum->amount);
     }
 
     public function test_a_process_that_planned_nothing_new_does_not_write(): void

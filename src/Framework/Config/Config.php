@@ -641,6 +641,10 @@ final class Config implements ConfigInterface
      */
     private function loadAllConfigValues(): array
     {
+        // A second bootstrap reads the files again, so it has to find the ones
+        // added since the first.
+        PathFinder::resetCache();
+
         return $this->getFactory()
             ->createConfigLoader()
             ->loadAll();

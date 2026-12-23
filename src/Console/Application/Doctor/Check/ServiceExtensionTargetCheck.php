@@ -43,12 +43,14 @@ final class ServiceExtensionTargetCheck implements HealthCheck
      * @param list<string> $extensionIds ids passed to extendService()
      * @param list<string> $appContainerServiceIds ids the app container itself stores
      * @param array<class-string, list<string>> $providerScopedIds ids passed to extendProviderService(), by provider
+     * @param list<string> $appBindingIds ids the application binds with addBinding()
      */
     public function __construct(
         private readonly array $modules,
         private readonly array $extensionIds,
         private readonly array $appContainerServiceIds,
         private readonly array $providerScopedIds = [],
+        private readonly array $appBindingIds = [],
     ) {
     }
 
@@ -67,6 +69,7 @@ final class ServiceExtensionTargetCheck implements HealthCheck
         $appLevel = array_flip($this->appContainerServiceIds);
         $provided = $appLevel;
         $extended = array_flip($this->extensionIds);
+        $onlyBound = array_diff_key(array_flip($this->appBindingIds), $appLevel);
 
         foreach ($this->modules as $module) {
             $providerClass = $module->providerClass();
@@ -88,7 +91,14 @@ final class ServiceExtensionTargetCheck implements HealthCheck
         }
 
         foreach ($this->extensionIds as $extensionId) {
-            if (!isset($provided[$extensionId])) {
+            // A Provider that set()s the id does not help: a module scope skips
+            // extensions on every id the application provides, a binding included.
+            if (isset($onlyBound[$extensionId])) {
+                $warnings[] = sprintf(
+                    "'%s' is extended and bound with addBinding() -- an extension never applies to a binding, so register the id with addLazy() or addFactory() instead",
+                    $extensionId,
+                );
+            } elseif (!isset($provided[$extensionId])) {
                 $warnings[] = sprintf(
                     "'%s' is extended, and no Provider set()s it -- the extension will never apply",
                     $extensionId,

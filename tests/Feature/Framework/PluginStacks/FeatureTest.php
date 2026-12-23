@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Framework\PluginStacks;
 
+use Closure;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Exception\PluginStackException;
 use Gacela\Framework\Gacela;
+use Gacela\Framework\Plugins\PluginStack;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\CheckoutFacade;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\Discount;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\FiveHundredOff;
 use GacelaTest\Feature\Framework\PluginStacks\Checkout\TenPercentOff;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -68,6 +71,48 @@ final class FeatureTest extends TestCase
         });
 
         self::assertSame(1000, (new CheckoutFacade())->priceOf(1000));
+    }
+
+    /**
+     * `get(Discount::class)` means the thing registered under that id. The
+     * stack took its place, so a consumer that type-hints one discount got a
+     * collection.
+     *
+     * @param Closure(GacelaConfig): mixed $register
+     */
+    #[DataProvider('registrationsOfTheInterface')]
+    public function test_a_stack_and_one_registered_implementation_live_side_by_side(Closure $register): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config) use ($register): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+            $register($config);
+        });
+
+        self::assertInstanceOf(FiveHundredOff::class, Gacela::container()->get(Discount::class));
+        self::assertSame(900, (new CheckoutFacade())->priceOf(1000));
+    }
+
+    /**
+     * @return iterable<string, array{Closure(GacelaConfig): mixed}>
+     */
+    public static function registrationsOfTheInterface(): iterable
+    {
+        $build = static fn (): Discount => new FiveHundredOff();
+
+        yield 'a binding' => [static fn (GacelaConfig $config): GacelaConfig => $config->addBinding(Discount::class, FiveHundredOff::class)];
+        yield 'a lazy service' => [static fn (GacelaConfig $config): GacelaConfig => $config->addLazy(Discount::class, $build)];
+        yield 'a factory' => [static fn (GacelaConfig $config): GacelaConfig => $config->addFactory(Discount::class, $build)];
+        yield 'an alias' => [static fn (GacelaConfig $config): GacelaConfig => $config->addLazy('discount', $build)->addAlias(Discount::class, 'discount')];
+        yield 'a definition' => [static fn (GacelaConfig $config): GacelaConfig => $config->loadDefinitions([Discount::class => FiveHundredOff::class])];
+    }
+
+    public function test_the_interface_answers_with_the_stack_when_nothing_else_is_registered(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addPluginStack(Discount::class, [TenPercentOff::class]);
+        });
+
+        self::assertInstanceOf(PluginStack::class, Gacela::container()->get(Discount::class));
     }
 
     /**

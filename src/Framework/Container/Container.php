@@ -757,6 +757,18 @@ final class Container implements ContainerInterface
     }
 
     /**
+     * Where a plugin stack is stored when the application also registers one
+     * implementation of the same interface: `get(Interface::class)` means the
+     * registered one, and the stack has its own accessor.
+     *
+     * @internal
+     */
+    public static function pluginStackId(string $contract): string
+    {
+        return 'gacela.plugin-stack:' . $contract;
+    }
+
+    /**
      * Added on the first read of a tag rather than when the container is built,
      * so an application that reads no tag never loads the members. They follow
      * what `gacela.php` tagged; `tag()` skips an id already there.
@@ -889,17 +901,6 @@ final class Container implements ContainerInterface
             );
         }
 
-        foreach ($containerConfig->getPluginStacks() as $contract => $plugins) {
-            $container->set(
-                $contract,
-                static fn (): LazyPluginStack => new LazyPluginStack(
-                    $contract,
-                    AttributeMembership::pluginsOf($contract, $plugins, self::membershipScope(), self::attributeMembers(...)),
-                    $container,
-                ),
-            );
-        }
-
         // After the ids they name are registered, so a tagged binding is already
         // resolvable; before lazy services only because tagging never resolves.
         foreach ($containerConfig->getTags() as $tag => $ids) {
@@ -918,6 +919,19 @@ final class Container implements ContainerInterface
         // earlier position. Sources apply in declaration order, so the last one
         // wins among themselves too.
         $container->loadDefinitions($containerConfig->getDefinitions(), $announce);
+
+        // After every id is known: a stack takes the id of its interface only
+        // while nobody else registered that interface.
+        foreach ($containerConfig->getPluginStacks() as $contract => $plugins) {
+            $container->set(
+                $container->provides($contract) ? self::pluginStackId($contract) : $contract,
+                static fn (): LazyPluginStack => new LazyPluginStack(
+                    $contract,
+                    AttributeMembership::pluginsOf($contract, $plugins, self::membershipScope(), self::attributeMembers(...)),
+                    $container,
+                ),
+            );
+        }
 
         return $container;
     }

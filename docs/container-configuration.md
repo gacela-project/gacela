@@ -105,11 +105,13 @@ When two registrations name the same id, this is what the container answers with
 | `addLazy()` or `addFactory()`, and `addBinding()` | the `addLazy()` or `addFactory()` one, whichever source declared each |
 | `addBinding()`, `addLazy()`, `addFactory()` or a post-bootstrap `Container::set()`, and a module Provider that `set()`s the id | the Provider's value inside that module; the application container keeps its own |
 | `extendService()`, and a module Provider that `set()`s the id | the Provider's value, extended |
-| `extendService()` and `addLazy()` (or `addFactory()`, or `addBinding()`), and a module Provider that `set()`s the id | inside that module, the Provider's value **unextended**; the extension applies to the application-level service only |
+| `extendService()` and `addLazy()` (or `addFactory()`), and a module Provider that `set()`s the id | inside that module, the Provider's value **unextended**; the extension applies to the application-level service only |
+| `extendService()` and `addBinding()` | the binding, **unextended**, also in a module whose Provider `set()`s the id: a binding says which class to build and stores nothing to extend |
+| `addPluginStack()` for an interface, and any registration of that interface | each by its own accessor: `get()` answers with the registration, `getPluginStack()` with the stack |
 
 Within one container the rule is the same for every source: a registered service beats a binding. `addLazy()` and `addFactory()` register the value itself, while `addBinding()` only says which class to build for a type, and the container looks for a registered value before it builds anything. Two registrations of the same kind replace each other, and `gacela.php` comes last.
 
-A module owns its own wiring: the Provider registers on the module container after the application's services, and `extendService()` is the only application-level verb that reaches into it. That reach stops when the application container also provides the id, which is the last row. `doctor` reports that case for `addLazy()` and `addFactory()` under **service extensions**; drop one of the two registrations.
+A module owns its own wiring: the Provider registers on the module container after the application's services, and `extendService()` is the only application-level verb that reaches into it. That reach stops when the application container also provides the id, which is what the last two `extendService()` rows say. `doctor` reports both under **service extensions**; drop one of the two registrations, or use `addLazy()` in place of `addBinding()`.
 
 ## Conditional Bindings
 
@@ -202,7 +204,7 @@ $config->when(PaymentGateway::class)
     ->give(30);
 ```
 
-Any non-class value works: strings, numbers, booleans, arrays — or a closure when the value should be built lazily.
+Any non-class value works: strings, numbers, booleans, arrays — or a closure when the value should be built lazily. A name is matched as it is, so a class-string arrives as a string. To give an object to a named parameter, return it from a closure: `->needs('$logger')->give(static fn ($container) => $container->get(FileLogger::class))`.
 
 ## Constructor Injection with `#[Inject]`
 
@@ -259,7 +261,7 @@ A cycle reached through an injected property still raises `CircularDependencyExc
 For `#[Inject($override)] Type $p` on a class `Consumer`, the container tries:
 
 1. A runtime override passed to `make()` under `$p`'s name → use it (top-level parameters only).
-2. `$config->when(Consumer)->needs('$p')->give(X)` (a **named** contextual binding, matched on the parameter name) → resolve `X`.
+2. `$config->when(Consumer)->needs('$p')->give(X)` (a **named** contextual binding, matched on the parameter name) → use `X` as it is, or what it returns when it is a closure.
 3. `#[Inject($override)]` set → resolve `$override`.
 4. **`$p` has a default value → use the default.**
 5. `$config->when(Consumer)->needs(Type)->give(X)` → resolve `X`.
@@ -272,8 +274,9 @@ For `#[Inject($override)] Type $p` on a class `Consumer`, the container tries:
 > `__construct(?Engine $engine = null)` resolves to `null` even with
 > `addBinding(Engine::class, RealEngine::class)` registered — the binding is
 > silently not applied. Leave the default off a parameter you expect the
-> container to fill, or name it explicitly with `#[Inject]`, which is checked
-> first.
+> container to fill, or name the class with `#[Inject(RealEngine::class)]`,
+> which is checked first. A bare `#[Inject]` names no class, so the default
+> still wins.
 
 Nullability changes nothing on its own: a `?Foo` with no default and no binding is **not** resolved to `null`, it throws `DependencyNotFoundException` like any other unresolvable parameter. Only a default produces `null`.
 
@@ -388,6 +391,8 @@ final class ConnectionPool {}   // one instance, cached and reused
 #[Factory]
 final class ReportBuilder {}    // fresh instance on every resolution
 ```
+
+The three live in `Gacela\Container\Attribute`, unlike `#[Inject]`. Check the import when one seems to have no effect: PHP ignores an attribute whose class does not exist.
 
 `#[Factory]` produces a fresh instance through the container or `getProvidedDependency()` in a module Factory. `Gacela::get()` and `Gacela::getRequired()` still cache one instance per id until `Gacela::resetRequestState()` clears the Locator.
 

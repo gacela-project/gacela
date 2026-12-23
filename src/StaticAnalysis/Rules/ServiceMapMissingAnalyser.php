@@ -224,9 +224,9 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
      * Attributes are read off this class only, never its parents -- which is
      * what the runtime does, because PHP does not inherit attributes.
      *
-     * Null when an attribute takes the name from somewhere this file does not
-     * show, such as a constant of an interface: it can be any accessor, and
-     * declaring one twice is worse than not reporting it.
+     * Null when an attribute writes the name in a way this does not read, such
+     * as a constant of an interface: it can be any accessor, and declaring one
+     * twice is worse than not reporting it.
      *
      * @return list<string>|null
      */
@@ -247,14 +247,12 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
                     continue;
                 }
 
-                $value = $this->valueOf($argument, $node);
-                if (!$value instanceof Expr) {
+                $method = $this->stringValue($argument, $node);
+                if ($method === null) {
                     return null;
                 }
 
-                if ($value instanceof String_) {
-                    $declared[] = $value->value;
-                }
+                $declared[] = $method;
             }
         }
 
@@ -286,23 +284,27 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * The expression itself, or what a constant of this class holds:
-     * `method: self::ACCESSOR`. Null for a constant declared elsewhere.
+     * A literal, or a constant of this class that holds one:
+     * `method: self::ACCESSOR`.
      */
-    private function valueOf(Expr $value, ClassLike $node): ?Expr
+    private function stringValue(Expr $value, ClassLike $node): ?string
     {
-        if (!$value instanceof ClassConstFetch) {
-            return $value;
+        if ($value instanceof String_) {
+            return $value->value;
         }
 
-        if (!$value->class instanceof Name || !$value->name instanceof Identifier || !$this->names($value->class, $node)) {
+        if (!$value instanceof ClassConstFetch
+            || !$value->class instanceof Name
+            || !$value->name instanceof Identifier
+            || !$this->names($value->class, $node)
+        ) {
             return null;
         }
 
         foreach ($node->getConstants() as $constants) {
             foreach ($constants->consts as $constant) {
-                if ($constant->name->toString() === $value->name->toString()) {
-                    return $constant->value;
+                if ($constant->name->toString() === $value->name->toString() && $constant->value instanceof String_) {
+                    return $constant->value->value;
                 }
             }
         }

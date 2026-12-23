@@ -11,6 +11,7 @@ use Gacela\Psalm\CrossModuleRules;
 use Gacela\Psalm\DeclaredModuleDependencyRules;
 use Gacela\Psalm\Plugin;
 use Gacela\Psalm\ServiceMapMissingRules;
+use Gacela\Psalm\TraitRules;
 use PHPUnit\Framework\TestCase;
 use Psalm\Codebase;
 use Psalm\Config;
@@ -125,6 +126,7 @@ final class PluginTest extends TestCase
 
         self::assertContains(CrossModuleRules::class, $dispatcher->after_classlike_checks);
         self::assertContains(CrossModuleCallRules::class, $dispatcher->after_expression_checks);
+        self::assertContains(TraitRules::class, $dispatcher->after_file_checks);
         self::assertTrue(CrossModuleRules::isConfigured());
         self::assertTrue(CrossModuleCallRules::isConfigured());
     }

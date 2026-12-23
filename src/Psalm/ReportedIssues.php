@@ -59,14 +59,16 @@ final class ReportedIssues
      * @param list<Violation> $violations
      * @param Node            $analysedNode the node to locate a finding at when
      *                                      it carries none of its own
+     * @param array<int, string> $suppressed issues suppressed on the class-like,
+     *                                      for a hook whose source is the file
      */
-    public static function report(array $violations, Node $analysedNode, StatementsSource $source): void
+    public static function report(array $violations, Node $analysedNode, StatementsSource $source, array $suppressed = []): void
     {
         foreach ($violations as $violation) {
             $issue = self::toIssue($violation, $analysedNode, $source);
 
             if ($issue instanceof PluginIssue) {
-                IssueBuffer::maybeAdd($issue, $source->getSuppressedIssues());
+                IssueBuffer::maybeAdd($issue, [...$source->getSuppressedIssues(), ...$suppressed]);
             }
         }
     }

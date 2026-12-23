@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GacelaTest\Integration\Psalm;
 
+use function substr_count;
+
 /**
  * Runs Psalm for real with the cross-module check turned on from plugin config.
  *
@@ -20,6 +22,30 @@ final class CrossModuleRulesTest extends PsalmFixtureTestCase
             'GacelaCrossModuleAccess: Class ' . CrossModuleFixture\User\NamesTheOtherModule::class,
             $this->errorsIn('NamesTheOtherModule.php'),
         );
+    }
+
+    /**
+     * Psalm fires no class hook for a trait. Reported once, in the trait's own
+     * file, however many classes use it.
+     */
+    public function test_a_reference_written_in_a_trait_is_reported_once(): void
+    {
+        $this->skipIfPsalmCannotRun($this->analyseFixture());
+
+        self::assertSame(1, substr_count(
+            $this->analyseFixture(),
+            'GacelaCrossModuleAccess: Class ' . __NAMESPACE__ . '\CrossModuleFixture\User\NamesTheOtherModuleInATrait',
+        ));
+        self::assertNotSame('', $this->errorsIn('NamesTheOtherModuleInATrait.php'));
+    }
+
+    public function test_a_suppression_on_the_trait_is_honoured(): void
+    {
+        $errors = $this->analyseFixture();
+
+        $this->skipIfPsalmCannotRun($errors);
+        self::assertStringContainsString('NamesTheOtherModuleInATrait', $errors);
+        self::assertSame('', $this->errorsIn('SuppressedTrait.php'));
     }
 
     /**

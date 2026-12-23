@@ -52,6 +52,20 @@ final class CrossModuleMethodCallRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * `?ShopService` is a union with null, and the null member hid the class.
+     * `run(...)` is a node of its own, which a rule for method calls never sees.
+     */
+    public function test_a_call_on_a_nullable_dependency_and_a_callable_of_it_are_reported(): void
+    {
+        $error = $this->expectedError('NullableCallFactory', 'Shop\Domain\ShopService', 'Shop');
+
+        $this->analyse(
+            [__DIR__ . '/Fixture/CrossModule/UserCalls/NullableCallFactory.php'],
+            [[$error, 23, $this->expectedTip('Shop')], [$error, 28, $this->expectedTip('Shop')]],
+        );
+    }
+
     public function test_a_call_on_a_facade_is_allowed(): void
     {
         $this->analyse([__DIR__ . '/Fixture/CrossModule/UserCalls/ViaFacadeFactory.php'], []);

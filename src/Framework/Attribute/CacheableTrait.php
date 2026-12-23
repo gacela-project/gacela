@@ -29,6 +29,7 @@ use function preg_replace_callback;
 use function serialize;
 use function sprintf;
 use function str_contains;
+use function strcasecmp;
 
 /**
  * Enables #[Cacheable] support for facade methods.
@@ -120,7 +121,7 @@ trait CacheableTrait
                 $method = end($parts);
             }
 
-            $args ??= [];
+            $args ??= $this->argumentsOfCaller($method);
         }
 
         $attribute = $this->resolveCacheableAttribute($method);
@@ -150,7 +151,9 @@ trait CacheableTrait
         try {
             $cacheKey = $this->buildCacheKey($method, $args, $attribute);
         } catch (Throwable $throwable) {
-            if (!$throughClosure || $argsGiven) {
+            // Arguments nobody chose to put in the key: the call was never told
+            // that they have to be serializable.
+            if ($argsGiven || ($inferred && !$throughClosure)) {
                 throw $throwable;
             }
 
@@ -192,6 +195,49 @@ trait CacheableTrait
         }
 
         return $result;
+    }
+
+    /**
+     * For `cached($callback, __METHOD__)`: without them, every call of a method
+     * that takes arguments would share the entry of the first one. From a
+     * helper or a closure the caller is not that method, and its arguments say
+     * nothing about it.
+     *
+     * @return list<mixed>
+     */
+    private function argumentsOfCaller(string $method): array
+    {
+        $frame = debug_backtrace(0, 3)[2] ?? null;
+        if ($frame === null || !$this->isTheSameMethod($frame['function'], $method)) {
+            return [];
+        }
+
+        /** @var list<mixed> $args */
+        $args = $frame['args'] ?? [];
+
+        return $args;
+    }
+
+    /**
+     * A trait method runs under the alias a class gives it, while `__METHOD__`
+     * keeps the name the trait wrote.
+     */
+    private function isTheSameMethod(string $caller, string $method): bool
+    {
+        if (strcasecmp($caller, $method) === 0) {
+            return true;
+        }
+
+        if (!method_exists($this, $caller) || !method_exists($this, $method)) {
+            return false;
+        }
+
+        $running = new ReflectionMethod($this, $caller);
+        $named = new ReflectionMethod($this, $method);
+
+        return $running->getFileName() === $named->getFileName()
+            && $running->getStartLine() === $named->getStartLine()
+            && $running->getEndLine() === $named->getEndLine();
     }
 
     /**
@@ -293,7 +339,7 @@ trait CacheableTrait
     }
 
     /**
-     * @param list<mixed> $args
+     * @param array<array-key, mixed> $args
      */
     private function hashArgs(array $args): string
     {
@@ -302,8 +348,9 @@ trait CacheableTrait
         }
 
         if (count($args) === 1) {
+            // A named argument of a variadic method has its name as the key.
             /** @var mixed $first */
-            $first = $args[0];
+            $first = $args[0] ?? null;
             if (is_int($first) || is_string($first)) {
                 return (string) $first;
             }

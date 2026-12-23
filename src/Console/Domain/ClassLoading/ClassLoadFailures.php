@@ -18,12 +18,19 @@ final class ClassLoadFailures
         return self::$definedFailures[strtolower($className)] ?? null;
     }
 
-    public static function capture(string $className, Throwable $error): void
+    /**
+     * Kept only when the file cannot run a second time, because it declared the
+     * class or another one before it failed. Any other failure shows up again.
+     */
+    public static function capture(string $className, Throwable $error, string $realPath): void
     {
-        if (class_exists($className, false) || interface_exists($className, false) || trait_exists($className, false)) {
+        if (class_exists($className, false)
+            || interface_exists($className, false)
+            || trait_exists($className, false)
+            || !ScannedClass::canBeLoaded($className, $realPath)
+        ) {
             self::$definedFailures[strtolower($className)] = self::describe($error);
         }
-
     }
 
     public static function describe(Throwable $error): string

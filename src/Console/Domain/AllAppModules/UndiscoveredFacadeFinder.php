@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\AllAppModules;
 
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\AbstractFacade;
 use OuterIterator;
 use ReflectionClass;
@@ -88,10 +89,19 @@ final class UndiscoveredFacadeFinder
             return new UndiscoveredFacadeFile($realPath, $fullyQualifiedClassName, UndiscoveredFacadeProblem::NotLoadable, $reason);
         }
 
+        if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
+            return new UndiscoveredFacadeFile(
+                $realPath,
+                $fullyQualifiedClassName,
+                UndiscoveredFacadeProblem::NotLoadable,
+                'its file ran already and declared other classes, not this one',
+            );
+        }
+
         try {
             return $this->inspectClass($realPath, $fullyQualifiedClassName);
         } catch (Throwable $throwable) {
-            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable);
+            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable, $realPath);
             return new UndiscoveredFacadeFile(
                 $realPath,
                 $fullyQualifiedClassName,

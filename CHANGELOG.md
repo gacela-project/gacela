@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- `list:modules`, `doctor` and every other command that looks for modules no longer stop with "Cannot redeclare class" when a file named like a Facade or an event holds several other classes and was loaded before the search
 - `bootstrapModule()` accepts a string, a number, a list or `false` as the double of a container id. A string was ignored without a word, and the others stopped the test with a `TypeError`
 - `bootstrapModule()` refuses the name of a class that does not fit the type it replaces, as it already did for an object, and refuses `null`, which had no effect
 - `swapModuleConfig()` works after the module was used in the same test

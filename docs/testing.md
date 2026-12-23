@@ -118,7 +118,7 @@ Two things happen.
 | a `Closure` or a class-string, keyed by a class or interface | a container binding, a lazy service, and a binding scoped to the module's pillars |
 | anything but `null`, keyed by a **container id** | a replacement for that id wherever it is registered. A string, a number or a list is the value itself. The exact name of a class is built by the container; `static fn () => 'DateTime'` gives the string |
 
-Whatever a module's Provider registers under the same key is replaced too, also when it builds the service itself (`#[Provides(BillingFacade::class)]` that returns `new BillingFacade()`), or registers `null` for an optional one. A double of a `factory()` service is called for each read, like the service. The exception is a contextual binding, `$container->when(...)->needs(...)->give(...)`: that class keeps what the Provider gives it.
+Whatever a module's Provider registers under the same key is replaced too, also when it builds the service itself (`#[Provides(BillingFacade::class)]` that returns `new BillingFacade()`), or registers `null` for an optional one. A double of a `factory()` service is called for each read, like the service. Two things stay: what a contextual binding gives to one class, `$container->when(...)->needs(...)->give(...)`, and a plugin stack that the Provider registers, for `getPluginStack()`.
 
 The third argument is a `GacelaConfig` closure, composed with the narrowing rather than replacing it, for a slice that still has to configure the application it is a slice of:
 

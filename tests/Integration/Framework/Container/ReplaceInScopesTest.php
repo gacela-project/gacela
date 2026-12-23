@@ -6,6 +6,7 @@ namespace GacelaTest\Integration\Framework\Container;
 
 use ArrayObject;
 use Closure;
+use Countable;
 use Gacela\Framework\Container\Container;
 use Gacela\Framework\Plugins\LazyPluginStack;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -156,5 +157,69 @@ final class ReplaceInScopesTest extends TestCase
 
         self::assertSame($stack, $scope->get($stackId));
         self::assertSame('the double', $scope->get(ArrayObject::class));
+    }
+
+    /**
+     * A Provider may build the stack in a closure, and declare none before.
+     *
+     * @param Closure(Container, Closure): void $register
+     */
+    #[DataProvider('waysToRegisterAClosure')]
+    public function test_a_closure_that_builds_the_stack_stays_the_stack(Closure $register): void
+    {
+        $parent = new Container();
+        $parent->replaceInScopes(Countable::class, static fn (): string => 'the double');
+
+        $scope = $parent->createScope();
+        $stack = new LazyPluginStack(Countable::class, [], $scope);
+
+        $register($scope, static fn (): LazyPluginStack => $stack);
+
+        self::assertSame($stack, $scope->get(Container::pluginStackId(Countable::class)));
+        self::assertSame('the double', $scope->get(Countable::class));
+    }
+
+    /**
+     * @param Closure(Container, Closure): void $register
+     */
+    #[DataProvider('waysToRegisterAClosure')]
+    public function test_a_closure_does_not_replace_a_declared_stack(Closure $register): void
+    {
+        $parent = new Container();
+        $parent->set(Container::pluginStackId(Countable::class), static fn (): string => 'declared');
+        $parent->replaceInScopes(Countable::class, static fn (): string => 'the double');
+
+        $scope = $parent->createScope();
+
+        $register($scope, static fn (): string => 'a service');
+
+        self::assertSame('declared', $scope->get(Container::pluginStackId(Countable::class)));
+    }
+
+    /**
+     * @return iterable<string, array{Closure(Container, Closure): void}>
+     */
+    public static function waysToRegisterAClosure(): iterable
+    {
+        yield 'set' => [static fn (Container $scope, Closure $closure) => $scope->set(Countable::class, $closure)];
+        yield 'bind' => [static fn (Container $scope, Closure $closure) => $scope->bind(Countable::class, $closure)];
+        yield 'singleton' => [static fn (Container $scope, Closure $closure) => $scope->singleton(Countable::class, $closure)];
+    }
+
+    /**
+     * The scope forgets the alias with it, or the extension goes to the other id.
+     */
+    public function test_an_extension_after_an_alias_reaches_the_replacement(): void
+    {
+        $parent = new Container();
+        $parent->replaceInScopes('id', static fn (): string => 'the double');
+
+        $scope = $parent->createScope();
+        $scope->set('real', static fn (): string => 'real');
+        $scope->alias('id', 'real');
+
+        $scope->extend('id', static fn (string $current): string => $current . ', extended');
+
+        self::assertSame(['the double, extended', 'real'], [$scope->get('id'), $scope->get('real')]);
     }
 }

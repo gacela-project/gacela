@@ -324,7 +324,7 @@ final class Container implements ContainerInterface
     public function bind(string $abstract, string|callable|object $concrete): void
     {
         $this->inner->bind($abstract, $concrete);
-        $this->keepReplacement($abstract);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -333,7 +333,7 @@ final class Container implements ContainerInterface
     public function singleton(string $abstract, string|callable|object|null $concrete = null): void
     {
         $this->inner->singleton($abstract, $concrete);
-        $this->keepReplacement($abstract);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     public function bound(string $id): bool
@@ -347,7 +347,7 @@ final class Container implements ContainerInterface
     public function bindIf(string $abstract, string|callable|object $concrete): void
     {
         $this->inner->bindIf($abstract, $concrete);
-        $this->keepReplacement($abstract);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -356,7 +356,7 @@ final class Container implements ContainerInterface
     public function singletonIf(string $abstract, string|callable|object|null $concrete = null): void
     {
         $this->inner->singletonIf($abstract, $concrete);
-        $this->keepReplacement($abstract);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -756,7 +756,7 @@ final class Container implements ContainerInterface
     public function lazy(string $abstract, string|callable|null $concrete = null): void
     {
         $this->inner->lazy($abstract, $concrete);
-        $this->keepReplacement($abstract);
+        $this->keepReplacement($abstract, $concrete);
     }
 
     /**
@@ -953,9 +953,18 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * A factory gives a new service for each read, and so does what replaces it.
      * The interface of a plugin stack can have a service too, and only that one
      * is replaced: a closure may build the stack, so it is kept as one as well.
+     */
+    private function keepAsStack(string $id, Closure $closure): void
+    {
+        if (interface_exists($id, false) && !$this->provides(self::pluginStackId($id))) {
+            $this->inner->set(self::pluginStackId($id), $closure);
+        }
+    }
+
+    /**
+     * A factory gives a new service for each read, and so does what replaces it.
      */
     private function replacementOf(string $id, mixed $instance): Closure
     {
@@ -964,9 +973,7 @@ final class Container implements ContainerInterface
             return $replacement;
         }
 
-        if (interface_exists($id, false) && !$this->provides(self::pluginStackId($id))) {
-            $this->inner->set(self::pluginStackId($id), $instance);
-        }
+        $this->keepAsStack($id, $instance);
 
         return isset($this->factories[$instance])
             ? $this->inner->factory(static fn (self $container): mixed => $replacement($container))
@@ -977,15 +984,18 @@ final class Container implements ContainerInterface
      * For what does not go through {@see set()}. A stored service also wins
      * over a class that is only bound.
      */
-    private function keepReplacement(string $id): void
+    private function keepReplacement(string $id, mixed $concrete = null): void
     {
         if (!isset($this->replacements[$id])) {
             return;
         }
 
+        if ($concrete instanceof Closure) {
+            $this->keepAsStack($id, $concrete);
+        }
+
         // An alias is read before a service. One of itself hides nothing.
         $this->inner->alias($id, $id);
-        unset($this->aliases[$id]);
 
         try {
             $this->inner->set($id, $this->replacements[$id]);

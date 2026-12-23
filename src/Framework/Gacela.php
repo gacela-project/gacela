@@ -95,6 +95,10 @@ final class Gacela
         // accumulate within a single bootstrap without leaking across bootstraps.
         HealthCheckRegistry::reset();
 
+        // The config files are read again below, so the ones added since an
+        // earlier bootstrap have to be found.
+        PathFinder::resetCache();
+
         $setup = self::processConfigFnIntoSetup($configFn);
         $resetFirst = $setup->shouldResetInMemoryCache();
 

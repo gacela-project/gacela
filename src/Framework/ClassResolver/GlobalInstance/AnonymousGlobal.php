@@ -38,6 +38,9 @@ final class AnonymousGlobal
     /** @var array<string,object> */
     private static array $cachedGlobalInstances = [];
 
+    /** @var array<string,array<string,bool>> kind => class name => whether it extends the base class of that kind */
+    private static array $extendsItsBase = [];
+
     /**
      * @internal
      */
@@ -178,11 +181,19 @@ final class AnonymousGlobal
         $ownKey = '\\' . ltrim($className, '\\');
         $kind = substr($key, (int) strrpos($key, '\\') + 1);
 
-        if ($key === $ownKey || !isset(ResolvableTypes::BUILT_IN[$kind]) || !class_exists($className)) {
+        if ($key === $ownKey || !isset(ResolvableTypes::BUILT_IN[$kind])) {
             return $key;
         }
 
-        // Named, not imported: the four base classes depend on this one.
-        return isset((class_parents($className) ?: [])['Gacela\\Framework\\Abstract' . $kind]) ? $key : $ownKey;
+        if (!isset(self::$extendsItsBase[$kind][$className])) {
+            if (!class_exists($className)) {
+                return $key;
+            }
+
+            // Named, not imported: the four base classes depend on this one.
+            self::$extendsItsBase[$kind][$className] = isset((class_parents($className) ?: [])['Gacela\\Framework\\Abstract' . $kind]);
+        }
+
+        return self::$extendsItsBase[$kind][$className] ? $key : $ownKey;
     }
 }

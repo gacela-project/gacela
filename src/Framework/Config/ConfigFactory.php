@@ -22,6 +22,8 @@ use Gacela\Framework\Config\PathNormalizer\WithSuffixAbsolutePathStrategy;
 use Gacela\Framework\Event\Bootstrap\PackageConfigMergedEvent;
 use Gacela\Framework\Event\Dispatcher\EventDispatchingCapabilities;
 
+use function array_slice;
+use function count;
 use function sprintf;
 
 /**
@@ -118,7 +120,9 @@ final class ConfigFactory
 
         // First, so the project has the last word: the fold below lets a later
         // source win, and so does the setup merge each of these performs.
+        $namespacesOfProject = $this->setup->getProjectNamespaces();
         $gacelaConfigFiles = $this->discoverPackages($fileIo, $projectSetup, $envFactory instanceof GacelaConfigUsingGacelaPhpFileFactory);
+        $namespacesOfPackages = $this->takeNamespacesBehind(count($namespacesOfProject));
 
         if ($projectFactory instanceof GacelaConfigUsingGacelaPhpFileFactory) {
             $gacelaConfigFiles[] = $projectFactory->createGacelaFileConfig();
@@ -127,6 +131,8 @@ final class ConfigFactory
         if ($envFactory instanceof GacelaConfigUsingGacelaPhpFileFactory) {
             $gacelaConfigFiles[] = $envFactory->createGacelaFileConfig();
         }
+
+        $this->mergeProjectNamespaces($namespacesOfPackages);
 
         $this->packageDiscovery?->persistDeferredCache($this->packageCacheDirProvider());
 
@@ -277,6 +283,33 @@ final class ConfigFactory
         $services = $projectSetup?->externalServices() ?? [];
         if ($services !== [] && $this->setup instanceof SetupGacela) {
             $this->setup->mergeExternalServices($services);
+        }
+    }
+
+    /**
+     * Unlike the rest of the merge, the first namespace that has a class wins.
+     * What the packages added is taken out here and goes behind the project's.
+     *
+     * @return list<string>
+     */
+    private function takeNamespacesBehind(int $position): array
+    {
+        $namespaces = $this->setup->getProjectNamespaces();
+        $taken = array_slice($namespaces, $position);
+        if ($taken !== [] && $this->setup instanceof SetupGacela) {
+            $this->setup->setProjectNamespaces(array_slice($namespaces, 0, $position));
+        }
+
+        return $taken;
+    }
+
+    /**
+     * @param list<string> $namespaces
+     */
+    private function mergeProjectNamespaces(array $namespaces): void
+    {
+        if ($namespaces !== [] && $this->setup instanceof SetupGacela) {
+            $this->setup->mergeProjectNamespaces($namespaces);
         }
     }
 

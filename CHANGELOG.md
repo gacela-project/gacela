@@ -27,6 +27,7 @@
 - A second `addHandlerRegistry()` for one registry in one file adds to the first. It replaced it. A class added twice to a plugin stack appears once
 - With `resetInMemoryCache()` in `gacela.php` and a bootstrap closure, the closure, `gacela.php` and the package files run once. They ran twice
 - A package can read a service that `gacela.php` declares with `addExternalService()`, also with a bootstrap closure. That stopped the bootstrap
+- The namespaces that `gacela.php` sets are searched before those of a package, also with a bootstrap closure. The package's came first there
 - A second bootstrap in one process reads files added to `config/` since the first. It missed them
 - The error for a missing config key names the module's Config and how to list the loaded keys. It named `Gacela\Framework\Config\Config`
 

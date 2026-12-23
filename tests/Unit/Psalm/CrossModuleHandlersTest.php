@@ -181,15 +181,18 @@ final class CrossModuleHandlersTest extends TestCase
     }
 
     /**
-     * In a trait `$this` is the class that uses it, here one of Billing.
+     * In a trait `$this` is the class that uses it, here one of Billing. The
+     * trait may call that class and what it holds, but no third module.
      */
-    public function test_the_call_half_allows_a_trait_to_call_the_class_that_uses_it(): void
+    public function test_the_call_half_allows_a_trait_to_call_the_module_that_uses_it(): void
     {
         $this->configure();
         $user = 'App\Modules\Billing\Domain\InvoiceRepository';
+        $held = 'App\Modules\Billing\Domain\InvoiceNumber';
 
-        self::assertCount(1, $this->callViolations($user));
-        self::assertSame([], $this->callViolationsIn($user, $user));
+        self::assertCount(2, $this->callViolations($user, $held));
+        self::assertSame([], $this->callViolationsIn($user, $user, $held));
+        self::assertCount(1, $this->callViolationsIn($user, $held, 'App\Modules\Stock\Domain\Shelf'));
     }
 
     private function configure(string $root = self::ROOT): void

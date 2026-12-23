@@ -14,9 +14,6 @@ use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 
-use function array_diff;
-use function array_values;
-
 /**
  * The half of the cross-module check that resolves a method call's receiver by
  * type, for the boundary a call site never names.
@@ -83,10 +80,8 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
      * What the rule finds, apart from the reporting -- see
      * {@see ClassRules::violationsIn()} for why the two are split.
      *
-     * In a trait the caller is the trait and `$this` is the class that uses it:
-     * calling itself is no crossing.
-     *
-     * @param string|null $self the class `$this` stands for
+     * @param string|null $self the class `$this` stands for, which in a trait is
+     *                          the one that uses it and not the calling class
      *
      * @return list<Violation>
      */
@@ -96,16 +91,9 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
         NodeTypeProvider $types,
         ?string $self = null,
     ): array {
-        if (!self::$analyser instanceof CrossModuleMethodCallAnalyser) {
-            return [];
-        }
-
-        $receivers = self::receiverClasses($expr, $types);
-        if ($self !== null) {
-            $receivers = array_values(array_diff($receivers, [$self]));
-        }
-
-        return self::$analyser->analyse($callingClass, $receivers);
+        return self::$analyser instanceof CrossModuleMethodCallAnalyser
+            ? self::$analyser->analyse($callingClass, self::receiverClasses($expr, $types), $self)
+            : [];
     }
 
     /**

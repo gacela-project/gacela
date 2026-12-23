@@ -15,9 +15,6 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Type\TypeCombinator;
 
-use function array_diff;
-use function array_values;
-
 /**
  * @implements Rule<Expr>
  *
@@ -87,16 +84,9 @@ final class CrossModuleMethodCallRule implements Rule
         // that is no object names no class.
         $receivers = TypeCombinator::removeNull($scope->getType($receiver))->getObjectClassNames();
 
-        // Code in a trait belongs to the module of the trait. There `$this` is
-        // the class that uses it, and calling itself is no crossing.
-        $trait = $scope->getTraitReflection();
-        if ($trait instanceof ClassReflection) {
-            return RuleErrors::from($this->analyser->analyse(
-                $trait->getName(),
-                array_values(array_diff($receivers, [$classReflection->getName()])),
-            ));
-        }
+        // Code in a trait belongs to the module of the trait.
+        $caller = $scope->getTraitReflection() ?? $classReflection;
 
-        return RuleErrors::from($this->analyser->analyse($classReflection->getName(), $receivers));
+        return RuleErrors::from($this->analyser->analyse($caller->getName(), $receivers, $classReflection->getName()));
     }
 }

@@ -10,4 +10,9 @@ final class TraitCallFactory
 {
     use ReachesIntoTheShop;
     use RunsTheShop;
+
+    public function __construct(
+        private readonly OwnHelper $ownHelper,
+    ) {
+    }
 }

@@ -83,7 +83,7 @@ format. In practice:
 | extension points | `addPluginStack()`, `addHandlerRegistry()`, `tag()`, `extendService()`, `extendProviderService()` |
 | behaviour at boot | `addPlugin()`, `registerSpecificListener()`, `registerGenericListener()` |
 | declarations | `declareConfigSchema()`, `declareDtoSchema()`, `addResolvableType()`, `addSuffixType*()` |
-| configuration values | `addAppConfigKeyValue()` |
+| configuration values | a default in `declareConfigSchema()`, or `addAppConfigKeyValue()` |
 | health | `addHealthCheck()` |
 
 Or by attribute, with no line in the config file: a class in the package's
@@ -97,11 +97,14 @@ from a path inside the application's module paths. The package still needs
 Two things a package should not reach for:
 
 - **`addAppConfig()`** — a config path resolves against the *application* root,
-  which the package knows nothing about. Ship `addAppConfigKeyValue()` defaults
-  instead, and let the application's own config layers override them.
+  which the package knows nothing about. Declare the key with a default instead:
+  `declareConfigSchema(['audit.enabled' => ConfigType::bool()->default(true)])`.
+  The application's config files override it. They do not override a value set
+  with `addAppConfigKeyValue()`: only `gacela.php` does.
 - **`setProjectNamespaces()` / `setAppModulePaths()`** — these describe the
-  application, and the merger *replaces* the module paths rather than appending,
-  so a package setting them would take the application's own list away.
+  application. The merger *replaces* the module paths rather than appending, so
+  a package setting them would take away the list of a bootstrap closure. The
+  namespaces of a package are searched after the application's.
 
 ## Merge order
 

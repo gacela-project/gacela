@@ -11,10 +11,13 @@ use Gacela\Framework\Bootstrap\Package\PackageRefusal;
 use Gacela\Framework\Config\Config;
 use Gacela\Framework\Gacela;
 use GacelaTest\Feature\Framework\PackageDiscovery\App\Auditing\AuditingFacade;
+use GacelaTest\Feature\Framework\PackageDiscovery\App\Auditing\AuditingFactory;
 use GacelaTest\Feature\Framework\PackageDiscovery\App\BootLog;
 use GacelaTest\Feature\Framework\PackageDiscovery\Packages\AuditTrail\AuditRecorder;
 use GacelaTest\Feature\Framework\PackageDiscovery\Packages\AuditTrail\AuditSinkInterface;
+use GacelaTest\Feature\Framework\PackageDiscovery\Packages\ClaimsNamespace\Auditing\AuditingFactory as PackageAuditingFactory;
 use GacelaTest\Feature\Framework\PackageDiscovery\Support\InstalledPackages;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 use function array_map;
@@ -138,6 +141,33 @@ final class PackageDiscoveryTest extends TestCase
 
         $this->bootstrap();
         self::assertSame('2001', Config::getInstance()->get('package.saw'));
+    }
+
+    /**
+     * The first namespace that has the class wins, unlike everything else that
+     * a package and the project both declare.
+     *
+     * @param class-string $expected
+     */
+    #[TestWith(['PackageDiscovery\App', AuditingFactory::class], 'the project has the class')]
+    #[TestWith(['PackageDiscovery\Other', PackageAuditingFactory::class], 'only the package has it')]
+    public function test_the_namespace_of_a_package_is_searched_after_the_project(string $namespace, string $expected): void
+    {
+        $this->installed->install(['ClaimsNamespace']);
+        $this->installed->writeGacelaPhp(<<<PHP
+            use Gacela\Framework\Bootstrap\GacelaConfig;
+
+            return static function (GacelaConfig \$config): void {
+                \$config->setFileCache(false);
+                \$config->setProjectNamespaces(['GacelaTest\\Feature\\Framework\\{$namespace}']);
+            };
+            PHP);
+
+        Gacela::bootstrap($this->installed->appRoot);
+        self::assertInstanceOf($expected, (new AuditingFacade())->getFactory(), 'without a closure');
+
+        $this->bootstrap();
+        self::assertInstanceOf($expected, (new AuditingFacade())->getFactory(), 'with a closure');
     }
 
     public function test_dont_discover_in_the_bootstrap_closure_refuses_a_package(): void

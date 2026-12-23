@@ -23,7 +23,9 @@ function takeMemoryBeforeTheClockStarts(int $bytes): void
     $taken = memory_get_usage(true);
     $wanted = $taken + $bytes;
 
-    while ($taken < $wanted) {
+    // 1024 pieces are twice what 16 MB need. With USE_ZEND_ALLOC=0 the figure
+    // stays 0, and nothing else would end the loop.
+    while ($taken < $wanted && \count($pieces) < 1024) {
         $piece = str_repeat('.', 32 * 1024);
         $pieces[] = $piece;
 

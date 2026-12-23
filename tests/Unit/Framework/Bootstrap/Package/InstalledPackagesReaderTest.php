@@ -150,6 +150,16 @@ final class InstalledPackagesReaderTest extends TestCase
         self::assertSame($reader->read(), $reader->readWhenAnyHas('gacela'));
     }
 
+    /**
+     * Composer writes the escape character of a coloured description this way.
+     */
+    public function test_a_control_character_is_no_reason_to_read_the_manifest(): void
+    {
+        $this->writeRaw('{"packages": [{"name": "acme/first", "description": "\u001b[32mgreen\u001b[0m"}]}');
+
+        self::assertSame([], (new InstalledPackagesReader($this->appRoot))->readWhenAnyHas('gacela'));
+    }
+
     public function test_a_missing_manifest_has_no_key_either(): void
     {
         self::assertNull((new InstalledPackagesReader($this->appRoot))->readWhenAnyHas('gacela'));

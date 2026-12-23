@@ -71,6 +71,9 @@ final class InstalledPackagesReader
      * without a file cache every bootstrap asks. To look for the key first
      * takes a tenth of that, and most projects install no package with it.
      *
+     * @param string $key made of the letters a to z: JSON can spell others in
+     *                    ways that the search does not know
+     *
      * @return list<mixed>|null
      */
     public function readWhenAnyHas(string $key): ?array
@@ -130,7 +133,7 @@ final class InstalledPackagesReader
         }
 
         // JSON may also spell a letter as `\u0067`. Composer does not.
-        return str_contains($json, '\u00');
+        return str_contains($json, '\u006') || str_contains($json, '\u007');
     }
 
     private function contents(): ?string

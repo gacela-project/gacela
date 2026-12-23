@@ -150,6 +150,26 @@ final class ScannedClassTest extends TestCase
     }
 
     /**
+     * Linux gives the inode of a deleted file to the next new one.
+     */
+    public function test_a_new_file_is_not_taken_for_a_deleted_one_that_ran(): void
+    {
+        $first = $this->directory . DIRECTORY_SEPARATOR . 'First.php';
+        $second = $this->directory . DIRECTORY_SEPARATOR . 'Second.php';
+        file_put_contents($first, '<?php namespace ' . $this->namespace . '; class RanAndGone {}');
+        require $first;
+        self::assertFalse(ScannedClass::canBeLoaded($this->namespace . '\First', (string) realpath($first)));
+        unlink($first);
+
+        file_put_contents($second, '<?php return [];');
+        try {
+            self::assertTrue(ScannedClass::canBeLoaded($this->namespace . '\Second', (string) realpath($second)));
+        } finally {
+            unlink($second);
+        }
+    }
+
+    /**
      * A cache file is included and deleted in one process.
      */
     public function test_an_included_file_that_is_gone_raises_no_warning(): void

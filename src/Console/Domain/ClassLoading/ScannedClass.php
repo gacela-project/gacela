@@ -7,10 +7,12 @@ namespace Gacela\Console\Domain\ClassLoading;
 use ReflectionClass;
 use ReflectionFunction;
 
+use function array_keys;
 use function array_slice;
 use function class_exists;
 use function count;
 use function enum_exists;
+use function fileinode;
 use function get_declared_classes;
 use function get_declared_interfaces;
 use function get_declared_traits;
@@ -19,7 +21,7 @@ use function get_included_files;
 use function interface_exists;
 use function is_file;
 use function realpath;
-use function stat;
+use function strtolower;
 use function trait_exists;
 
 /**
@@ -27,12 +29,12 @@ use function trait_exists;
  */
 final class ScannedClass
 {
-    /** @var array<string, true> identities, read from the list of included files as it grows */
+    /** @var array<string, array<string, true>> real paths by their lower case, read from the list of included files as it grows */
     private static array $ranFiles = [];
 
     private static int $readFromTheList = 0;
 
-    /** @var array<string, true> identities of the files that declared a class or a function */
+    /** @var array<string, array<string, true>> the files that declared a class or a function, by the same key */
     private static array $declaringFiles = [];
 
     /** @var array<string, true> the declarations read into the list above */
@@ -68,27 +70,37 @@ final class ScannedClass
     {
         $files = get_included_files();
         foreach (array_slice($files, self::$readFromTheList) as $file) {
-            self::$ranFiles[self::identityOf($file)] = true;
+            $path = realpath($file) ?: $file;
+            self::$ranFiles[strtolower($path)][$path] = true;
         }
 
         self::$readFromTheList = count($files);
 
-        return isset(self::$ranFiles[self::identityOf($realPath)]);
+        return self::holds(self::$ranFiles, $realPath);
     }
 
     /**
      * PHP keeps the path a file was included by. On macOS and Windows the same
-     * file answers to any letter case, and `realpath()` may keep that case.
+     * file answers to any letter case, and `realpath()` may keep that case. The
+     * inode only settles that: Linux gives the one of a deleted file to the
+     * next new file, so it says nothing about two different names.
+     *
+     * @param array<string, array<string, true>> $files
      */
-    private static function identityOf(string $path): string
+    private static function holds(array $files, string $realPath): bool
     {
-        // Asked first: an included file can be gone by now, and an error handler
-        // sees the warning of stat() even when it is silenced.
-        $stat = is_file($path) ? @stat($path) : false;
+        $sameLetters = $files[strtolower($realPath)] ?? [];
+        if (isset($sameLetters[$realPath])) {
+            return true;
+        }
 
-        return $stat !== false && $stat['ino'] !== 0
-            ? $stat['dev'] . ':' . $stat['ino']
-            : (realpath($path) ?: $path);
+        foreach (array_keys($sameLetters) as $path) {
+            if (is_file($path) && fileinode($path) === fileinode($realPath)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function declaredSomething(string $realPath): bool
@@ -105,14 +117,15 @@ final class ScannedClass
             }
         }
 
-        return isset(self::$declaringFiles[self::identityOf($realPath)]);
+        return self::holds(self::$declaringFiles, $realPath);
     }
 
     private static function readDeclaration(string $name, string|false $file): void
     {
         self::$readDeclarations[$name] = true;
         if ($file !== false) {
-            self::$declaringFiles[self::identityOf($file)] = true;
+            $path = realpath($file) ?: $file;
+            self::$declaringFiles[strtolower($path)][$path] = true;
         }
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Psalm;
 
+use PhpParser\Comment\Doc;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Namespace_;
@@ -11,9 +12,9 @@ use PhpParser\Node\Stmt\Trait_;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
 
-use function explode;
 use function preg_match_all;
-use function trim;
+
+use const PREG_OFFSET_CAPTURE;
 
 /**
  * The rules about what a source names, applied to traits.
@@ -42,16 +43,22 @@ final class TraitRules implements AfterFileAnalysisInterface
      * Read here because the source of a file hook knows only what is suppressed
      * for the whole file.
      *
-     * @return list<string>
+     * @return array<int, string> by the offset of the name in the file
      */
     public static function suppressedOn(Trait_ $trait): array
     {
-        preg_match_all('/@psalm-suppress\s+(\w+(?:\s*,\s*\w+)*)/', (string) $trait->getDocComment()?->getText(), $matches);
+        $docComment = $trait->getDocComment();
+        if (!$docComment instanceof Doc) {
+            return [];
+        }
+
+        preg_match_all('/@psalm-suppress\s+(\w+(?:\s*,\s*\w+)*)/', $docComment->getText(), $lists, PREG_OFFSET_CAPTURE);
 
         $issues = [];
-        foreach ($matches[1] as $names) {
-            foreach (explode(',', $names) as $name) {
-                $issues[] = trim($name);
+        foreach ($lists[1] as [$list, $start]) {
+            preg_match_all('/\w+/', $list, $names, PREG_OFFSET_CAPTURE);
+            foreach ($names[0] as [$name, $offset]) {
+                $issues[$docComment->getStartFilePos() + $start + $offset] = $name;
             }
         }
 

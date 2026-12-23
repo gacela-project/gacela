@@ -74,12 +74,17 @@ final class CrossModuleMethodCallAnalyser
      * @param list<string> $receiverClasses the classes the receiver's type resolves
      *                                      to; empty when the host could not tell
      * @param string|null  $usingClass      the class that uses the calling trait; a
-     *                                      trait may call what that class holds
+     *                                      trait may call what that class holds, and
+     *                                      one that no module owns acts for it
      *
      * @return list<Violation>
      */
     public function analyse(string $callingClass, array $receiverClasses, ?string $usingClass = null): array
     {
+        if ($usingClass !== null && ($this->boundary->isShared($callingClass) || $this->boundary->moduleOf($callingClass) === null)) {
+            $callingClass = $usingClass;
+        }
+
         if ($this->boundary->isShared($callingClass)) {
             return [];
         }

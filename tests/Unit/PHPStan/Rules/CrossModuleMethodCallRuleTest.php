@@ -82,6 +82,32 @@ final class CrossModuleMethodCallRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * No module answers for a shared trait, so the class that uses it does.
+     */
+    public function test_a_call_in_a_shared_trait_is_judged_as_the_class_that_uses_it(): void
+    {
+        $this->sharedNamespaces = [self::ROOT . '\Shared'];
+
+        $this->analyse(
+            [
+                __DIR__ . '/Fixture/CrossModule/UserCalls/SharedTraitFactory.php',
+                __DIR__ . '/Fixture/CrossModule/Shared/RunsAnyShop.php',
+            ],
+            [[$this->expectedError('SharedTraitFactory', 'Shop\Domain\ShopService', 'Shop'), 13, $this->expectedTip('Shop')]],
+        );
+    }
+
+    public function test_a_call_on_a_union_with_a_member_that_is_no_object_is_reported(): void
+    {
+        $error = $this->expectedError('UnionCallFactory', 'Shop\Domain\ShopService', 'Shop');
+
+        $this->analyse(
+            [__DIR__ . '/Fixture/CrossModule/UserCalls/UnionCallFactory.php'],
+            [[$error, 13, $this->expectedTip('Shop')], [$error, 18, $this->expectedTip('Shop')]],
+        );
+    }
+
     public function test_a_call_on_a_facade_is_allowed(): void
     {
         $this->analyse([__DIR__ . '/Fixture/CrossModule/UserCalls/ViaFacadeFactory.php'], []);

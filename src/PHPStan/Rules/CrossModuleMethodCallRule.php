@@ -13,6 +13,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Node\MethodCallableNode;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
+use PHPStan\Type\ObjectWithoutClassType;
 use PHPStan\Type\TypeCombinator;
 
 /**
@@ -80,9 +81,13 @@ final class CrossModuleMethodCallRule implements Rule
 
         // Empty for an untyped or `mixed` receiver, which is not evidence of
         // a violation -- guessing there would turn the rule into noise.
-        // Without null first: `?Ledger` is a union, and a union with a member
-        // that is no object names no class.
-        $receivers = TypeCombinator::removeNull($scope->getType($receiver))->getObjectClassNames();
+        $type = $scope->getType($receiver);
+        $receivers = $type->getObjectClassNames();
+        if ($receivers === []) {
+            // `?Ledger` and `Ledger|false` are unions, and a union with a member
+            // that is no object names no class.
+            $receivers = TypeCombinator::intersect($type, new ObjectWithoutClassType())->getObjectClassNames();
+        }
 
         // Code in a trait belongs to the module of the trait.
         $caller = $scope->getTraitReflection() ?? $classReflection;

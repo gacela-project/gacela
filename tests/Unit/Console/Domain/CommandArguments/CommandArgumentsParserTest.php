@@ -72,12 +72,12 @@ final class CommandArgumentsParserTest extends TestCase
      * @param array<string, mixed> $composerJson
      */
     #[DataProvider('composerJsonWithoutMapping')]
-    public function test_without_a_psr4_mapping_it_shows_the_one_to_add(array $composerJson, string $path, string $namespace): void
+    public function test_without_a_psr4_mapping_it_shows_the_one_to_add(array $composerJson, string $path, string $namespace, string $usablePath): void
     {
         $this->expectException(CommandArgumentsException::class);
         $this->expectExceptionMessage(
             'composer.json maps no namespace to a directory, so there is nowhere to write ' . $path . '. '
-            . "Add this to it, then run `composer dump-autoload`:\n\n"
+            . 'Add this to it, run `composer dump-autoload`, then use the path ' . $usablePath . ":\n\n"
             . '  "autoload": { "psr-4": { "' . $namespace . '\\\\": "src/" } }',
         );
 
@@ -85,14 +85,15 @@ final class CommandArgumentsParserTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, string, string}>
+     * @return iterable<string, array{array<string, mixed>, string, string, string}>
      */
     public static function composerJsonWithoutMapping(): iterable
     {
-        yield 'no autoload' => [[], 'App/Blog', 'App'];
-        yield 'no psr-4' => [['autoload' => []], 'Acme/Blog', 'Acme'];
-        yield 'an empty psr-4' => [['autoload' => ['psr-4' => []]], 'App/Blog', 'App'];
-        yield 'a module without a namespace' => [[], 'Blog', 'App'];
+        yield 'no autoload' => [[], 'App/Blog', 'App', 'App/Blog'];
+        yield 'no psr-4' => [['autoload' => []], 'Acme/Shop/Cart', 'Acme', 'Acme/Shop/Cart'];
+        yield 'an empty psr-4' => [['autoload' => ['psr-4' => []]], 'App/Blog', 'App', 'App/Blog'];
+        yield 'a module without a namespace' => [[], 'Blog', 'App', 'App/Blog'];
+        yield 'a directory in place of the namespace' => [[], 'src/Blog', 'App', 'App/Blog'];
     }
 
     public function test_parse_one_level_from_root_namespace(): void

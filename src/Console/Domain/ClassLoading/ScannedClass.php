@@ -18,6 +18,7 @@ use function get_defined_functions;
 use function get_included_files;
 use function interface_exists;
 use function realpath;
+use function stat;
 use function trait_exists;
 
 /**
@@ -25,7 +26,7 @@ use function trait_exists;
  */
 final class ScannedClass
 {
-    /** @var array<string, true> real paths, read from the list of included files as it grows */
+    /** @var array<string, true> identities, read from the list of included files as it grows */
     private static array $ranFiles = [];
 
     private static int $readFromTheList = 0;
@@ -60,24 +61,39 @@ final class ScannedClass
     {
         $files = get_included_files();
         foreach (array_slice($files, self::$readFromTheList) as $file) {
-            self::$ranFiles[realpath($file) ?: $file] = true;
+            self::$ranFiles[self::identityOf($file)] = true;
         }
 
         self::$readFromTheList = count($files);
 
-        return isset(self::$ranFiles[$realPath]);
+        return isset(self::$ranFiles[self::identityOf($realPath)]);
+    }
+
+    /**
+     * PHP keeps the path a file was included by. On macOS and Windows the same
+     * file answers to any letter case, and `realpath()` may keep that case.
+     */
+    private static function identityOf(string $path): string
+    {
+        $stat = @stat($path);
+
+        return $stat !== false && $stat['ino'] !== 0
+            ? $stat['dev'] . ':' . $stat['ino']
+            : (realpath($path) ?: $path);
     }
 
     private static function declaredSomething(string $realPath): bool
     {
+        $identity = self::identityOf($realPath);
+
         foreach ([...get_declared_classes(), ...get_declared_interfaces(), ...get_declared_traits()] as $name) {
-            if (self::isFile((new ReflectionClass($name))->getFileName(), $realPath)) {
+            if (self::isFile((new ReflectionClass($name))->getFileName(), $identity)) {
                 return true;
             }
         }
 
         foreach (get_defined_functions()['user'] as $name) {
-            if (self::isFile((new ReflectionFunction($name))->getFileName(), $realPath)) {
+            if (self::isFile((new ReflectionFunction($name))->getFileName(), $identity)) {
                 return true;
             }
         }
@@ -85,8 +101,8 @@ final class ScannedClass
         return false;
     }
 
-    private static function isFile(string|false $file, string $realPath): bool
+    private static function isFile(string|false $file, string $identity): bool
     {
-        return $file !== false && ($file === $realPath || realpath($file) === $realPath);
+        return $file !== false && self::identityOf($file) === $identity;
     }
 }

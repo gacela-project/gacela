@@ -114,7 +114,7 @@ final class AllAppModulesFinder
                 return null;
             }
         } catch (Throwable $throwable) {
-            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable);
+            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable, $realPath);
             return null;
         }
 

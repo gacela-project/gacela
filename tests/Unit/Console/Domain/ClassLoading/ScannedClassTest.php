@@ -22,6 +22,7 @@ use SplFileInfo;
 
 use function dirname;
 use function file_put_contents;
+use function is_file;
 use function mkdir;
 use function realpath;
 use function rmdir;
@@ -132,6 +133,41 @@ final class ScannedClassTest extends TestCase
         }
 
         self::assertFalse(ScannedClass::canBeLoaded($this->nameOfFile(), $this->file));
+    }
+
+    public function test_a_file_that_ran_under_another_letter_case_is_recognised(): void
+    {
+        $path = $this->directory . DIRECTORY_SEPARATOR . 'severalfacade.php';
+        if (!is_file($path)) {
+            self::markTestSkipped('This disk tells letter cases apart.');
+        }
+
+        require $path;
+
+        self::assertFalse(ScannedClass::canBeLoaded($this->nameOfFile(), $this->file));
+    }
+
+    /**
+     * The first scan runs the file, which declares one class and then fails.
+     * The next one cannot run it again, and has to repeat why it failed.
+     */
+    public function test_the_reason_of_a_file_that_failed_half_way_is_kept(): void
+    {
+        file_put_contents($this->file, '<?php namespace ' . $this->namespace . '\Several;'
+            . ' class Helper {} class SeveralFacade extends \App\Missing\BaseFacade {}');
+        $load = fn (string $class): mixed => $class === $this->nameOfFile() ? require $this->file : null;
+        $files = fn (): IteratorIterator => new IteratorIterator(new ArrayIterator([new SplFileInfo($this->file)]));
+
+        spl_autoload_register($load);
+        try {
+            (new UndiscoveredFacadeFinder($files(), ['Facade']))->find();
+            $second = (new UndiscoveredFacadeFinder($files(), ['Facade']))->find();
+        } finally {
+            spl_autoload_unregister($load);
+        }
+
+        self::assertCount(1, $second);
+        self::assertStringContainsString('App\Missing\BaseFacade', (string) $second[0]->reason);
     }
 
     public function test_a_class_its_own_file_declared_can_be_loaded(): void

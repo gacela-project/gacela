@@ -157,7 +157,7 @@ final class ProjectEventFinder
         try {
             return is_a($class, GacelaEventInterface::class, true) ? $class : null;
         } catch (Throwable $throwable) {
-            ClassLoadFailures::capture($class, $throwable);
+            ClassLoadFailures::capture($class, $throwable, $realPath);
             return null;
         }
     }

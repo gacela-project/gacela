@@ -101,7 +101,7 @@ final class UndiscoveredFacadeFinder
         try {
             return $this->inspectClass($realPath, $fullyQualifiedClassName);
         } catch (Throwable $throwable) {
-            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable);
+            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable, $realPath);
             return new UndiscoveredFacadeFile(
                 $realPath,
                 $fullyQualifiedClassName,

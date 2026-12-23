@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GacelaTest\Feature\Console\Doctor;
 
+use ArrayObject;
 use Gacela\Console\Infrastructure\Command\DebugGraphCommand;
 use Gacela\Console\Infrastructure\Command\DebugModulesCommand;
 use Gacela\Console\Infrastructure\Command\DoctorCommand;
@@ -13,6 +14,7 @@ use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
 use Gacela\Framework\ClassResolver\Cache\ClassNamePhpCache;
 use Gacela\Framework\ClassResolver\ClassResolverCache;
 use Gacela\Framework\Config\Config;
+use Gacela\Framework\Event\GacelaEventInterface;
 use Gacela\Framework\Gacela;
 use Gacela\Framework\Health\HealthStatus;
 use Gacela\Framework\Health\ModuleHealthCheckInterface;
@@ -27,6 +29,7 @@ use GacelaTest\Feature\Console\Doctor\Fixtures\UnhealthyHealthCheck;
 use GacelaTest\Feature\Console\Doctor\Fixtures\UnhealthyWithMetadataHealthCheck;
 use GacelaTest\Feature\Framework\PluginAttribute\Checkout\Discount;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
@@ -370,6 +373,7 @@ final class DoctorCommandTest extends TestCase
             '✓ undiscovered facades',
             '✓ unresolved pillar files',
             '✓ cacheable storage',
+            '✓ bindings',
             '✓ plugin stacks',
             '✓ plugin, tag and listener attributes',
             '✓ handler registries',
@@ -841,6 +845,53 @@ final class DoctorCommandTest extends TestCase
     }
 
     /**
+     * What a forgotten `use` line in `gacela.php` leaves.
+     *
+     * @param array<string, bool> $input
+     */
+    #[TestWith([[]])]
+    #[TestWith([['--json' => true]])]
+    public function test_a_binding_to_a_class_that_does_not_exist_fails_the_run(array $input): void
+    {
+        Gacela::bootstrap(__DIR__, function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->setFileCache(false, $this->cacheDir);
+            $config->addBinding(GacelaEventInterface::class, 'App\\NoSuchClass');
+        });
+
+        $tester = new CommandTester(new DoctorCommand());
+
+        self::assertSame(Command::FAILURE, $tester->execute($input));
+        self::assertStringContainsString('Binding value class does not exist', $tester->getDisplay());
+        self::assertStringContainsString('NoSuchClass', $tester->getDisplay());
+    }
+
+    /**
+     * Somebody else answers for the id, so the application runs.
+     */
+    public function test_a_binding_that_is_never_read_does_not_fail_the_run(): void
+    {
+        Gacela::bootstrap(__DIR__, function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->setFileCache(false, $this->cacheDir);
+            foreach (['lazy', 'defined', 'aliased'] as $id) {
+                $config->addBinding($id, 'App\\NoSuchClass');
+            }
+
+            $config->addLazy('lazy', static fn (): string => 'answered');
+            $config->loadDefinitions(['defined' => ['singleton' => ArrayObject::class]]);
+            $config->addAlias('aliased', 'lazy');
+        });
+
+        $tester = new CommandTester(new DoctorCommand());
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]), $tester->getDisplay());
+        self::assertStringNotContainsString('NoSuchClass', $tester->getDisplay());
+        self::assertSame(['answered', 'answered'], [Gacela::container()->get('lazy'), Gacela::container()->get('aliased')]);
+        self::assertInstanceOf(ArrayObject::class, Gacela::container()->get('defined'));
+    }
+
+    /**
      * The `--only-problems` changelog entry opens by counting the checks in
      * words -- "<N> checks is a lot of ✓ to read to find the one ⚠" -- and
      * adding a check makes that wrong. It had been wrong twice before this
@@ -863,6 +914,7 @@ final class DoctorCommandTest extends TestCase
             10 => 'Ten', 11 => 'Eleven', 12 => 'Twelve', 13 => 'Thirteen', 14 => 'Fourteen',
             15 => 'Fifteen', 16 => 'Sixteen', 17 => 'Seventeen', 18 => 'Eighteen',
             19 => 'Nineteen', 20 => 'Twenty', 21 => 'Twenty-one', 22 => 'Twenty-two', 23 => 'Twenty-three',
+            24 => 'Twenty-four',
         ];
         self::assertArrayHasKey($actual, $words, 'the doctor grew past the words this test knows');
 

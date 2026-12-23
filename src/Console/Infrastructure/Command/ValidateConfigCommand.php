@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Gacela\Console\Infrastructure\Command;
 
 use Gacela\Console\Application\Doctor\CheckStatus;
+use Gacela\Console\Application\Validate\BindingInspector;
 use Gacela\Console\Application\Validate\ValidationFinding;
 use Gacela\Console\Application\Validate\ValidationReport;
 use Gacela\Console\Application\Validate\ValidationSection;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Container\ValidationProblem;
 use Gacela\Framework\Config\Config;
 use Gacela\Framework\Container\Container;
@@ -22,9 +24,7 @@ use function class_exists;
 use function count;
 use function file_exists;
 use function implode;
-use function interface_exists;
 use function is_callable;
-use function is_object;
 use function is_string;
 use function json_encode;
 use function sprintf;
@@ -186,9 +186,10 @@ final class ValidateConfigCommand extends Command
                 count($bindings) === 1 ? '' : 's',
             );
 
+            $inspector = new BindingInspector();
             foreach ($bindings as $id => $value) {
                 $key = Container::idOfKey($id);
-                $findings[] = $this->inspectBinding($key, $value);
+                $findings[] = $inspector->inspect($key, $value);
             }
         } catch (Throwable $throwable) {
             $findings[] = ValidationFinding::failure(
@@ -197,42 +198,6 @@ final class ValidateConfigCommand extends Command
         }
 
         return new ValidationSection(self::BINDINGS, 'Checking bindings...', $summary, $findings);
-    }
-
-    private function inspectBinding(string $key, mixed $value): ValidationFinding
-    {
-        $keyIsType = class_exists($key) || interface_exists($key, false);
-
-        if (is_string($value)) {
-            if (!class_exists($value)) {
-                return ValidationFinding::error(
-                    'Binding value class does not exist',
-                    sprintf('%s -> %s', $key, $value),
-                );
-            }
-
-            if ($keyIsType && !is_subclass_of($value, $key) && $value !== $key) {
-                return ValidationFinding::warning(
-                    'Warning: Binding value may not be compatible with key',
-                    sprintf('%s -> %s', $key, $value),
-                    [
-                        sprintf('expected %s: %s', interface_exists($key, false) ? 'interface' : 'class', $key),
-                        sprintf('actual:       %s', $this->describeTypeChain($value)),
-                        sprintf('hint:         make %s extend or implement %s', $value, $key),
-                    ],
-                );
-            }
-        } elseif (is_object($value)
-            // Callable objects (factories) are always valid; other objects must be instances of the key.
-            && !is_callable($value) && $keyIsType && !($value instanceof $key)
-        ) {
-            return ValidationFinding::error('Binding object is not instance of key', $key);
-        }
-
-        // The tick means this binding had nothing to report, so it is not
-        // printed beside a warning about the same key -- that reads as the
-        // warning being withdrawn.
-        return ValidationFinding::ok('', $key);
     }
 
     private function validateDependencyGraphs(Container $container): ValidationSection
@@ -277,7 +242,7 @@ final class ValidateConfigCommand extends Command
         $findings = [];
 
         try {
-            if (!class_exists($value)) {
+            if (!ScannedClass::exists($value) || !class_exists($value, false)) {
                 return [];
             }
 
@@ -356,26 +321,6 @@ final class ValidateConfigCommand extends Command
         }
 
         return false;
-    }
-
-    /**
-     * @param class-string $className the caller has already checked it exists
-     */
-    private function describeTypeChain(string $className): string
-    {
-        $parents = class_parents($className) ?: [];
-        $interfaces = class_implements($className) ?: [];
-
-        $parts = [$className];
-        if ($parents !== []) {
-            $parts[] = 'extends ' . implode(' -> ', $parents);
-        }
-
-        if ($interfaces !== []) {
-            $parts[] = 'implements ' . implode(', ', $interfaces);
-        }
-
-        return implode(' | ', $parts);
     }
 
     private function getHelpText(): string

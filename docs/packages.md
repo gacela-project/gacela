@@ -210,7 +210,7 @@ application whose root was never `composer install`ed pays one `is_file`.
 
 Without the cache, every boot reads the file, and decodes it only when the
 `gacela` key is in it. Where no package has the key, that is a text search:
-about 30 µs for 138 packages, where decoding takes 1.6 ms.
+about 0.1 ms for 138 packages, where decoding takes 1.5 ms.
 
 Three things switch the cache off:
 

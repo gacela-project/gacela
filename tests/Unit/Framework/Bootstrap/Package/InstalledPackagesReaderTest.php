@@ -138,6 +138,8 @@ final class InstalledPackagesReaderTest extends TestCase
 
     #[TestWith(['"gacela":{}'])]
     #[TestWith(["\"gacela\" :\n{}"])]
+    #[TestWith(['"keywords": ["gacela"], "gacela": {}'])]
+    #[TestWith(['"\u0067acela": {}'])]
     public function test_a_manifest_with_the_key_is_read_whole(string $extra): void
     {
         $this->writeRaw('{"packages": [{"name": "acme/first"}, {"name": "acme/second", "extra": {' . $extra . '}}]}');

@@ -18,7 +18,7 @@
 ### Performance
 
 - A bootstrap without the file cache takes 0.2 ms instead of 2 ms in a project with 138 packages, so 1,000 tests that bootstrap save about 2 seconds. It decoded `vendor/composer/installed.json` every time; now only when a package configures Gacela
-- With the file cache on and a `gacela-{APP_ENV}.php` file, a request takes about 1.7 ms less. Since 2.9.0, each one decoded that file and wrote the list of packages again
+- With the file cache on and a `gacela-{APP_ENV}.php` file, a request takes about 1.7 ms less when no package configures Gacela. Since 2.9.0, each one decoded that file and wrote the list of packages again
 - `doctor` and `debug:graph` take about 15% less time in a project of 200 modules
 
 ### Fixed

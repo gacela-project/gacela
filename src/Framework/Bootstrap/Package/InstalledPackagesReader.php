@@ -11,9 +11,11 @@ use function filesize;
 use function is_array;
 use function is_file;
 use function json_decode;
-use function preg_match;
-use function preg_quote;
 use function sprintf;
+use function str_contains;
+use function strlen;
+use function strpos;
+use function strspn;
 
 /**
  * The one reader of `vendor/composer/installed.json`.
@@ -67,7 +69,7 @@ final class InstalledPackagesReader
      *
      * To decode the manifest of a real project takes over a millisecond, and
      * without a file cache every bootstrap asks. To look for the key first
-     * takes a fiftieth of that, and most projects install no package with it.
+     * takes a tenth of that, and most projects install no package with it.
      *
      * @return list<mixed>|null
      */
@@ -78,7 +80,7 @@ final class InstalledPackagesReader
             return null;
         }
 
-        return preg_match('/"' . preg_quote($key, '/') . '"\s*:/', $contents) === 0 ? [] : $this->decode($contents);
+        return $this->mayHaveKey($key, $contents) ? $this->decode($contents) : [];
     }
 
     /**
@@ -111,6 +113,24 @@ final class InstalledPackagesReader
         }
 
         return sprintf('%d-%d', $modifiedAt, $size);
+    }
+
+    /**
+     * Not a regular expression: where its compiler is turned off, one costs as
+     * much as decoding.
+     */
+    private function mayHaveKey(string $key, string $json): bool
+    {
+        $at = -1;
+        while (($at = strpos($json, $key . '"', $at + 1)) !== false) {
+            $after = $at + strlen($key) + 1;
+            if ($at > 0 && $json[$at - 1] === '"' && ($json[$after + strspn($json, " \t\n\r", $after)] ?? '') === ':') {
+                return true;
+            }
+        }
+
+        // JSON may also spell a letter as `\u0067`. Composer does not.
+        return str_contains($json, '\u00');
     }
 
     private function contents(): ?string

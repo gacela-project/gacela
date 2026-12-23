@@ -12,6 +12,7 @@ use Gacela\Container\ContainerInterface as GacelaContainerInterface;
 use Gacela\Container\ContainerStats;
 use Gacela\Container\ContextualBindingBuilder;
 use Gacela\Container\DependencyNode;
+use Gacela\Container\Exception\ContainerException;
 use Gacela\Container\Exception\DependencyNotFoundException;
 use Gacela\Container\PlanCache;
 use Gacela\Container\ValidationReport;
@@ -30,15 +31,23 @@ use Gacela\Framework\Plugins\Membership\ListenerMember;
 use Gacela\Framework\Plugins\Membership\Members;
 use Gacela\Framework\Plugins\Membership\MembershipCache;
 use Gacela\Framework\Plugins\Membership\MembershipScanner;
+use Gacela\Framework\Plugins\PluginStack;
 use Throwable;
 
+use function array_diff_key;
 use function array_fill_keys;
+use function array_filter;
 use function array_keys;
 use function array_map;
+use function array_values;
+use function count;
 use function in_array;
 use function is_object;
 use function is_string;
+use function str_starts_with;
+use function strlen;
 use function strval;
+use function substr;
 
 /**
  * Decorates the decoupled Container, adding the Locator and the service
@@ -64,6 +73,8 @@ use function strval;
 final class Container implements ContainerInterface
 {
     use EventDispatchingCapabilities;
+
+    private const string PLUGIN_STACK_PREFIX = 'gacela.plugin-stack:';
 
     /**
      * Not `readonly`: {@see decorating()} wraps a scope the inner container
@@ -201,11 +212,11 @@ final class Container implements ContainerInterface
         // growth and no per-get work, keeping get() zero-cost when events are off.
         if (self::shouldDispatch(ServiceResolvedEvent::class) && !isset($this->resolvedServiceIds[$id])) {
             $this->resolvedServiceIds[$id] = true;
-            self::dispatchEvent(new ServiceResolvedEvent($id));
+            self::dispatchEvent(new ServiceResolvedEvent($this->publicIdOf($id)));
         }
 
         if ($this->afterResolvingHooks !== []) {
-            $this->fireAfterResolving($id, $service);
+            $this->fireAfterResolving($this->publicIdOf($id), $service);
         }
 
         return $service;
@@ -334,6 +345,17 @@ final class Container implements ContainerInterface
      */
     public function set(string $id, mixed $instance): void
     {
+        // Another stack for the interface replaces the declared one for
+        // getPluginStack() too, which reads the private id.
+        if ($instance instanceof PluginStack && $this->provides(self::pluginStackId($id))) {
+            try {
+                $this->inner->set(self::pluginStackId($id), $instance);
+            } catch (ContainerException) {
+                // Read already. Said about the interface, the id the caller wrote.
+                throw ContainerException::frozenInstanceOverride($id);
+            }
+        }
+
         // The inner container refuses to extend a string or a number, and calls
         // a value that happens to be callable, such as `'strtolower'`.
         if (isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance)) {
@@ -424,7 +446,10 @@ final class Container implements ContainerInterface
     public function getRegisteredServices(): array
     {
         // PHP turns a numeric string key into an int, so '2024' comes back as one.
-        return array_map(strval(...), $this->inner->getRegisteredServices());
+        return array_values(array_filter(
+            array_map(strval(...), $this->inner->getRegisteredServices()),
+            static fn (string $id): bool => !str_starts_with($id, self::PLUGIN_STACK_PREFIX),
+        ));
     }
 
     public function isFactory(string $id): bool
@@ -692,7 +717,27 @@ final class Container implements ContainerInterface
      */
     public function stats(): ContainerStats
     {
-        return $this->inner->stats();
+        $stats = $this->inner->stats();
+        $stackIds = array_filter(
+            array_map(strval(...), $this->inner->getRegisteredServices()),
+            static fn (string $id): bool => str_starts_with($id, self::PLUGIN_STACK_PREFIX),
+        );
+
+        // The private id of a stack stands for its interface, which is counted:
+        // once, however many of the two were read.
+        $readTwice = array_filter(
+            $stackIds,
+            fn (string $id): bool => $this->inner->isFrozen($id) && $this->inner->isFrozen($this->publicIdOf($id)),
+        );
+
+        return $stackIds === [] ? $stats : new ContainerStats(
+            registeredServices: $stats->registeredServices - count($stackIds),
+            frozenServices: $stats->frozenServices - count($readTwice),
+            factoryServices: $stats->factoryServices,
+            bindings: $stats->bindings,
+            cachedDependencies: $stats->cachedDependencies,
+            processMemoryBytes: $stats->processMemoryBytes,
+        );
     }
 
     public function offsetExists(mixed $offset): bool
@@ -767,6 +812,26 @@ final class Container implements ContainerInterface
         }
 
         return $members;
+    }
+
+    /**
+     * Where a plugin stack is stored. The id of its interface can also hold one
+     * registered implementation, now or after the bootstrap, and
+     * `get(Interface::class)` means that one.
+     *
+     * @internal
+     */
+    public static function pluginStackId(string $contract): string
+    {
+        return self::PLUGIN_STACK_PREFIX . $contract;
+    }
+
+    /**
+     * Hooks and listeners know a stack by its interface.
+     */
+    private function publicIdOf(string $id): string
+    {
+        return str_starts_with($id, self::PLUGIN_STACK_PREFIX) ? substr($id, strlen(self::PLUGIN_STACK_PREFIX)) : $id;
     }
 
     private function idBehind(string $alias): string
@@ -874,9 +939,11 @@ final class Container implements ContainerInterface
         array $bindings,
         bool $announce = true,
     ): self {
+        $pluginStacks = $containerConfig->getPluginStacks();
+        $servicesToExtend = $containerConfig->getServicesToExtend();
         $container = new self(
             $bindings,
-            $containerConfig->getServicesToExtend(),
+            array_diff_key($servicesToExtend, $pluginStacks),
         );
         $container->attributeTagsRoot = $container;
 
@@ -915,17 +982,6 @@ final class Container implements ContainerInterface
             );
         }
 
-        foreach ($containerConfig->getPluginStacks() as $contract => $plugins) {
-            $container->set(
-                $contract,
-                static fn (): LazyPluginStack => new LazyPluginStack(
-                    $contract,
-                    AttributeMembership::pluginsOf($contract, $plugins, self::membershipScope(), self::attributeMembers(...)),
-                    $container,
-                ),
-            );
-        }
-
         // After the ids they name are registered, so a tagged binding is already
         // resolvable; before lazy services only because tagging never resolves.
         foreach ($containerConfig->getTags() as $tag => $ids) {
@@ -944,6 +1000,28 @@ final class Container implements ContainerInterface
         // earlier position. Sources apply in declaration order, so the last one
         // wins among themselves too.
         $container->loadDefinitions($containerConfig->getDefinitions(), $announce);
+
+        // After every id is known: the interface leads to its stack only while
+        // nobody else registered that interface. An extension of the interface
+        // decorates whichever of the two it leads to.
+        foreach ($pluginStacks as $contract => $plugins) {
+            $stackId = self::pluginStackId($contract);
+            $container->set($stackId, static fn (): LazyPluginStack => new LazyPluginStack(
+                $contract,
+                AttributeMembership::pluginsOf($contract, $plugins, self::membershipScope(), self::attributeMembers(...)),
+                $container,
+            ));
+
+            $isTaken = $container->provides($contract);
+            if (!$isTaken) {
+                // Past get(), which would announce the interface twice.
+                $container->set($contract, static fn (): mixed => $container->inner->get($stackId));
+            }
+
+            foreach ($servicesToExtend[$contract] ?? [] as $extension) {
+                $container->extend($isTaken ? $contract : $stackId, $extension);
+            }
+        }
 
         return $container;
     }

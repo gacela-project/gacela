@@ -360,6 +360,7 @@ final class DoctorCommand extends Command
                 array_keys($config->getSetupGacela()->getServicesToExtend()),
                 Gacela::container()->getRegisteredServices(),
                 $this->providerScopedExtensionIds(),
+                array_map(strval(...), array_keys($gacelaFileConfig->getBindings())),
             ),
             new TaggedServiceTargetCheck(
                 $modules,

@@ -20,6 +20,8 @@
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build with "non-existent service `gacela.container`". Symfony autowires the parameter
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+- An interface can have one registered implementation and a plugin stack. The stack took the id, so `get(Interface::class)` answered with the collection. `getPluginStack()` still answers with the stack. An `extendService()` on such an interface decorates the implementation, not the stack. To replace the stack, pass a `PluginStack` object to `Container::set()`: one that `addLazy()` returns no longer does
+- `doctor` warns about an `extendService()` on an id that `addBinding()` declares, which never applies. It said that the id matched when a Provider also sets it
 - A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
 - A second bootstrap in one process finds config files added since the first

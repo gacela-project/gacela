@@ -315,7 +315,8 @@ final class CacheWarmCommandTest extends TestCase
             self::assertFileExists($cacheFile, 'run ' . $run);
         }
 
-        unlink($cacheFile);
+        // The membership file is named after the module paths, so tearDown() cannot name it.
+        self::assertSame([], (new CacheManager())->clearCache());
     }
 
     /**
@@ -335,9 +336,7 @@ final class CacheWarmCommandTest extends TestCase
     {
         $this->command->execute([]);
 
-        $output = $this->command->getDisplay();
-
-        self::assertMatchesRegularExpression('/^Found 1 module$/m', $output);
+        self::assertStringContainsString("\nFound 1 module\n", $this->command->getDisplay(true));
     }
 
     public function test_cache_warm_displays_statistics(): void

@@ -20,12 +20,14 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
 use function array_keys;
+use function array_map;
 use function array_values;
 use function class_exists;
 use function json_encode;
 use function ksort;
 use function sprintf;
 use function str_contains;
+use function strval;
 
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
@@ -76,7 +78,7 @@ final class DebugProvidesCommand extends Command
             $output->writeln($needle === ''
                 ? '<comment>No module declares anything with #[Provides].</comment>'
                 : sprintf('<comment>No #[Provides] id contains "%s".</comment>', $needle)
-                    . ErrorSuggestionHelper::suggestSimilar($needle, array_keys($this->declarations($modules, ''))));
+                    . ErrorSuggestionHelper::suggestSimilar($needle, $this->ids($modules)));
 
             return self::SUCCESS;
         }
@@ -104,9 +106,20 @@ final class DebugProvidesCommand extends Command
     private function completableIds(): array
     {
         return array_values(array_filter(
-            array_keys($this->declarations($this->getFacade()->findAllAppModules(''), '')),
+            $this->ids($this->getFacade()->findAllAppModules('')),
             static fn (string $id): bool => !str_contains($id, '\\'),
         ));
+    }
+
+    /**
+     * @param list<AppModule> $modules
+     *
+     * @return list<string>
+     */
+    private function ids(array $modules): array
+    {
+        // PHP turns a numeric string into an int when it is an array key.
+        return array_map(strval(...), array_keys($this->declarations($modules, '')));
     }
 
     /**

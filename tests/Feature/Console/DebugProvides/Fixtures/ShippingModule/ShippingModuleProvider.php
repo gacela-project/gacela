@@ -38,4 +38,10 @@ final class ShippingModuleProvider extends AbstractProvider
     {
         return new ShippingModuleFacade();
     }
+
+    #[Provides('42')]
+    public function numericId(): string
+    {
+        return 'numeric';
+    }
 }

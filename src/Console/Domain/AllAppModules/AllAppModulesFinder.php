@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\AllAppModules;
 
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\AbstractFacade;
 use OuterIterator;
 use ReflectionClass;
@@ -103,6 +104,7 @@ final class AllAppModulesFinder
 
         if (ClassLoadFailures::reasonFor($fullyQualifiedClassName) !== null
             || $this->facadeAncestry->rulesOut($fullyQualifiedClassName, $realPath, $fileContent)
+            || !ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)
         ) {
             return null;
         }
@@ -112,7 +114,7 @@ final class AllAppModulesFinder
                 return null;
             }
         } catch (Throwable $throwable) {
-            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable);
+            ClassLoadFailures::capture($fullyQualifiedClassName, $throwable, $realPath);
             return null;
         }
 

@@ -763,6 +763,17 @@ final class Container implements ContainerInterface
     }
 
     /**
+     * PHP stores an array key such as `'404'` as the int `404`, and every id
+     * declared in `gacela.php` is an array key first.
+     *
+     * @internal
+     */
+    public static function idOfKey(string|int $key): string
+    {
+        return (string) $key;
+    }
+
+    /**
      * The `#[AsListener]` members of the bootstrapped application.
      *
      * @internal read by the dispatcher on the first application event
@@ -812,17 +823,6 @@ final class Container implements ContainerInterface
         }
 
         return $members;
-    }
-
-    /**
-     * PHP stores an array key such as `'404'` as the int `404`, and every id
-     * declared in `gacela.php` is an array key first.
-     *
-     * @internal
-     */
-    public static function idOfKey(string|int $key): string
-    {
-        return (string) $key;
     }
 
     /**

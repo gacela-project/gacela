@@ -6,6 +6,7 @@ namespace Gacela\Console\Domain\ProjectEvents;
 
 use Gacela\Console\Domain\AllAppModules\DeclaredNamespace;
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\Event\GacelaEventInterface;
 use OuterIterator;
 use SplFileInfo;
@@ -145,7 +146,7 @@ final class ProjectEventFinder
         /** @var class-string $class */
         $class = $namespace . '\\' . $this->classNameOf($fileInfo);
 
-        if (ClassLoadFailures::reasonFor($class) !== null) {
+        if (ClassLoadFailures::reasonFor($class) !== null || !ScannedClass::canBeLoaded($class, $realPath)) {
             return null;
         }
 
@@ -156,7 +157,7 @@ final class ProjectEventFinder
         try {
             return is_a($class, GacelaEventInterface::class, true) ? $class : null;
         } catch (Throwable $throwable) {
-            ClassLoadFailures::capture($class, $throwable);
+            ClassLoadFailures::capture($class, $throwable, $realPath);
             return null;
         }
     }

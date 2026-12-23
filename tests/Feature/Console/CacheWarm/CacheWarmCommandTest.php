@@ -132,7 +132,6 @@ final class CacheWarmCommandTest extends TestCase
     {
         $source = __DIR__ . DIRECTORY_SEPARATOR . 'gacela-invalidate-source-' . bin2hex(random_bytes(4)) . '.php';
         file_put_contents($source, $verified ? '<?php return ["current" => true];' : '<?php return ["handler" => static fn (): string => "current"];');
-        touch($source, time() + 60);
         $previous = getenv('GACELA_CACHE_DIR');
         try {
             $dir = $this->createReadOnlyDirOrSkip('cache-invalidation', static function (string $dir) use ($source, $verified): void {
@@ -148,15 +147,15 @@ final class CacheWarmCommandTest extends TestCase
                 file_put_contents(Config::getInstance()->mergedConfigCacheFilename(), '<?php return ["stale" => true];');
             });
             $filename = Config::getInstance()->mergedConfigCacheFilename();
-            $command = new CommandTester(new CacheWarmCommand());
-            self::assertSame(Command::FAILURE, $command->execute([]));
+            $command = $this->warmInTheSecondOfAChange($source);
+            self::assertSame(Command::FAILURE, $command->getStatusCode());
             self::assertStringContainsString('Could not write: ' . $filename, $command->getDisplay());
             self::assertStringNotContainsString('Merged config size:', $command->getDisplay());
             self::assertContains($filename, FileCache::failedWrites());
             self::assertStringEqualsFile($filename, '<?php return ["stale" => true];');
             chmod($dir, 0755);
 
-            self::assertSame(Command::SUCCESS, (new CommandTester(new CacheWarmCommand()))->execute([]));
+            self::assertSame(Command::SUCCESS, $this->warmInTheSecondOfAChange($source)->getStatusCode());
             self::assertFileDoesNotExist($filename);
             self::assertNotContains($filename, FileCache::failedWrites());
         } finally {
@@ -597,5 +596,24 @@ final class CacheWarmCommandTest extends TestCase
         if (file_exists($this->membershipCacheFile)) {
             unlink($this->membershipCacheFile);
         }
+    }
+
+    /**
+     * A cache is discarded only when its source changed in the current second,
+     * so a clock that ticks between the two calls asks for another try.
+     */
+    private function warmInTheSecondOfAChange(string $source): CommandTester
+    {
+        for ($try = 0; $try < 10; ++$try) {
+            $second = time();
+            touch($source, $second);
+            $command = new CommandTester(new CacheWarmCommand());
+            $command->execute([]);
+            if (time() === $second) {
+                return $command;
+            }
+        }
+
+        self::fail('No cache:warm finished within one second.');
     }
 }

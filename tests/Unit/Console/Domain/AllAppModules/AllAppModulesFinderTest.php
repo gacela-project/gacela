@@ -7,6 +7,7 @@ namespace GacelaTest\Unit\Console\Domain\AllAppModules;
 use ArrayIterator;
 use FilesystemIterator;
 use Gacela\Console\Domain\AllAppModules\AllAppModulesFinder;
+use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\AllAppModules\AppModuleCreator;
 use Gacela\Console\Domain\AllAppModules\FacadeAncestry;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFinder;
@@ -27,8 +28,12 @@ use RuntimeException;
 
 use SplFileInfo;
 
+use function array_map;
 use function dirname;
+use function file_put_contents;
 use function sprintf;
+use function strrpos;
+use function substr;
 
 final class AllAppModulesFinderTest extends TestCase
 {
@@ -80,6 +85,38 @@ final class AllAppModulesFinderTest extends TestCase
         } finally {
             $this->removeDirectory($tempDir);
         }
+    }
+
+    /**
+     * Each of these loads as a Facade, and discovery reads the source before it
+     * asks PHP. What the text check does not recognise is gone from every report.
+     */
+    #[DataProvider('unusualFacadeSources')]
+    public function test_finds_a_facade_written_in_a_less_usual_way(string $className, string $source): void
+    {
+        $tempDir = $this->createTempModuleDirectory('unusual');
+        $filePath = $tempDir . DIRECTORY_SEPARATOR . substr($className, strrpos($className, '\\') + 1) . '.php';
+        file_put_contents($filePath, $source);
+        require_once $filePath;
+
+        $finder = new AllAppModulesFinder($this->iteratorFor(new SplFileInfo($filePath)), $this->createAppModuleCreator());
+
+        try {
+            self::assertSame([$className], array_map(static fn (AppModule $module): string => $module->facadeClass(), $finder->findAllAppModules('')));
+        } finally {
+            $this->removeDirectory($tempDir);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unusualFacadeSources(): iterable
+    {
+        yield 'letters outside ASCII' => ['TempUnusual\Über\ÜberFacade', '<?php namespace TempUnusual\Über; class ÜberFacade extends \Gacela\Framework\AbstractFacade {}'];
+        yield 'keywords in capitals' => ['TempUnusual\Capital\CapitalFacade', "<?php\nNAMESPACE TempUnusual\\Capital;\nCLASS CapitalFacade EXTENDS \\Gacela\\Framework\\AbstractFacade {}"];
+        yield 'comments between the words' => ['TempUnusual\Commented\CommentedFacade', "<?php\nnamespace /* the module */ TempUnusual\\Commented; class CommentedFacade // a Facade\n extends \\Gacela\\Framework\\AbstractFacade {}"];
+        yield 'a braced namespace' => ['TempUnusual\Braced\BracedFacade', "<?php\nnamespace TempUnusual\\Braced\n{\nclass BracedFacade extends \\Gacela\\Framework\\AbstractFacade {}\n}"];
     }
 
     public function test_a_parent_directory_ending_in_vendor_is_scanned(): void

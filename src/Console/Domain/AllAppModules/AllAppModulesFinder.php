@@ -137,11 +137,12 @@ final class AllAppModulesFinder
      * finder's own history is full of. So the pattern is written to over-match.
      * Text inside a comment or a heredoc counts, an attribute or a modifier
      * before `class` does not hide it, and `class Foo\n    extends Bar` is
-     * matched because `\s+` spans newlines.
+     * matched because `\s+` spans newlines. So is a comment between the two, a
+     * name with letters outside ASCII, and a keyword in capitals.
      */
     private function declaresSomethingThatExtends(string $fileContent): bool
     {
-        return preg_match('/\bclass\s+\w+\s+extends\b/', $fileContent) === 1;
+        return preg_match('/\bclass\s+[\w\x80-\xff]+[^{]*?\bextends\b/i', $fileContent) === 1;
     }
 
     private function getNamespace(string $fileContent): string

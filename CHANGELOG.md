@@ -16,6 +16,8 @@
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
 - `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
+- `debug:graph`, its `--rules` check and `doctor` read the imports of a file with a braced namespace (`namespace App { ... }`). They saw none, so a forbidden dependency passed the check
+- A module in a namespace with a letter outside ASCII, such as `App\Über`, shows in every command. So does a Facade with a comment between `class` and `extends`, or with keywords in capitals
 
 ### Performance
 

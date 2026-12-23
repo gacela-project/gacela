@@ -209,6 +209,35 @@ final class PhpImportParserTest extends TestCase
         self::assertSame(['App\Billing\Invoice', 'App\Orders\Order'], $this->parse($source));
     }
 
+    /**
+     * The imports of a braced namespace sit inside its brace, and were skipped
+     * like the traits of a class. A forbidden dependency then passed the check.
+     *
+     * @param list<string> $imports
+     */
+    #[DataProvider('bracedNamespaces')]
+    public function test_the_imports_of_a_braced_namespace_are_read(string $source, array $imports): void
+    {
+        self::assertSame($imports, $this->parse($source));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function bracedNamespaces(): iterable
+    {
+        yield 'one' => ['<?php namespace App { use App\Billing\Invoice; class A { use Shared; } use App\Orders\Order; }', ['App\Billing\Invoice', 'App\Orders\Order']];
+        yield 'the brace on its own line' => ["<?php\nnamespace App // the app\n{\n    use App\\Billing\\{Invoice, Total};\n}", ['App\Billing\Invoice', 'App\Billing\Total']];
+        yield 'the global one' => ['<?php namespace { use App\Billing\Invoice; }', ['App\Billing\Invoice']];
+        yield 'two' => ['<?php namespace A { use X\Y; function f() { return 1; } } namespace B { use Z\W; }', ['X\Y', 'Z\W']];
+        yield 'a trait after the first namespace' => ['<?php namespace A { use X\Y; } namespace B { class C { use T; } use Z\W; }', ['X\Y', 'Z\W']];
+    }
+
+    public function test_an_argument_named_use_is_not_an_import(): void
+    {
+        self::assertSame(['App\Orders\Order'], $this->parse('<?php #[Route(use: 1)] class A {} use App\Orders\Order;'));
+    }
+
     public function test_a_closure_binding_variables_is_not_an_import(): void
     {
         $source = <<<'PHP'

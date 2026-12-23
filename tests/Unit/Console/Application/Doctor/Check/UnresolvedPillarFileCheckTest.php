@@ -127,6 +127,38 @@ final class UnresolvedPillarFileCheckTest extends TestCase
         self::assertSame(['every pillar file on disk resolved'], $result->details);
     }
 
+    /**
+     * `BlogDependencyProvider` is the 1.x name. Nothing looks for it, and the
+     * application finds out when it asks for a dependency.
+     */
+    public function test_a_file_that_extends_a_pillar_base_under_another_name_is_a_warning(): void
+    {
+        $this->writeFile('BlogDependencyProvider.php', '<?php namespace App\Blog; class BlogDependencyProvider extends \Gacela\Framework\AbstractProvider {}');
+
+        $result = $this->check($this->moduleWithNoPillars())->run();
+
+        self::assertSame(CheckStatus::Warn, $result->status);
+        self::assertSame(
+            ['App\Blog — BlogDependencyProvider.php extends AbstractProvider under another name -- the resolver looks for `App\Blog\BlogProvider`'],
+            $result->details,
+        );
+        self::assertStringContainsString('rename the file and its class', $result->remediation);
+    }
+
+    /**
+     * The right file is there and does not resolve: that is the finding, and
+     * the other one beside it is no second candidate.
+     */
+    public function test_another_name_is_not_reported_when_the_pillar_file_is_there(): void
+    {
+        $this->writeFile('BlogFactory.php');
+        $this->writeFile('BlogTestFactory.php', '<?php namespace App\Blog; class BlogTestFactory extends \Gacela\Framework\AbstractFactory {}');
+
+        $result = $this->check($this->moduleWithNoPillars())->run();
+
+        self::assertSame(['App\Blog — BlogFactory.php is on disk and no Factory resolved'], $result->details);
+    }
+
     public function test_a_pillar_that_resolved_is_not_reported_even_with_its_file_there(): void
     {
         $this->writeFile('BlogFactory.php');
@@ -384,10 +416,10 @@ final class UnresolvedPillarFileCheckTest extends TestCase
         return new AppModule('App\\Blog', 'Blog', self::class, resolutionFailures: $resolutionFailures);
     }
 
-    private function writeFile(string $filename): void
+    private function writeFile(string $filename, string $contents = "<?php\n"): void
     {
         $path = $this->moduleDir . DIRECTORY_SEPARATOR . $filename;
-        file_put_contents($path, "<?php\n");
+        file_put_contents($path, $contents);
         $this->created[] = $path;
     }
 }

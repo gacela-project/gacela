@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Gacela\Console\Application\Validate;
+
+use Throwable;
+
+use function class_exists;
+use function class_implements;
+use function class_parents;
+use function get_debug_type;
+use function implode;
+use function interface_exists;
+use function is_callable;
+use function is_object;
+use function is_string;
+use function is_subclass_of;
+use function sprintf;
+
+/**
+ * What is wrong with one `addBinding()`, for `validate:config` and for
+ * `doctor`. Nothing reads the class name of a binding until somebody asks for
+ * the id, and a class that does not exist then gives null.
+ */
+final class BindingInspector
+{
+    public function inspect(string $key, mixed $value): ValidationFinding
+    {
+        try {
+            return $this->findingFor($key, $value);
+        } catch (Throwable $throwable) {
+            // To ask for a class runs its file, and the next binding still counts.
+            return ValidationFinding::error('Binding names a class that cannot be loaded', sprintf(
+                '%s -> %s: %s (%s:%d)',
+                $key,
+                is_string($value) ? $value : get_debug_type($value),
+                $throwable->getMessage(),
+                $throwable->getFile(),
+                $throwable->getLine(),
+            ));
+        }
+    }
+
+    private function findingFor(string $key, mixed $value): ValidationFinding
+    {
+        $keyIsType = class_exists($key) || interface_exists($key);
+
+        if (is_string($value)) {
+            if (!class_exists($value)) {
+                return ValidationFinding::error(
+                    'Binding value class does not exist',
+                    sprintf('%s -> %s', $key, $value),
+                );
+            }
+
+            if ($keyIsType && !is_subclass_of($value, $key) && $value !== $key) {
+                return ValidationFinding::warning(
+                    'Warning: Binding value may not be compatible with key',
+                    sprintf('%s -> %s', $key, $value),
+                    [
+                        sprintf('expected %s: %s', interface_exists($key) ? 'interface' : 'class', $key),
+                        sprintf('actual:       %s', $this->describeTypeChain($value)),
+                        sprintf('hint:         make %s extend or implement %s', $value, $key),
+                    ],
+                );
+            }
+        } elseif (is_object($value)
+            // Callable objects (factories) are always valid; other objects must be instances of the key.
+            && !is_callable($value) && $keyIsType && !($value instanceof $key)
+        ) {
+            return ValidationFinding::error('Binding object is not instance of key', $key);
+        }
+
+        // The tick means this binding had nothing to report, so it is not
+        // printed beside a warning about the same key -- that reads as the
+        // warning being withdrawn.
+        return ValidationFinding::ok('', $key);
+    }
+
+    /**
+     * @param class-string $className the caller has already checked it exists
+     */
+    private function describeTypeChain(string $className): string
+    {
+        $parents = class_parents($className) ?: [];
+        $interfaces = class_implements($className) ?: [];
+
+        $parts = [$className];
+        if ($parents !== []) {
+            $parts[] = 'extends ' . implode(' -> ', $parents);
+        }
+
+        if ($interfaces !== []) {
+            $parts[] = 'implements ' . implode(', ', $interfaces);
+        }
+
+        return implode(' | ', $parts);
+    }
+}

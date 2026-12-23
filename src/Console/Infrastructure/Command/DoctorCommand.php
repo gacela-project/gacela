@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Infrastructure\Command;
 
 use Gacela\Console\Application\Debug\EventCatalog;
+use Gacela\Console\Application\Doctor\Check\BindingTargetCheck;
 use Gacela\Console\Application\Doctor\Check\CacheableStorageCheck;
 use Gacela\Console\Application\Doctor\Check\CacheStalenessCheck;
 use Gacela\Console\Application\Doctor\Check\CacheWritabilityCheck;
@@ -310,6 +311,7 @@ final class DoctorCommand extends Command
             new UndiscoveredFacadeCheck($this->getFacade()->findUndiscoveredFacadeFiles()),
             new UnresolvedPillarFileCheck($modules, $suffixTypes),
             new CacheableStorageCheck($modules, CacheableConfig::hasUserSuppliedStorage()),
+            new BindingTargetCheck($gacelaFileConfig->getBindings()),
             new PluginStackCheck($config->getSetupGacela()->getPluginStacks()),
             new PluginMembershipCheck(
                 $config->getSetupGacela()->getPluginStacks(),

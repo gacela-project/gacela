@@ -9,11 +9,13 @@ use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\AllAppModules\PillarResolutionFailure;
+use Gacela\Framework\ClassResolver\ModuleDirectoryHint;
 use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
 use ReflectionClass;
 use Throwable;
 
+use function array_filter;
 use function array_unique;
 use function array_values;
 use function basename;
@@ -80,6 +82,7 @@ final class UnresolvedPillarFileCheck implements HealthCheck
     public function run(): CheckResult
     {
         $details = [];
+        $misnamed = [];
         $everyOneExplained = true;
 
         foreach ($this->modules as $module) {
@@ -87,13 +90,69 @@ final class UnresolvedPillarFileCheck implements HealthCheck
                 $details[] = $unresolved['detail'];
                 $everyOneExplained = $everyOneExplained && $unresolved['explained'];
             }
+
+            $misnamed = [...$misnamed, ...$this->misnamedPillarsOf($module)];
         }
 
-        if ($details === []) {
-            return CheckResult::ok($this->name(), 'every pillar file on disk resolved');
+        if ($details !== []) {
+            return CheckResult::error($this->name(), [...$details, ...$misnamed], $this->remediationFor($everyOneExplained));
         }
 
-        return CheckResult::error($this->name(), $details, $this->remediationFor($everyOneExplained));
+        // A warning: a module may hold a class that extends the base class of a
+        // pillar on purpose, and only its author knows.
+        if ($misnamed !== []) {
+            return CheckResult::warn(
+                $this->name(),
+                $misnamed,
+                'pillars are found by name, so rename the file and its class; when the class is no pillar, extend another base',
+            );
+        }
+
+        return CheckResult::ok($this->name(), 'every pillar file on disk resolved');
+    }
+
+    /**
+     * A pillar that did not resolve, and a file beside the Facade that extends
+     * its base class under a name nobody looks for. The exception at run time
+     * says the same, after the crash.
+     *
+     * @return list<string>
+     */
+    private function misnamedPillarsOf(AppModule $module): array
+    {
+        $directory = $this->directoryOf($module);
+        if ($directory === null) {
+            return [];
+        }
+
+        $misnamed = [];
+        foreach ($this->pillarsOf($module) as $kind => $resolved) {
+            if ($resolved !== null) {
+                continue;
+            }
+
+            if (array_filter($this->candidateFilesFor($module, $directory, $kind), is_file(...)) !== []) {
+                continue;
+            }
+
+            foreach (ModuleDirectoryHint::findIn($directory, $kind, [$module->fullModuleName() . '\\' . $module->moduleName() . $kind]) as $hint) {
+                $misnamed[] = sprintf('%s — %s', $module->fullModuleName(), $hint);
+            }
+        }
+
+        return $misnamed;
+    }
+
+    /**
+     * @return array<string, ?class-string>
+     */
+    private function pillarsOf(AppModule $module): array
+    {
+        return [
+            ResolvableTypes::FACTORY => $module->factoryClass(),
+            ResolvableTypes::CONFIG => $module->configClass(),
+            ResolvableTypes::PROVIDER => $module->providerClass(),
+        ];
     }
 
     /**
@@ -128,13 +187,7 @@ final class UnresolvedPillarFileCheck implements HealthCheck
         // The Facade is not asked about: a module whose Facade did not resolve
         // is not in this list at all, and the undiscovered-facades check is
         // what answers for it.
-        $pillars = [
-            ResolvableTypes::FACTORY => $module->factoryClass(),
-            ResolvableTypes::CONFIG => $module->configClass(),
-            ResolvableTypes::PROVIDER => $module->providerClass(),
-        ];
-
-        foreach ($pillars as $kind => $resolved) {
+        foreach ($this->pillarsOf($module) as $kind => $resolved) {
             if ($resolved !== null) {
                 continue;
             }

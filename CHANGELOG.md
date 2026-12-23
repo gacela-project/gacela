@@ -46,6 +46,7 @@
 - After you change the class in a `#[ServiceMap]`, the new one is used with the file cache on. The old one was used until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves a plain class with that suffix alone, such as `PriceConfig`. It replaced it too
 - `doctor` warns about `extendService()` on an id from `addBinding()`, which has no effect, also when a Provider sets the id. It said ok there
+- `doctor` fails on a binding to a class that does not exist, as its help says, and warns about a class that extends a pillar's base under a name nobody looks for, such as `BillingDependencyProvider`. It passed both
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build. Symfony autowires the parameter
 
 #### CLI and discovery
@@ -54,6 +55,7 @@
 - Commands find a module in a namespace with a letter outside ASCII, such as `App\Über`, and a Facade with keywords in capitals or a comment before `extends`
 - `debug:graph`, its `--rules` check and `doctor` read the imports of a braced namespace and one after a comment in a `use` list. They missed both, so a forbidden dependency passed. `function () use (...)` no longer counts as an import
 - `vendor/bin/gacela` and `migrate:service-map` print the install command when `symfony/console` or `nikic/php-parser` is missing
+- `validate:config` names the binding and the file when a class cannot be loaded, and goes on with the other bindings. It stopped at the first
 
 #### Code generation
 
@@ -427,7 +429,7 @@ A Composer package can contribute to a Gacela application by being installed. It
 - **duplicate provided id** reports one id declared twice on the same Provider: the last method wins, every one before it is dead, and all of them read as live
 - **cacheable storage** reports `#[Cacheable]` on the default backend, which dies with the process, so under PHP-FPM an hour's TTL is recomputed every request
 - More inert declarations: an `extendService()` id no Provider `set()`s, a listener target no dispatched event can be, an `addAppConfig()` path matching no file, a tagged id nothing can answer, listeners registered under `disableEventListeners()`, an unwritable cache directory, a namespace a package's `composer.json` never mentions, and stale editor metadata
-- Print only the checks that found something with `doctor --only-problems`. Twenty-three checks is a lot of "✓" to read to find the one "⚠", and `--strict -q` fails a build without saying what failed
+- Print only the checks that found something with `doctor --only-problems`. Twenty-four checks is a lot of "✓" to read to find the one "⚠", and `--strict -q` fails a build without saying what failed
 
 #### Static analysis
 

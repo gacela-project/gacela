@@ -370,6 +370,7 @@ final class DoctorCommandTest extends TestCase
             '✓ undiscovered facades',
             '✓ unresolved pillar files',
             '✓ cacheable storage',
+            '✓ bindings',
             '✓ plugin stacks',
             '✓ plugin, tag and listener attributes',
             '✓ handler registries',
@@ -863,6 +864,7 @@ final class DoctorCommandTest extends TestCase
             10 => 'Ten', 11 => 'Eleven', 12 => 'Twelve', 13 => 'Thirteen', 14 => 'Fourteen',
             15 => 'Fifteen', 16 => 'Sixteen', 17 => 'Seventeen', 18 => 'Eighteen',
             19 => 'Nineteen', 20 => 'Twenty', 21 => 'Twenty-one', 22 => 'Twenty-two', 23 => 'Twenty-three',
+            24 => 'Twenty-four',
         ];
         self::assertArrayHasKey($actual, $words, 'the doctor grew past the words this test knows');
 

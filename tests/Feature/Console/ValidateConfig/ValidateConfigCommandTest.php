@@ -407,15 +407,17 @@ final class ValidateConfigCommandTest extends TestCase
 
         $tester = $this->validate(static function (GacelaConfig $config): void {
             $config->addBinding(SomeContract::class, self::EXPLODING_CLASS);
+            $config->addBinding('checked too', 'App\NoSuchClass');
         });
 
         self::assertSame(Command::FAILURE, $tester->getStatusCode());
 
         $display = $tester->getDisplay();
         self::assertStringContainsString(
-            '  Error validating bindings: ' . self::AUTOLOAD_FAILURE,
+            sprintf('  ✗ Binding names a class that cannot be loaded: %s -> %s: %s (%s', SomeContract::class, self::EXPLODING_CLASS, self::AUTOLOAD_FAILURE, __FILE__),
             $display,
         );
+        self::assertStringContainsString('checked too -> App\NoSuchClass', $display);
         self::assertStringNotContainsString('  ✓ ' . SomeContract::class, $display);
         self::assertStringContainsString(
             sprintf(

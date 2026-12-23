@@ -56,6 +56,18 @@ final class ModuleDirectoryHint
      */
     public static function findNear(object|string $caller, string $resolvableType, array $triedClassNames): array
     {
+        $fileName = self::fileOf($caller);
+
+        return $fileName === null ? [] : self::findIn(dirname($fileName), $resolvableType, $triedClassNames);
+    }
+
+    /**
+     * @param list<string> $triedClassNames the candidates the finder built, in the order it tried them
+     *
+     * @return list<string>
+     */
+    public static function findIn(string $directory, string $resolvableType, array $triedClassNames): array
+    {
         $expected = [];
         foreach ($triedClassNames as $className) {
             $expected[self::shortNameOf($className)] = ltrim($className, '\\');
@@ -63,7 +75,7 @@ final class ModuleDirectoryHint
 
         $hints = [];
 
-        foreach (self::phpFilesBeside($caller) as $file) {
+        foreach (glob($directory . '/*.php') ?: [] as $file) {
             $hint = self::describe($file, $resolvableType, $expected);
             if ($hint !== null) {
                 $hints[] = $hint;
@@ -71,27 +83,6 @@ final class ModuleDirectoryHint
         }
 
         return array_slice($hints, 0, self::MAX_HINTS);
-    }
-
-    /**
-     * The caller's own directory, listed.
-     *
-     * Written as one expression rather than an early return: a caller with no
-     * file leaves nothing to build a path out of, and a `return []` that goes
-     * missing walks the filesystem root instead -- which is empty of PHP files
-     * on a normal machine, so it looks like it worked.
-     *
-     * @param object|class-string $caller
-     *
-     * @return list<string>
-     */
-    private static function phpFilesBeside(object|string $caller): array
-    {
-        $fileName = self::fileOf($caller);
-
-        return $fileName === null
-            ? []
-            : (glob(dirname($fileName) . '/*.php') ?: []);
     }
 
     /**

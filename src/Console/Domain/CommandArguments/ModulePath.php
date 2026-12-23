@@ -44,4 +44,14 @@ final class ModulePath
 
         return null;
     }
+
+    /**
+     * `App/Abstract` becomes `final class AbstractFacade extends AbstractFacade`
+     * under an import of that name, which PHP refuses. Every command that looks
+     * for modules then stops on the file.
+     */
+    public static function clashesWithTheBaseClasses(string $path, bool $withShortName): bool
+    {
+        return !$withShortName && preg_match('~(?:^|[/\\\\])abstract[/\\\\]*$~i', $path) === 1;
+    }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GacelaTest\Unit\Console\Domain\CommandArguments;
 
 use Gacela\Console\Domain\CommandArguments\ModulePath;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ModulePathTest extends TestCase
@@ -90,5 +91,25 @@ final class ModulePathTest extends TestCase
     public function test_surrounding_slashes_are_ignored(): void
     {
         self::assertNull(ModulePath::firstUnusableSegment('/App/Blog/'));
+    }
+
+    #[DataProvider('namesOfTheBaseClasses')]
+    public function test_a_module_named_abstract_clashes_with_the_base_classes(string $path, bool $withShortName, bool $clashes): void
+    {
+        self::assertSame($clashes, ModulePath::clashesWithTheBaseClasses($path, $withShortName));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function namesOfTheBaseClasses(): iterable
+    {
+        yield 'the last segment' => ['App/Abstract', false, true];
+        yield 'with backslashes, a trailing one and in lower case' => ['App\\abstract\\', false, true];
+        yield 'alone' => ['Abstract', false, true];
+        yield 'with short names' => ['App/Abstract', true, false];
+        yield 'an outer segment' => ['App/Abstract/Shop', false, false];
+        yield 'a longer name' => ['App/AbstractShop', false, false];
+        yield 'a name that ends in it' => ['App/NotAbstract', false, false];
     }
 }

@@ -7,6 +7,7 @@ namespace Gacela\Console\Domain\ServiceMapMigration;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\StaticAnalysis\Rules\ServiceMapMissingAnalyser;
 use PhpParser\Node;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Namespace_;
@@ -52,6 +53,10 @@ final class ServiceMapMigrator
 {
     private const IMPORT = 'use ' . ServiceMap::class . ';';
 
+    private const SHORT_NAME = 'ServiceMap';
+
+    private const FULL_NAME = '\\' . ServiceMap::class;
+
     private const IMPORT_SORT_KEY = 'Gacela Framework ServiceResolver ServiceMap';
 
     public function __construct(
@@ -86,6 +91,9 @@ final class ServiceMapMigrator
         /** @var list<ClassLike> $classes */
         $classes = $this->nodeFinder->findInstanceOf($ast, ClassLike::class);
 
+        $imports = $this->importStatements($ast);
+        $attribute = $this->attributeName($ast, $classes, $imports);
+
         $insertions = [];
         $declared = [];
 
@@ -106,7 +114,8 @@ final class ServiceMapMigrator
 
             foreach ($accessors as $method => $type) {
                 $insertions[$line][] = sprintf(
-                    "#[ServiceMap(method: '%s', className: %s::class)]",
+                    "#[%s(method: '%s', className: %s::class)]",
+                    $attribute,
                     $method,
                     $type,
                 );
@@ -119,8 +128,9 @@ final class ServiceMapMigrator
             return MigrationResult::unchanged($path, $phpCode);
         }
 
-        $imports = $this->importStatements($ast);
-        $importInsertion = $this->alreadyImported($imports) ? [] : $this->importInsertion($ast, $imports);
+        $importInsertion = $attribute !== self::SHORT_NAME || $this->alreadyImported($imports)
+            ? []
+            : $this->importInsertion($ast, $imports);
         if ($importInsertion !== [] && !$this->importsStartTheirLines($phpCode, $ast, $imports)) {
             return MigrationResult::unchanged($path, $phpCode);
         }
@@ -219,10 +229,56 @@ final class ServiceMapMigrator
 
         $namespace = $this->nodeFinder->findFirstInstanceOf($ast, Namespace_::class);
         if ($namespace instanceof Namespace_) {
+            // The first statement, not the line below `namespace`: in the braced
+            // form that line can be the brace itself.
+            $first = $namespace->stmts[0] ?? null;
+            if ($namespace->getAttribute('kind') === Namespace_::KIND_BRACED && $first instanceof Node) {
+                return [$this->firstLine($first) => [self::IMPORT, '']];
+            }
+
             return [$namespace->getStartLine() + 1 => ['', self::IMPORT]];
         }
 
         return [];
+    }
+
+    /**
+     * The short name needs an import, and the import needs the name to be free
+     * and a place to go. Without them the attribute is written in full: another
+     * `ServiceMap` in the file makes the import a fatal error, and a file with
+     * no namespace and no imports would keep an attribute that names a global
+     * class nobody reads.
+     *
+     * @param array<array-key, Node> $ast
+     * @param list<ClassLike> $classes
+     * @param list<Use_|GroupUse> $imports
+     */
+    private function attributeName(array $ast, array $classes, array $imports): string
+    {
+        if ($this->alreadyImported($imports)) {
+            return self::SHORT_NAME;
+        }
+
+        foreach ($classes as $class) {
+            if ($class->name instanceof Identifier && strcasecmp($class->name->toString(), self::SHORT_NAME) === 0) {
+                return self::FULL_NAME;
+            }
+        }
+
+        foreach ($imports as $import) {
+            foreach ($import->uses as $item) {
+                if ($this->importsAClass($import, $item) && strcasecmp($item->getAlias()->toString(), self::SHORT_NAME) === 0) {
+                    return self::FULL_NAME;
+                }
+            }
+        }
+
+        return $this->importInsertion($ast, $imports) === [] ? self::FULL_NAME : self::SHORT_NAME;
+    }
+
+    private function importsAClass(Use_|GroupUse $import, UseItem $item): bool
+    {
+        return ($item->type === Use_::TYPE_UNKNOWN ? $import->type : $item->type) === Use_::TYPE_NORMAL;
     }
 
     private function importsClasses(Use_|GroupUse $import): bool
@@ -301,11 +357,11 @@ final class ServiceMapMigrator
             && (!$first instanceof Node || $first->getStartLine() > $namespace->getStartLine());
     }
 
-    private function firstLine(Use_|GroupUse $import): int
+    private function firstLine(Node $statement): int
     {
-        $comments = $import->getComments();
+        $comments = $statement->getComments();
 
-        return $comments === [] ? $import->getStartLine() : $comments[0]->getStartLine();
+        return $comments === [] ? $statement->getStartLine() : $comments[0]->getStartLine();
     }
 
     /**
@@ -320,7 +376,7 @@ final class ServiceMapMigrator
         foreach ($imports as $import) {
             foreach ($import->uses as $item) {
                 if (strcasecmp($this->importedName($import, $item), ServiceMap::class) === 0
-                    && strcasecmp($item->getAlias()->toString(), 'ServiceMap') === 0
+                    && strcasecmp($item->getAlias()->toString(), self::SHORT_NAME) === 0
                 ) {
                     return true;
                 }

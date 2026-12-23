@@ -529,6 +529,46 @@ final class ServiceMapMissingAnalyserTest extends TestCase
     }
 
     /**
+     * The runtime reads Gacela's attribute and no other of that name.
+     */
+    public function test_another_attribute_named_service_map_declares_nothing(): void
+    {
+        $source = '<?php namespace App\Wallet; use App\Maps\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade() */'
+            . " #[ServiceMap(method: 'getFacade', className: WalletFacade::class)]"
+            . ' final class WalletCommand { use ServiceResolverAwareTrait; }';
+        $analyser = new ServiceMapMissingAnalyser();
+        $class = new FakeAnalysedClass('App\Wallet\WalletCommand');
+
+        foreach ([ParseSource::classInAsPhpStanResolves($source), ParseSource::classInWithNameAttributes($source)] as $node) {
+            self::assertCount(1, $analyser->analyse($node, $class));
+        }
+    }
+
+    #[DataProvider('constantMethodNames')]
+    public function test_the_method_name_can_be_a_constant_of_the_class(string $reference, int $violations): void
+    {
+        self::assertCount($violations, $this->analyse(
+            '<?php namespace App\Wallet; use Gacela\Framework\ServiceResolver\ServiceMap; use Gacela\Framework\ServiceResolverAwareTrait;'
+            . ' /** @method WalletFacade getFacade() */'
+            . sprintf(' #[ServiceMap(method: %s, className: WalletFacade::class)]', $reference)
+            . " final class WalletCommand { use ServiceResolverAwareTrait; const OTHER = 'getOther', FACADE = 'getFacade'; const NUMBER = 1; }",
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function constantMethodNames(): iterable
+    {
+        yield 'self' => ['self::FACADE', 0];
+        yield 'static, in capitals' => ['STATIC::FACADE', 0];
+        yield 'a constant that names another method' => ['self::OTHER', 1];
+        yield 'a constant that is no string' => ['self::NUMBER', 1];
+        yield 'a constant of another class' => ['Names::FACADE', 1];
+    }
+
+    /**
      * @return list<Violation>
      */
     private function analyse(string $php): array

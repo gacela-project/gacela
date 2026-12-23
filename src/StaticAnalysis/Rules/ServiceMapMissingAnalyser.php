@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Gacela\StaticAnalysis\Rules;
 
+use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use Gacela\StaticAnalysis\AnalysedClassInterface;
 use Gacela\StaticAnalysis\ClassAnalyserInterface;
 use Gacela\StaticAnalysis\ResolvedName;
-use Gacela\StaticAnalysis\ShortName;
 use Gacela\StaticAnalysis\Violation;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -23,6 +26,7 @@ use function preg_match;
 use function preg_match_all;
 use function sprintf;
 
+use function strcasecmp;
 use function strtolower;
 
 use const PREG_SET_ORDER;
@@ -65,8 +69,6 @@ use const PREG_SET_ORDER;
  */
 final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
 {
-    private const ATTRIBUTE = 'ServiceMap';
-
     /** One class name, optionally qualified, and nothing else. */
     private const CLASS_NAME = '#^\\\\?[A-Za-z_\\x80-\\xff][A-Za-z0-9_\\x80-\\xff]*(?:\\\\[A-Za-z_\\x80-\\xff][A-Za-z0-9_\\x80-\\xff]*)*$#';
 
@@ -226,11 +228,13 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
 
         foreach ($node->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                if (ShortName::of(ResolvedName::of($attribute->name)) !== self::ATTRIBUTE) {
+                // The resolved name, not the short one: another `ServiceMap` declares
+                // nothing the runtime reads.
+                if (strcasecmp(ResolvedName::of($attribute->name), ServiceMap::class) !== 0) {
                     continue;
                 }
 
-                $method = $this->methodArgument($attribute->args);
+                $method = $this->methodArgument($attribute->args, $node);
 
                 if ($method !== null) {
                     $declared[] = $method;
@@ -248,7 +252,7 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
      *
      * @param list<Arg> $args
      */
-    private function methodArgument(array $args): ?string
+    private function methodArgument(array $args, ClassLike $node): ?string
     {
         foreach ($args as $position => $arg) {
             // Named, it is whichever argument says `method:` -- which need not
@@ -257,8 +261,36 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
                 ? $arg->name->toString() === 'method'
                 : $position === 0;
 
-            if ($isMethod && $arg->value instanceof String_) {
-                return $arg->value->value;
+            if ($isMethod) {
+                return $this->stringValue($arg->value, $node);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A literal, or a constant of this class: `method: self::ACCESSOR`.
+     */
+    private function stringValue(Expr $value, ClassLike $node): ?string
+    {
+        if ($value instanceof String_) {
+            return $value->value;
+        }
+
+        if (!$value instanceof ClassConstFetch
+            || !$value->class instanceof Name
+            || !$value->name instanceof Identifier
+            || !in_array(strtolower($value->class->toString()), ['self', 'static'], true)
+        ) {
+            return null;
+        }
+
+        foreach ($node->getConstants() as $constants) {
+            foreach ($constants->consts as $constant) {
+                if ($constant->name->toString() === $value->name->toString() && $constant->value instanceof String_) {
+                    return $constant->value->value;
+                }
             }
         }
 

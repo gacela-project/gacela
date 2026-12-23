@@ -78,8 +78,18 @@ final class MakeModuleCommand extends Command
             return self::FAILURE;
         }
 
-        $commandArguments = $this->getFacade()->parseArguments($path);
         $shortName = $input->getOption('short-name') === true;
+        if (ModulePath::clashesWithTheBaseClasses($path, $shortName)) {
+            $output->writeln(sprintf(
+                '<error>"%s" cannot be a module: its AbstractFacade would extend Gacela\'s AbstractFacade.</error>',
+                $path,
+            ));
+            $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
+
+            return self::FAILURE;
+        }
+
+        $commandArguments = $this->getFacade()->parseArguments($path);
         $isService = $template === 'service';
         $withTests = $input->getOption('with-tests') === true;
 

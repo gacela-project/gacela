@@ -87,6 +87,25 @@ final class FeatureTest extends TestCase
     }
 
     /**
+     * Each of the two keeps its own service: the extension names a Provider.
+     */
+    public function test_the_extension_applies_when_the_application_has_the_id_too(): void
+    {
+        $this->bootstrap(static function (GacelaConfig $config): void {
+            $config->addLazy(CatalogProvider::LABEL, static fn (): array => ['application']);
+            $config->extendProviderService(
+                CatalogProvider::class,
+                CatalogProvider::LABEL,
+                static fn (array $labels): array => [...$labels, 'wrapped'],
+            );
+        });
+
+        self::assertSame('catalog-wrapped', (new CatalogFacade())->label());
+        self::assertSame('checkout', (new CheckoutFacade())->label());
+        self::assertSame(['application'], Gacela::container()->get(CatalogProvider::LABEL));
+    }
+
+    /**
      * An extension aimed at a Provider this application does not have is inert
      * rather than fatal: a package may ship one for a module the project has
      * not installed.

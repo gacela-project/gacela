@@ -7,13 +7,12 @@ namespace Gacela\Console\Application\Doctor\Check;
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\Container\Container;
 use Throwable;
 
 use function array_flip;
-use function class_exists;
-use function interface_exists;
 use function is_subclass_of;
 use function sprintf;
 
@@ -76,11 +75,7 @@ final class TaggedServiceTargetCheck implements HealthCheck
                     continue;
                 }
 
-                if (class_exists($id)) {
-                    continue;
-                }
-
-                if (interface_exists($id)) {
+                if (ScannedClass::exists($id)) {
                     continue;
                 }
 

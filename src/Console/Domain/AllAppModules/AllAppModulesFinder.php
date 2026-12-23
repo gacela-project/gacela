@@ -7,6 +7,7 @@ namespace Gacela\Console\Domain\AllAppModules;
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\AbstractFacade;
+use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
 use OuterIterator;
 use ReflectionClass;
 use SplFileInfo;
@@ -104,13 +105,26 @@ final class AllAppModulesFinder
 
         if (ClassLoadFailures::reasonFor($fullyQualifiedClassName) !== null
             || $this->facadeAncestry->rulesOut($fullyQualifiedClassName, $realPath, $fileContent)
-            || !ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)
         ) {
+            return null;
+        }
+
+        // Which of the two comes first depends on the disk: this search, or the
+        // resolver asking for the pillars of a module. It asks again after a reset.
+        if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
+            if (ScannedClass::wouldRunAgain($fullyQualifiedClassName)) {
+                ClassValidator::rememberFileWithoutClass($fullyQualifiedClassName);
+            }
+
             return null;
         }
 
         try {
             if (!class_exists($fullyQualifiedClassName)) {
+                if (!ScannedClass::canBeLoaded($fullyQualifiedClassName, $realPath)) {
+                    ClassValidator::rememberFileWithoutClass($fullyQualifiedClassName);
+                }
+
                 return null;
             }
         } catch (Throwable $throwable) {

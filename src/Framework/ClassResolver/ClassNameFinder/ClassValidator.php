@@ -9,9 +9,25 @@ final class ClassValidator implements ClassValidatorInterface
     /** @var array<string,bool> */
     private static array $existsCache = [];
 
+    /** @var array<string, true> by lower-case name */
+    private static array $filesWithoutClass = [];
+
     public function isClassNameValid(string $className): bool
     {
-        return self::$existsCache[$className] ?? (self::$existsCache[$className] = class_exists($className));
+        return self::$existsCache[$className] ?? (self::$existsCache[$className]
+            = !isset(self::$filesWithoutClass[strtolower(ltrim($className, '\\'))]) && class_exists($className));
+    }
+
+    /**
+     * The file named after the class ran, and declares other classes. Another
+     * question would run it again, and PHP cannot recover from "Cannot redeclare
+     * class". That holds until the process ends, so {@see resetCache()} keeps it.
+     *
+     * @internal for the console, whose searches run such files
+     */
+    public static function rememberFileWithoutClass(string $className): void
+    {
+        self::$filesWithoutClass[strtolower($className)] = true;
     }
 
     /**

@@ -65,7 +65,7 @@ final class PublicApiSurface
     public static function isDeclaredOn(string $class): bool
     {
         try {
-            if (!class_exists($class) && !interface_exists($class)) {
+            if (!class_exists($class) && !interface_exists($class, false)) {
                 return false;
             }
 

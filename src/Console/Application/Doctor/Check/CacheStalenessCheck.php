@@ -7,6 +7,7 @@ namespace Gacela\Console\Application\Doctor\Check;
 use Closure;
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Domain\ClassLoading\ScannedClass;
 use Gacela\Framework\Cache\FileCache;
 use Gacela\Framework\ClassResolver\Cache\AbstractPhpFileCache;
 use Gacela\Framework\ClassResolver\Cache\ClassNamePhpCache;
@@ -35,7 +36,7 @@ final class CacheStalenessCheck implements HealthCheck
         private readonly string $classNameFingerprint = '',
     ) {
         $this->sourceFileResolver = $sourceFileResolver ?? static function (string $className): ?string {
-            if (!class_exists($className) && !interface_exists($className)) {
+            if (!ScannedClass::exists($className)) {
                 return null;
             }
 

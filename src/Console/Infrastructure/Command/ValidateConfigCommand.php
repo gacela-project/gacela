@@ -201,7 +201,7 @@ final class ValidateConfigCommand extends Command
 
     private function inspectBinding(string $key, mixed $value): ValidationFinding
     {
-        $keyIsType = class_exists($key) || interface_exists($key);
+        $keyIsType = class_exists($key) || interface_exists($key, false);
 
         if (is_string($value)) {
             if (!class_exists($value)) {
@@ -216,7 +216,7 @@ final class ValidateConfigCommand extends Command
                     'Warning: Binding value may not be compatible with key',
                     sprintf('%s -> %s', $key, $value),
                     [
-                        sprintf('expected %s: %s', interface_exists($key) ? 'interface' : 'class', $key),
+                        sprintf('expected %s: %s', interface_exists($key, false) ? 'interface' : 'class', $key),
                         sprintf('actual:       %s', $this->describeTypeChain($value)),
                         sprintf('hint:         make %s extend or implement %s', $value, $key),
                     ],

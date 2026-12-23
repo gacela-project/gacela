@@ -391,7 +391,7 @@ abstract class GacelaTestCase extends TestCase
             return;
         }
 
-        if (!class_exists($id) && !interface_exists($id)) {
+        if (!class_exists($id) && !interface_exists($id, false)) {
             if ($double === null) {
                 throw ModuleDoubleException::isNull($id);
             }
@@ -474,7 +474,7 @@ abstract class GacelaTestCase extends TestCase
 
         $factory = self::doubleFactory($double);
 
-        if (!class_exists($id) && !interface_exists($id)) {
+        if (!class_exists($id) && !interface_exists($id, false)) {
             // The extension is handed the service it replaces and the module's
             // own container, in that order.
             $config->extendService($id, static fn (mixed $current, Container $container): mixed => $factory($container)
@@ -509,7 +509,7 @@ abstract class GacelaTestCase extends TestCase
         }
 
         if (is_string($double)
-            && (class_exists($double) || interface_exists($double))
+            && (class_exists($double) || interface_exists($double, false))
             && (new ReflectionClass($double))->getName() === ltrim($double, '\\')
         ) {
             return static fn (Container $container): mixed => $container->get($double);
@@ -584,7 +584,7 @@ abstract class GacelaTestCase extends TestCase
                 continue;
             }
 
-            if (!class_exists($id) && !interface_exists($id)) {
+            if (!class_exists($id) && !interface_exists($id, false)) {
                 continue;
             }
 

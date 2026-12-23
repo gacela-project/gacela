@@ -130,7 +130,7 @@ final class ConstructorInspector
             return new ParameterInspection($name, $renderedType, ParameterStatus::Autowirable, 'autowirable');
         }
 
-        if (interface_exists($typeName)) {
+        if (interface_exists($typeName, false)) {
             return new ParameterInspection($name, $renderedType, ParameterStatus::UnboundInterface, 'interface, no binding');
         }
 

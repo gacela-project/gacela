@@ -6,6 +6,8 @@ namespace GacelaTest\Unit\Console\Domain\ClassLoading;
 
 use ArrayIterator;
 use Closure;
+use Composer\Autoload\ClassLoader;
+use Countable;
 use Gacela\Console\Domain\AllAppModules\AllAppModulesFinder;
 use Gacela\Console\Domain\AllAppModules\AppModuleCreator;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFinder;
@@ -17,6 +19,7 @@ use Gacela\Framework\ClassResolver\Provider\ProviderResolver;
 use IteratorIterator;
 use OuterIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use SplFileInfo;
 
@@ -216,6 +219,48 @@ final class ScannedClassTest extends TestCase
 
         self::assertCount(1, $second);
         self::assertStringContainsString('App\Missing\BaseFacade', (string) $second[0]->reason);
+    }
+
+    /**
+     * Names out of a configuration, which may be old, wrong or empty.
+     */
+    #[TestWith([self::class, true])]
+    #[TestWith(['\\' . Countable::class, true])]
+    #[TestWith(['App\\NoSuchClass', false])]
+    #[TestWith(['', false])]
+    #[TestWith(['\\', false])]
+    public function test_a_name_exists_when_it_is_a_class_or_an_interface(string $name, bool $expected): void
+    {
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            self::assertSame($expected, ScannedClass::exists($name));
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $warnings);
+    }
+
+    public function test_a_name_whose_file_ran_with_other_classes_does_not_exist(): void
+    {
+        $loader = new ClassLoader($this->directory);
+        $loader->addPsr4($this->namespace . '\\', dirname($this->directory));
+        $loader->register();
+
+        try {
+            self::assertFalse(ScannedClass::wouldRunAgain($this->nameOfFile()));
+            self::assertFalse(ScannedClass::exists($this->nameOfFile()));
+            self::assertTrue(ScannedClass::wouldRunAgain($this->nameOfFile()));
+            self::assertFalse(ScannedClass::exists($this->nameOfFile()));
+        } finally {
+            $loader->unregister();
+        }
     }
 
     public function test_a_class_its_own_file_declared_can_be_loaded(): void

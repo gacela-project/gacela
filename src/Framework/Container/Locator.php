@@ -134,7 +134,7 @@ final class Locator implements LocatorInterface
         $instance = $this->get($className);
 
         if ($instance === null) {
-            throw new ServiceNotFoundException($className, $this->knownServiceNames());
+            throw new ServiceNotFoundException($className, $this->knownServiceNames(), $this->container->missingClassBehind($className));
         }
 
         return $instance;

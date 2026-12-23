@@ -8,6 +8,7 @@ use Gacela\Framework\Container\Container;
 use Gacela\Framework\Container\Locator;
 use Gacela\Framework\Exception\ServiceNotFoundException;
 use GacelaTest\Fixtures\StringValue;
+use GacelaTest\Fixtures\StringValueInterface;
 use PHPUnit\Framework\TestCase;
 
 final class LocatorTest extends TestCase
@@ -62,6 +63,31 @@ final class LocatorTest extends TestCase
         $this->expectExceptionMessage('Service "GacelaTest\Unit\Framework\Container\NonExisting" not found in the container.');
 
         Locator::getRequiredSingleton(NonExisting::class);
+    }
+
+    public function test_get_required_names_the_missing_class_that_a_service_is_bound_to(): void
+    {
+        $container = new Container();
+        $container->bind(StringValueInterface::class, 'App\\NoSuchClass');
+
+        $this->expectException(ServiceNotFoundException::class);
+        $this->expectExceptionMessageMatches('/It is bound to "App\\\\NoSuchClass", which is not a class\.(?!.*Did you mean)/s');
+
+        Locator::getInstance($container)->getRequired(StringValueInterface::class);
+    }
+
+    /**
+     * It is there, and answers with null: "did you mean" would name it again.
+     */
+    public function test_get_required_does_not_suggest_the_service_that_it_did_not_get(): void
+    {
+        $container = new Container();
+        $container->bind(StringValueInterface::class, static fn (): ?StringValue => null);
+
+        $this->expectException(ServiceNotFoundException::class);
+        $this->expectExceptionMessageMatches('/not found in the container\.(?!.*Did you mean)/s');
+
+        Locator::getInstance($container)->getRequired(StringValueInterface::class);
     }
 
     public function test_get_required_returns_existing_service(): void

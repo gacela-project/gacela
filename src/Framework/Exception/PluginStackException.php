@@ -14,8 +14,9 @@ final class PluginStackException extends RuntimeException
     /**
      * @param list<string> $attributeMembers classes carrying `#[Plugin($contract)]`, which only
      *                                      join a declared stack: the usual reason to land here
+     * @param string $rootDir the root directory of the application, to tell when it is the wrong one
      */
-    public static function notDeclared(string $contract, array $attributeMembers = []): self
+    public static function notDeclared(string $contract, array $attributeMembers = [], string $rootDir = ''): self
     {
         if ($attributeMembers !== []) {
             return new self(sprintf(
@@ -25,7 +26,7 @@ final class PluginStackException extends RuntimeException
                 $contract,
                 implode(', ', $attributeMembers),
                 $contract,
-            ));
+            ) . ErrorSuggestionHelper::configFileElsewhere($rootDir));
         }
 
         return new self(sprintf(
@@ -33,7 +34,7 @@ final class PluginStackException extends RuntimeException
             . 'addPluginStack(%s::class, [...]).',
             $contract,
             $contract,
-        ));
+        ) . ErrorSuggestionHelper::configFileElsewhere($rootDir));
     }
 
     /**

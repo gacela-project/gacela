@@ -492,7 +492,7 @@ final class Config implements ConfigInterface
      */
     private function keyNotFound(string $key): ConfigException
     {
-        return ConfigException::keyNotFound($key, $this->readerClass(), array_map(strval(...), array_keys($this->config)));
+        return ConfigException::keyNotFound($key, $this->readerClass(), array_map(strval(...), array_keys($this->config)), $this->getAppRootDir());
     }
 
     /**

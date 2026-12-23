@@ -40,6 +40,7 @@ use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_values;
+use function class_exists;
 use function count;
 use function in_array;
 use function is_object;
@@ -502,20 +503,28 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Whether somebody registered this id, a null included: {@see has()} is
-     * false for a registered null, and for an alias of one.
+     * Whether a service or a value is stored under this id, a null included:
+     * {@see has()} is false for a stored null, and for an alias of one.
      *
      * @internal
      */
-    public function isRegistered(string $id): bool
+    public function isStored(string $id): bool
     {
-        $id = $this->idBehind($id);
+        return in_array($this->idBehind($id), $this->getRegisteredServices(), true);
+    }
 
-        if ($this->has($id)) {
-            return true;
-        }
+    /**
+     * What the id is bound to, when that is not a class. The container builds
+     * classes only: for a missing one, an interface or another id it answers
+     * with null, and says nothing.
+     *
+     * @internal
+     */
+    public function missingClassBehind(string $id): ?string
+    {
+        $concrete = $this->getBindings()[$this->idBehind($id)] ?? null;
 
-        return in_array($id, $this->getRegisteredServices(), true);
+        return is_string($concrete) && !class_exists($concrete) ? $concrete : null;
     }
 
     /**

@@ -93,7 +93,13 @@ final class PhpImportParser
                 ++$depth;
             } elseif ($token === '}') {
                 --$depth;
-            } elseif ($depth === 0 && is_array($token) && $token[0] === T_USE && !$this->bindsVariables($tokens, $index)) {
+            } elseif (is_array($token) && $token[0] === T_NAMESPACE) {
+                // The imports of `namespace App { ... }` are top level, so its
+                // brace opens no level. The one that closes it is below zero,
+                // where nothing but the next namespace can follow.
+                $index = $this->endOfNamespaceDeclaration($tokens, $index);
+                $depth = 0;
+            } elseif ($depth === 0 && is_array($token) && $token[0] === T_USE && $this->opensAnImport($tokens, $index)) {
                 $line = $token[2];
                 $statement = '';
                 for (++$index; $index < $total && $tokens[$index] !== ';'; ++$index) {
@@ -142,16 +148,31 @@ final class PhpImportParser
     }
 
     /**
-     * `function () use ($rate)` binds variables and imports nothing.
+     * The index of the `;` or the `{` that ends `namespace App\Billing`.
      *
      * @param list<array{0: int, 1: string, 2: int}|string> $tokens
      */
-    private function bindsVariables(array $tokens, int $useIndex): bool
+    private function endOfNamespaceDeclaration(array $tokens, int $index): int
+    {
+        while (isset($tokens[$index]) && $tokens[$index] !== ';' && $tokens[$index] !== '{') {
+            ++$index;
+        }
+
+        return $index;
+    }
+
+    /**
+     * `function () use ($rate)` binds variables, and `#[Route(use: 'x')]` names
+     * an argument. Neither imports anything.
+     *
+     * @param list<array{0: int, 1: string, 2: int}|string> $tokens
+     */
+    private function opensAnImport(array $tokens, int $useIndex): bool
     {
         for ($index = $useIndex + 1; isset($tokens[$index]); ++$index) {
             $token = $tokens[$index];
             if (!is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
-                return $token === '(';
+                return $token !== '(' && $token !== ':';
             }
         }
 

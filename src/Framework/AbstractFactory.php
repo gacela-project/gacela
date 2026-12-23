@@ -142,7 +142,9 @@ abstract class AbstractFactory
         // so a module that only *consumes* an extension point has no reason to
         // own a Provider, and being told it needs one would be a coupling the
         // declaration never asked for.
-        $stack = $this->getContainer()->get($contract);
+        $container = $this->getContainer();
+        $ownId = Container::pluginStackId($contract);
+        $stack = $container->get($container->provides($ownId) ? $ownId : $contract);
 
         if (!$stack instanceof PluginStack) {
             throw PluginStackException::notDeclared($contract, $this->attributePluginsOf($contract));

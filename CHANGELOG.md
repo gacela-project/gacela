@@ -14,9 +14,13 @@
 - `swapModuleConfig()` works after the module was used in the same test
 - `extendService()` receives a string or a number that a Provider sets. The container refused it with "The passed instance is not extendable"
 - `make:module` in a project without a psr-4 mapping shows the `composer.json` entry to add. It said only `No autoload found in your composer.json`. A mapping in `autoload-dev` alone is enough now
+- `$this->cached($callback, __METHOD__)` without arguments keeps one entry per argument. Every call returned the result of the first one, so user 2 got user 1. A method with an argument that cannot be serialized, such as a closure, is not cached this way: pass the arguments that matter, `cached($callback, __METHOD__, [$id])`
+- A cache directory that is removed while the process runs is created again on the next write. After that, nothing reached the disk
 - The error for a missing config key names the module Config that asked for it, not `Gacela\Framework\Config\Config`, and how to list the loaded keys
 - Symfony bridge: with `enabled: false`, a service that uses `#[Inject]` no longer stops the container build with "non-existent service `gacela.container`". Symfony autowires the parameter
 - `cache:warm --clear` writes the class-name cache on every run. Every second run removed the file and exited with 1 ([#1137](https://github.com/gacela-project/gacela/issues/1137))
+- An interface can have one registered implementation and a plugin stack. The stack took the id, so `get(Interface::class)` answered with the collection. `getPluginStack()` still answers with the stack. An `extendService()` on such an interface decorates the implementation, not the stack. To replace the stack, pass a `PluginStack` object to `Container::set()`: one that `addLazy()` returns no longer does
+- `doctor` warns about an `extendService()` on an id that `addBinding()` declares, which never applies. It said that the id matched when a Provider also sets it
 - A `#[ServiceMap]` accessor that now names another class resolves to it, although the file cache still holds the old one. It kept answering with the old service until `cache:clear`
 - `Gacela::overrideExistingResolvedClass()` for a module's Config or Factory leaves other classes of the module alone, such as a `PriceConfig` that is no pillar. They were replaced too
 - A second bootstrap in one process finds config files added since the first
@@ -24,8 +28,13 @@
 - An id in `gacela.php` can be a numeric string, such as `addLazy('404', ...)`. PHP turns it into an int array key, and the bootstrap stopped with a `TypeError`. Merging two config files also renumbered such ids. `loadDefinitions()` still refuses one, as it takes a number for a list
 - `FileCache::commitBatch()` writes an entry with a numeric key. It stopped there, and the entries after it were lost
 - `migrate:service-map` says how to install `nikic/php-parser` when it is missing. It stopped with `Class "PhpParser\ParserFactory" not found`
+- `migrate:service-map` writes files that load. It broke a file with another class named `ServiceMap`, or with `namespace App` and `{` on separate lines, and in a file without a namespace it wrote an attribute that nobody reads. It also adds no second attribute when `method` is a constant of the class
+- `make:module App/Abstract` is refused, unless with `--short-name`. It wrote an `AbstractFacade` that extends itself, and then every command that looks for modules stopped
+- `dto:generate` writes a class that loads when the shape is named `PublicApi` or `MissingDtoPropertyException`
 - `vendor/bin/gacela` says how to install `symfony/console` when it is missing, and the install guide names it
 - `debug:graph` and `doctor` read an import that follows a comment inside a `use` list, and no longer read `function () use (...)` as an import
+- `debug:graph`, its `--rules` check and `doctor` read the imports of a file with a braced namespace (`namespace App { ... }`). They saw none, so a forbidden dependency passed the check
+- A module in a namespace with a letter outside ASCII, such as `App\Über`, shows in every command. So does a Facade with a comment between `class` and `extends`, or with keywords in capitals
 
 ### Performance
 

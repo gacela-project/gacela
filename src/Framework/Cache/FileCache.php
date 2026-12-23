@@ -86,8 +86,10 @@ final class FileCache
         public readonly int $defaultTtl = 0,
     ) {
         $this->directory = $this->normalizeDirectory($directory);
-        // Probe eagerly so a usable directory exists right after construction.
+        // Probe eagerly so a usable directory exists right after construction,
+        // also when it was removed since an earlier cache used it.
         WritableDirectory::isUsable($this->directory);
+        WritableDirectory::recreate($this->directory);
     }
 
     public function isPersistent(): bool
@@ -340,7 +342,9 @@ final class FileCache
 
         $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
 
-        if (!self::writePrivateFile($tmp, $content)) {
+        if (!self::writePrivateFile($tmp, $content)
+            && (!WritableDirectory::recreate(dirname($file)) || !self::writePrivateFile($tmp, $content))
+        ) {
             @unlink($tmp);
 
             return self::failedWrite($file);
@@ -515,6 +519,9 @@ final class FileCache
         self::writeAtomically($path, $entry);
     }
 
+    /**
+     * @phpstan-impure
+     */
     private static function writePrivateFile(string $file, string $content): bool
     {
         $previousMask = umask(0077);

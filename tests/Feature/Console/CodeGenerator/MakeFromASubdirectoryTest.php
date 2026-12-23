@@ -117,6 +117,21 @@ final class MakeFromASubdirectoryTest extends TestCase
         self::assertStringContainsString("> Path 'src/Hello/HelloFacade.php' created successfully", $tester->getDisplay());
     }
 
+    public function test_a_module_named_abstract_is_refused_before_anything_is_written(): void
+    {
+        $module = new CommandTester(new MakeModuleCommand());
+        $file = new CommandTester(new MakeFileCommand());
+
+        self::assertSame(Command::FAILURE, $module->execute(['path' => 'App/Abstract']));
+        self::assertSame(Command::FAILURE, $file->execute(['path' => 'App/Abstract', 'filenames' => ['Facade']]));
+        self::assertStringContainsString('"App/Abstract" cannot be a module', $module->getDisplay());
+        self::assertStringContainsString('--short-name', $file->getDisplay());
+        self::assertDirectoryDoesNotExist($this->inRoot('src'));
+
+        self::assertSame(Command::SUCCESS, $module->execute(['path' => 'App/Abstract', '--short-name' => true]));
+        self::assertFileExists($this->inRoot('src', 'Abstract', 'Facade.php'));
+    }
+
     public function test_a_module_composer_cannot_load_yet_says_what_to_run(): void
     {
         $module = new CommandTester(new MakeModuleCommand());

@@ -276,6 +276,26 @@ final class ServiceExtensionTargetCheckTest extends TestCase
     }
 
     /**
+     * A binding stores nothing to extend, and it also makes every module scope
+     * skip the extension, so a Provider that sets the id does not help.
+     */
+    public function test_an_extended_id_that_is_only_bound_warns_even_when_a_provider_sets_it(): void
+    {
+        $check = new ServiceExtensionTargetCheck(
+            [$this->module(SetProvider::class)],
+            [SetProvider::ID, 'lazy.id'],
+            ['lazy.id'],
+            appBindingIds: [SetProvider::ID, 'lazy.id', 'unrelated.id'],
+        );
+
+        $result = $check->run();
+
+        self::assertSame(CheckStatus::Warn, $result->status);
+        self::assertCount(1, $result->details);
+        self::assertStringContainsString("'" . SetProvider::ID . "' is extended and bound with addBinding()", $result->details[0]);
+    }
+
+    /**
      * @param class-string|null $providerClass
      */
     private function module(?string $providerClass): AppModule

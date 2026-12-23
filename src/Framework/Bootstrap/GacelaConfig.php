@@ -705,7 +705,8 @@ final class GacelaConfig
     /**
      * Wrap a service wherever it is registered, a module Provider included,
      * unless the application also registers the id: then only the application's
-     * service is extended. See "Which registration wins" in
+     * service is extended, and not even that one when it is an `addBinding()`,
+     * which says how to build a class and stores nothing to extend. See "Which registration wins" in
      * docs/container-configuration.md, and {@see extendProviderService()} to
      * wrap it in one module only.
      *

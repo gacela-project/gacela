@@ -28,6 +28,7 @@ use function scandir;
 use function set_error_handler;
 use function sys_get_temp_dir;
 use function uniqid;
+use function unlink;
 
 final class FileCacheTest extends TestCase
 {
@@ -547,6 +548,42 @@ final class FileCacheTest extends TestCase
     {
         yield 'under the lock' => [true];
         yield 'without a lock file' => [false];
+    }
+
+    /**
+     * A deploy script or a test empties `var/cache` while the process runs. The
+     * directory counted as usable, was never created again, and no entry
+     * reached the disk after that.
+     */
+    public function test_a_directory_removed_while_the_process_runs_is_created_again(): void
+    {
+        $this->cache->put('before', 1);
+        DirectoryUtil::removeDir($this->cacheDir);
+
+        $this->cache->put('after', 2);
+        self::assertSame(2, (new FileCache($this->cacheDir))->get('after'));
+
+        DirectoryUtil::removeDir($this->cacheDir);
+        new FileCache($this->cacheDir);
+        self::assertDirectoryExists($this->cacheDir);
+    }
+
+    /**
+     * The way back can be blocked for a moment. Remembering that would keep
+     * every later entry of this process off the disk.
+     */
+    public function test_a_directory_that_cannot_come_back_yet_is_tried_again(): void
+    {
+        $this->cache->put('before', 1);
+        DirectoryUtil::removeDir($this->cacheDir);
+        file_put_contents($this->cacheDir, 'in the way');
+
+        $this->cache->put('lost', 2);
+        self::assertTrue($this->cache->isPersistent());
+
+        unlink($this->cacheDir);
+        $this->cache->put('after', 3);
+        self::assertSame(3, (new FileCache($this->cacheDir))->get('after'));
     }
 
     public function test_commit_without_begin_is_noop(): void

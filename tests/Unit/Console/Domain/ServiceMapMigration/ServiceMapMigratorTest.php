@@ -5,13 +5,28 @@ declare(strict_types=1);
 namespace GacelaTest\Unit\Console\Domain\ServiceMapMigration;
 
 use Gacela\Console\Domain\ServiceMapMigration\ServiceMapMigrator;
+use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\StaticAnalysis\Rules\ServiceMapMissingAnalyser;
 use PhpCsFixer\Fixer\Import\OrderedImportsFixer;
 use PhpCsFixer\Tokenizer\Tokens;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+
 use SplFileInfo;
+
+use function escapeshellarg;
+use function exec;
+use function file_put_contents;
+use function implode;
+use function sprintf;
+use function sys_get_temp_dir;
+use function tempnam;
+
+use function unlink;
+
+use const PHP_BINARY;
 
 final class ServiceMapMigratorTest extends TestCase
 {
@@ -816,6 +831,146 @@ final class ServiceMapMigratorTest extends TestCase
         self::assertSame($original, $result->migratedCode);
     }
 
+    /**
+     * Another `ServiceMap` in the file makes the import a fatal error, and
+     * without a namespace or an import there is no place to put it.
+     */
+    #[DataProvider('filesWithoutRoomForTheImport')]
+    public function test_the_attribute_is_written_in_full_where_the_import_cannot_go(string $source): void
+    {
+        $result = $this->migrator->migrate('File.php', $source);
+
+        self::assertStringContainsString(
+            "#[\\Gacela\Framework\ServiceResolver\ServiceMap(method: 'getFacade', className: \App\WalletFacade::class)]",
+            $result->migratedCode,
+        );
+        self::assertStringNotContainsString('use Gacela\Framework\ServiceResolver\ServiceMap;', $result->migratedCode);
+        $this->assertCompiles($result->migratedCode);
+        self::assertFalse($this->migrator->migrate('File.php', $result->migratedCode)->hasChanges());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function filesWithoutRoomForTheImport(): iterable
+    {
+        $class = <<<'PHP'
+
+            /** @method \App\WalletFacade getFacade() */
+            final class %s
+            {
+                use \Gacela\Framework\ServiceResolverAwareTrait;
+            }
+            PHP;
+
+        yield 'another class of that name is imported' => ["<?php\n\nnamespace App;\n\nuse App\\Maps\\ServiceMap;\n" . sprintf($class, 'Wallet')];
+        yield 'an import takes that name as its alias' => ["<?php\n\nnamespace App;\n\nuse App\\Maps\\RouteMap as serviceMap;\n" . sprintf($class, 'Wallet')];
+        yield 'the class has that name' => ["<?php\n\nnamespace App;\n" . sprintf($class, 'ServiceMap')];
+        yield 'no namespace and no imports' => ["<?php\n" . sprintf($class, 'Wallet')];
+        yield 'a statement shares its line with the brace' => ["<?php\n\nnamespace App\n{ const X = 1;\n" . sprintf($class, 'Wallet') . "\n}\n"];
+        yield 'a neighbour of that name is used without an import' => ["<?php\n\nnamespace App;\n" . sprintf($class, 'Wallet') . "\n\nfunction maps(): serviceMap\n{\n    return new ServiceMap();\n}\n"];
+    }
+
+    /**
+     * A function of that name does not take the name of a class, and is not the
+     * class either.
+     */
+    #[TestWith(['App\Maps\ServiceMap'])]
+    #[TestWith([ServiceMap::class])]
+    public function test_a_function_import_of_that_name_leaves_room_for_the_import(string $function): void
+    {
+        $result = $this->migrator->migrate('File.php', <<<PHP
+            <?php
+
+            namespace App;
+
+            use function {$function};
+
+            /** @method \\App\\WalletFacade getFacade() */
+            final class Wallet
+            {
+                use \\Gacela\\Framework\\ServiceResolverAwareTrait;
+            }
+            PHP);
+
+        self::assertStringContainsString("\nuse Gacela\Framework\ServiceResolver\ServiceMap;\n", $result->migratedCode);
+        $this->assertCompiles($result->migratedCode);
+        self::assertFalse($this->migrator->migrate('File.php', $result->migratedCode)->hasChanges());
+    }
+
+    /**
+     * The comment ends the line of the namespace, so it is not the first line
+     * of the statement below.
+     */
+    #[DataProvider('commentsThatEndALine')]
+    public function test_the_import_goes_below_a_comment_that_ends_the_line_before(string $opening, string $closing): void
+    {
+        $result = $this->migrator->migrate('File.php', $opening . <<<'PHP'
+
+            /** @method \App\WalletFacade getFacade() */
+            final class Wallet
+            {
+                use \Gacela\Framework\ServiceResolverAwareTrait;
+            }
+
+            PHP . $closing);
+
+        self::assertStringContainsString("use Gacela\Framework\ServiceResolver\ServiceMap;\n", $result->migratedCode);
+        $this->assertCompiles($result->migratedCode);
+        self::assertFalse($this->migrator->migrate('File.php', $result->migratedCode)->hasChanges());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function commentsThatEndALine(): iterable
+    {
+        yield 'beside the brace' => ["<?php\n\nnamespace App { // the app", '}'];
+        yield 'beside a brace of its own' => ["<?php\n\nnamespace App\n{ // the app", '}'];
+        yield 'beside the namespace, above an import' => ["<?php\n\nnamespace App; // the app\nuse Zoo\Lion;\n", ''];
+        yield 'beside the open tag, above an import' => ["<?php // the app\nuse function strlen;\n", ''];
+    }
+
+    public function test_an_accessor_that_returns_a_neighbour_of_that_name_keeps_its_class(): void
+    {
+        $result = $this->migrator->migrate('File.php', <<<'PHP'
+            <?php
+
+            namespace App;
+
+            /** @method ServiceMap getServiceMap() */
+            final class Wallet
+            {
+                use \Gacela\Framework\ServiceResolverAwareTrait;
+            }
+            PHP);
+
+        self::assertStringContainsString(
+            "#[\\Gacela\Framework\ServiceResolver\ServiceMap(method: 'getServiceMap', className: ServiceMap::class)]",
+            $result->migratedCode,
+        );
+        self::assertStringNotContainsString('use Gacela\Framework\ServiceResolver\ServiceMap;', $result->migratedCode);
+    }
+
+    public function test_the_import_goes_inside_a_brace_on_a_line_of_its_own(): void
+    {
+        $result = $this->migrator->migrate('File.php', <<<'PHP'
+            <?php
+
+            namespace App
+            {
+                /** @method \App\WalletFacade getFacade() */
+                final class Wallet
+                {
+                    use \Gacela\Framework\ServiceResolverAwareTrait;
+                }
+            }
+            PHP);
+
+        self::assertStringContainsString("{\nuse Gacela\Framework\ServiceResolver\ServiceMap;\n", $result->migratedCode);
+        $this->assertCompiles($result->migratedCode);
+    }
+
     private function assertImportsOrdered(string $phpCode): void
     {
         $fixer = new OrderedImportsFixer();
@@ -825,5 +980,15 @@ final class ServiceMapMigratorTest extends TestCase
         $fixer->fix(new SplFileInfo(__FILE__), $tokens);
 
         self::assertSame($tokens->generateCode(), $phpCode, 'ordered_imports would reorder the migrated file');
+    }
+
+    private function assertCompiles(string $code): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'gacela-lint-');
+        file_put_contents($file, $code);
+        exec(sprintf('%s -l %s 2>&1', escapeshellarg(PHP_BINARY), escapeshellarg($file)), $output, $exitCode);
+        unlink($file);
+
+        self::assertSame(0, $exitCode, implode("\n", $output));
     }
 }

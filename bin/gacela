@@ -9,6 +9,20 @@ use Symfony\Component\Console\Application;
 
 (static function (): void {
 
+    // PHP shows notices on the standard output of a command line. One in the
+    // code of the project, printed beside a --json document, made it unreadable.
+    $keepNoticesOffStdout = static function (): void {
+        if (!function_exists('ini_get') || !function_exists('ini_set')) {
+            return;
+        }
+
+        $shown = strtolower((string) ini_get('display_errors'));
+        if (in_array($shown, ['on', 'yes', 'true', 'stdout'], true) || !in_array((int) $shown, [0, 2], true)) {
+            ini_set('display_errors', 'stderr');
+        }
+    };
+    $keepNoticesOffStdout();
+
     $cwd = getcwd() ?: '.';
 
     $autoload = $GLOBALS['_composer_autoload_path'] ?? null;
@@ -68,10 +82,18 @@ use Symfony\Component\Console\Application;
         // the wrong root.
         Gacela::bootstrap($projectRoot);
 
+        // The configuration of the project may have turned them on again.
+        $keepNoticesOffStdout();
+
         $bootstrap = new ConsoleBootstrap(name: 'Gacela', version: Gacela::version());
         $bootstrap->setCatchErrors(true);
         $bootstrap->run();
     } catch (Throwable $e) {
+        $arguments = ' ' . implode(' ', array_slice($_SERVER['argv'] ?? [], 1)) . ' ';
+        if (preg_match('/ (--json|--format[ =]json|-f ?json|-[a-z]*j[a-z]*) /', $arguments) === 1) {
+            fwrite(STDOUT, json_encode(['error' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . PHP_EOL);
+        }
+
         fwrite(STDERR, 'gacela script failed. Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL);
         exit(1);
     }

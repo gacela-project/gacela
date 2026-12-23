@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace GacelaTest\Feature\Console\BinGacela;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 use function array_diff_key;
+use function array_map;
 use function dirname;
 use function file_put_contents;
 use function getenv;
@@ -73,6 +75,61 @@ final class BinGacelaTest extends TestCase
         self::assertStringContainsString('gacela script failed', $stderr);
         self::assertStringNotContainsString('gacela script failed', $stdout);
         self::assertMatchesRegularExpression('/bin[\\\\\/]gacela:[0-9]+/', $stderr);
+    }
+
+    #[TestWith(['trigger_error("an old call", E_USER_DEPRECATED);'], 'before the bootstrap')]
+    #[TestWith(['ini_set("display_errors", "1"); register_shutdown_function(static fn () => trigger_error("an old call", E_USER_DEPRECATED));'], 'after the project turned them on again')]
+    public function test_a_php_notice_does_not_get_into_a_json_document(string $notice): void
+    {
+        $autoload = var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true);
+
+        [$exitCode, $stdout, $stderr] = $this->runBinGacela(
+            '<?php require ' . $autoload . '; ' . $notice,
+            arguments: ['list:modules', '--json'],
+            settings: ['display_errors=1', 'log_errors=0'],
+        );
+
+        self::assertSame(0, $exitCode, $stderr);
+        self::assertSame('[]', trim($stdout));
+        self::assertStringContainsString('an old call', $stderr);
+    }
+
+    /**
+     * Some hosts forbid changing settings at run time.
+     */
+    public function test_it_runs_where_settings_cannot_be_changed(): void
+    {
+        $autoload = var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true);
+
+        [$exitCode, $stdout, $stderr] = $this->runBinGacela(
+            '<?php require ' . $autoload . ';',
+            arguments: ['list:modules', '--json'],
+            settings: ['disable_functions=ini_get,ini_set'],
+        );
+
+        self::assertSame(0, $exitCode, $stdout . $stderr);
+        self::assertSame('[]', trim($stdout));
+    }
+
+    /**
+     * @param list<string> $arguments
+     */
+    #[TestWith([['list:modules', '--json']])]
+    #[TestWith([['list:modules', '-vj']])]
+    #[TestWith([['doctor', '--format', 'json']])]
+    #[TestWith([['debug:graph', '-fjson']])]
+    public function test_a_project_that_does_not_boot_answers_json_with_the_error_and_its_place(array $arguments): void
+    {
+        $stub = '<?php namespace Symfony\Component\Console; class Application {}';
+
+        [$exitCode, $stdout] = $this->runBinGacela($stub, arguments: $arguments);
+
+        /** @var array{error: string, at: string} $answer */
+        $answer = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('not found', $answer['error']);
+        self::assertMatchesRegularExpression('/bin[\\\\\/]gacela:[0-9]+$/', $answer['at']);
     }
 
     #[DataProvider('errorVerbosity')]
@@ -182,10 +239,11 @@ final class BinGacelaTest extends TestCase
      * directory, leaving the autoloader above it.
      *
      * @param list<string> $arguments
+     * @param list<string> $settings of PHP, each as `name=value`
      *
      * @return array{int, string, string, string} exit code, stdout, stderr, project root
      */
-    private function runBinGacela(?string $autoloadStub, string $subdirectory = '', array $arguments = []): array
+    private function runBinGacela(?string $autoloadStub, string $subdirectory = '', array $arguments = [], array $settings = []): array
     {
         $binGacela = dirname(__DIR__, 4) . '/bin/gacela';
         $projectRoot = sys_get_temp_dir() . '/gacela-bin-' . uniqid('', true);
@@ -203,7 +261,7 @@ final class BinGacelaTest extends TestCase
         }
 
         try {
-            [$exitCode, $stdout, $stderr] = $this->runPhpScript($binGacela, $cwd, $arguments);
+            [$exitCode, $stdout, $stderr] = $this->runPhpScript($binGacela, $cwd, $arguments, $settings);
 
             // Resolved, because __DIR__ inside the stub reports the real path
             // and the system temp dir is a symlink on macOS.
@@ -236,10 +294,11 @@ final class BinGacelaTest extends TestCase
 
     /**
      * @param list<string> $arguments
+     * @param list<string> $settings of PHP, each as `name=value`
      *
      * @return array{int, string, string} exit code, stdout, stderr
      */
-    private function runPhpScript(string $script, string $cwd, array $arguments = []): array
+    private function runPhpScript(string $script, string $cwd, array $arguments = [], array $settings = []): array
     {
         $descriptors = [
             0 => ['pipe', 'r'],
@@ -249,7 +308,8 @@ final class BinGacelaTest extends TestCase
 
         // A console test in this process may have set it, and the child would print its trace.
         $environment = array_diff_key(getenv(), ['SHELL_VERBOSITY' => true]);
-        $process = proc_open([PHP_BINARY, $script, ...$arguments], $descriptors, $pipes, $cwd, $environment);
+        $options = array_map(static fn (string $setting): string => '-d' . $setting, $settings);
+        $process = proc_open([PHP_BINARY, ...$options, $script, ...$arguments], $descriptors, $pipes, $cwd, $environment);
         self::assertIsResource($process);
 
         fclose($pipes[0]);

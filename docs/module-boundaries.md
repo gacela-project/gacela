@@ -4,7 +4,7 @@ One module may reach another only through its Facade. This page covers what chec
 
 ## The cross-module rules
 
-They need the root namespace of your modules, so they are off until you set it. One rule checks the names a source **writes**: `new`, static calls, constants, `extends`, `implements`, traits, attributes, `instanceof` and `catch`. Parameter, property and return types alone do not count. The other rule checks **method calls** by the type of the receiver, which finds this:
+They need the root namespace of your modules, so they are off until you set it. One half checks the names a source **writes**: `new`, static calls, constants, `extends`, `implements`, traits, attributes, `instanceof` and `catch`. Parameter, property and return types alone do not count. The other checks **method calls and properties** by the type of the object, which finds this:
 
 ```php
 public function __construct(
@@ -20,7 +20,7 @@ public function createProcessor(): Processor
 
 ### PHPStan
 
-One setting enables both rules:
+One setting enables both halves:
 
 ```neon
 # phpstan.neon
@@ -35,7 +35,7 @@ The other keys are optional:
 |---|---|---|
 | `modulePathSegments` | `1` | How many segments under the root identify a module |
 | `sharedNamespaces` | `[]` | Shared kernels, exempt from the check |
-| `ignoreReceivers` | `[]` | Classes and interfaces a call may land on, whatever module they are in |
+| `ignoreReceivers` | `[]` | Classes and interfaces whose methods and properties any module may use |
 | `publicApiSegments` | `Shared`, `Transfer`, `Dto`, `Event` | Sub-namespaces that a module publishes ([see below](#the-namespace-convention)) |
 | `rulesFile` | none | The [declared rules](#declaring-which-modules-may-depend-on-which) to check as well |
 
@@ -45,7 +45,7 @@ The setting comes with `phpstan-gacela.neon`, which [phpstan/extension-installer
 
 ### Psalm
 
-One `<crossModule>` element enables both rules:
+One `<crossModule>` element enables both halves:
 
 ```xml
 <plugins>
@@ -73,6 +73,10 @@ An unknown attribute or element is a configuration error, and so is a `<crossMod
 | A **call** on a class in `ignoreReceivers`, or on what extends or implements it | For classes you cannot annotate, such as third-party ones. A written name is still reported |
 | A **call** on a `Throwable`, such as `getMessage()` in a `catch` | `catch (ShopException)` itself writes a name, so it is reported |
 | A receiver whose type the analyser does not know | |
+
+A **property** follows the rules of a call: `$this->invoice->total` is reported, read or written, unless the module exports the class. So is `$status->value` on an enum: mark an enum that your module hands out with `#[PublicApi]`. Properties have their own identifier, `gacela.crossModulePropertyAccess`, so you can [suppress](static-analysis.md#what-is-checked) them and keep the calls.
+
+A few writes are not seen: a property that a `foreach` writes to (`foreach ($rows as $invoice->total)`) and, in Psalm, a write by reference or in an unpacking with keys.
 
 Code in a trait is checked in the module that owns the trait. It may also call into the module of the class that uses it. A trait without a module, or in a shared namespace, is checked as the class that uses it.
 

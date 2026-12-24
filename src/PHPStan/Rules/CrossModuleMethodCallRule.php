@@ -9,6 +9,7 @@ use Gacela\StaticAnalysis\Rules\CrossModuleMethodCallAnalyser;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\PropertyFetch;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\MethodCallableNode;
 use PHPStan\Reflection\ClassReflection;
@@ -52,8 +53,8 @@ final class CrossModuleMethodCallRule implements Rule
     }
 
     /**
-     * A method call rather than the class node, because only the scope at the
-     * call site knows what the receiver is. The class-level scope the sibling
+     * A method call or property fetch rather than the class node, because only
+     * the scope at that place knows what the receiver is. The class-level scope the sibling
      * rule runs in resolves every local expression to `mixed`.
      *
      * Any expression, because `$this->ledger->total(...)` is a node of its own.
@@ -66,7 +67,7 @@ final class CrossModuleMethodCallRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $receiver = match (true) {
-            $node instanceof MethodCall => $node->var,
+            $node instanceof MethodCall, $node instanceof PropertyFetch => $node->var,
             $node::class === MethodCallableNode::class => $node->getVar(),
             default => null,
         };
@@ -92,6 +93,8 @@ final class CrossModuleMethodCallRule implements Rule
         // Code in a trait belongs to the module of the trait.
         $caller = $scope->getTraitReflection() ?? $classReflection;
 
-        return RuleErrors::from($this->analyser->analyse($caller->getName(), $receivers, $classReflection->getName()));
+        return RuleErrors::from($node instanceof PropertyFetch
+            ? $this->analyser->analysePropertyAccess($caller->getName(), $receivers, $classReflection->getName())
+            : $this->analyser->analyse($caller->getName(), $receivers, $classReflection->getName()));
     }
 }

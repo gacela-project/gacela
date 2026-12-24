@@ -8,6 +8,7 @@ use Gacela\Psalm\Issue\GacelaCacheableKeyIgnoresArguments;
 use Gacela\Psalm\Issue\GacelaCacheableWithoutCachedCall;
 use Gacela\Psalm\Issue\GacelaCrossModuleAccess;
 use Gacela\Psalm\Issue\GacelaCrossModuleMethodCall;
+use Gacela\Psalm\Issue\GacelaCrossModulePropertyAccess;
 use Gacela\Psalm\Issue\GacelaDeclaredModuleDependency;
 use Gacela\Psalm\Issue\GacelaFacadeInstantiation;
 use Gacela\Psalm\Issue\GacelaFacadeInterfaceDrift;
@@ -51,6 +52,7 @@ final class ReportedIssues
         'gacela.facadeInterfaceDrift' => GacelaFacadeInterfaceDrift::class,
         'gacela.crossModuleWithoutFacade' => GacelaCrossModuleAccess::class,
         'gacela.crossModuleMethodCall' => GacelaCrossModuleMethodCall::class,
+        'gacela.crossModulePropertyAccess' => GacelaCrossModulePropertyAccess::class,
         'gacela.declaredModuleDependency' => GacelaDeclaredModuleDependency::class,
         'gacela.serviceMapMissing' => GacelaServiceMapMissing::class,
     ];

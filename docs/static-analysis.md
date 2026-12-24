@@ -77,10 +77,11 @@ Each rule has its own PHPStan identifier and Psalm issue, so you can turn off on
 | A Facade's public methods are in its `*FacadeInterface` | `gacela.facadeInterfaceDrift` | `GacelaFacadeInterfaceDrift` | on |
 | A cross-module reference the source **names** | `gacela.crossModuleWithoutFacade` | `GacelaCrossModuleAccess` | opt-in |
 | A cross-module call the source does **not** name | `gacela.crossModuleMethodCall` | `GacelaCrossModuleMethodCall` | opt-in |
+| A property of another module's object, read or written | `gacela.crossModulePropertyAccess` | `GacelaCrossModulePropertyAccess` | opt-in |
 | A dependency the project's rules file forbids | `gacela.declaredModuleDependency` | `GacelaDeclaredModuleDependency` | opt-in |
 | A pillar accessor declared with `#[ServiceMap]`, not `@method` | `gacela.serviceMapMissing` | `GacelaServiceMapMissing` | opt-in |
 
-The first two opt-in rules need the namespace your modules live under, and the third also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
+The first three opt-in rules need the namespace your modules live under, and the fourth also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
 
 ```neon
 parameters:

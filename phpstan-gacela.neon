@@ -88,7 +88,7 @@ services:
         class: Gacela\PHPStan\Rules\FacadeInterfaceInSyncRule
         tags: [phpstan.rules.rule]
     # The three rules behind parameters.gacelaModules. A name written at the call
-    # site and a method call are halves of one check: once dependencies go through
+    # site and a method call or property access are halves of one check: once dependencies go through
     # Providers and constructors, the other module is named once, in a type-hint.
     -
         type: PHPStan\Rules\Rule

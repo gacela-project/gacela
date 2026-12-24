@@ -6,6 +6,12 @@
 
 - One PHPStan setting checks that modules reach each other only through their Facade: `rootNamespace` under `parameters.gacelaModules`. With `rulesFile` it also checks your [declared rules](docs/module-boundaries.md#phpstan). It replaces three blocks under `services:`, which still work
 
+### Changed
+
+This can fail a build that passed:
+
+- The opt-in cross-module rules also report a property of another module's object, read or written, such as `$this->invoice->total`. They saw only method calls. Read the value through the module's Facade, or mark the class with `#[PublicApi]`. The same goes for `$status->value` on another module's enum. To keep it off for now, ignore `gacela.crossModulePropertyAccess` in PHPStan or suppress `GacelaCrossModulePropertyAccess` in Psalm
+
 ## [2.10.0](https://github.com/gacela-project/gacela/compare/2.9.0...2.10.0) - 2026-12-23
 
 ### Added

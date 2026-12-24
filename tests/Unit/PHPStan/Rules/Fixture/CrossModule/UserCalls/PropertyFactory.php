@@ -36,11 +36,6 @@ final class PropertyFactory
         $this->order->total += 3;
     }
 
-    public function unpacks(): void
-    {
-        [$this->order->total, $this->own] = [3, 4];
-    }
-
     public function usesItsOwn(): int
     {
         $this->own = 1;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\Container;
 
+use Gacela\Container\Exception\DependencyNotFoundException;
 use Gacela\Framework\ClassResolver\GlobalInstance\AnonymousGlobal;
 use Gacela\Framework\Exception\ServiceNotFoundException;
 use WeakMap;
@@ -111,9 +112,17 @@ final class Locator implements LocatorInterface
             return $instance;
         }
 
-        /** @var T|null $locatedInstance */
-        $locatedInstance = AnonymousGlobal::getByClassName($className)
-            ?? $this->container->get($className);
+        try {
+            /** @var T|null $locatedInstance */
+            $locatedInstance = AnonymousGlobal::getByClassName($className)
+                ?? $this->container->get($className);
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            if ($this->container->missingClassBehind($className) === null) {
+                throw $dependencyNotFoundException;
+            }
+
+            $locatedInstance = null;
+        }
 
         $this->add($className, $locatedInstance);
 

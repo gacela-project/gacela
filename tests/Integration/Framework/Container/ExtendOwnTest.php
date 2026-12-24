@@ -68,8 +68,22 @@ final class ExtendOwnTest extends TestCase
             ['a service', 'extended'],
         ];
         yield 'a class to build, which stores nothing' => [static fn (Container $scope): array => $scope->load(['id' => ArrayObject::class]), new ArrayObject()];
-        yield 'null, which counts as nothing' => [static fn (Container $scope) => $scope->set('id', null), ['the application']];
         yield 'nothing' => [static fn (): null => null, ['the application']];
+    }
+
+    public function test_null_reads_the_same_with_and_without_an_extension(): void
+    {
+        $parent = new Container();
+        $parent->set('id', ['the application']);
+
+        $plain = $parent->createScope();
+        $plain->set('id', null);
+
+        $extended = $parent->createScope();
+        $extended->extendOwn('id', static fn (array $current): array => [...$current, 'extended']);
+        $extended->set('id', null);
+
+        self::assertSame($plain->get('id'), $extended->get('id'));
     }
 
     /**

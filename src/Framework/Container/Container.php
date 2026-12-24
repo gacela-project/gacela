@@ -76,6 +76,8 @@ final class Container implements ContainerInterface
 {
     use EventDispatchingCapabilities;
 
+    private const string REPLACEMENT_PREFIX = 'gacela.replacement:';
+
     private const string PLUGIN_STACK_PREFIX = 'gacela.plugin-stack:';
 
     /**
@@ -389,9 +391,22 @@ final class Container implements ContainerInterface
         // The inner container refuses to extend a string or a number, and calls
         // a value that happens to be callable, such as `'strtolower'`.
         $isPlainValue = isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance);
-        $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
 
-        $this->applyOwnExtensions($id);
+        try {
+            $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
+        } catch (ContainerException $containerException) {
+            if ($instance !== null || $containerException->getMessage() !== ContainerException::instanceNotExtendable()->getMessage()) {
+                throw $containerException;
+            }
+
+            // Null leaves nothing to extend. The refusal dropped the extensions
+            // that were waiting, so now it is stored.
+            $this->inner->set($id, null);
+        }
+
+        if ($instance !== null) {
+            $this->applyOwnExtensions($id);
+        }
     }
 
     public function remove(string $id): void
@@ -506,10 +521,15 @@ final class Container implements ContainerInterface
     public function getRegisteredServices(): array
     {
         // PHP turns a numeric string key into an int, so '2024' comes back as one.
-        return array_values(array_filter(
+        $ids = array_filter(
             array_map(strval(...), $this->inner->getRegisteredServices()),
             static fn (string $id): bool => !str_starts_with($id, self::PLUGIN_STACK_PREFIX),
-        ));
+        );
+
+        return array_values(array_unique(array_map(
+            static fn (string $id): string => str_starts_with($id, self::REPLACEMENT_PREFIX) ? substr($id, strlen(self::REPLACEMENT_PREFIX)) : $id,
+            $ids,
+        )));
     }
 
     public function isFactory(string $id): bool
@@ -925,12 +945,17 @@ final class Container implements ContainerInterface
             try {
                 $this->inner->extend($id, $extension);
             } catch (ContainerException $exception) {
-                // Nothing is stored here to extend: the Provider gave null, or a
-                // definition that only names a class to build.
-                if ($exception->getMessage() !== ContainerException::inheritedInstanceExtend($id)->getMessage()) {
+                $refusals = [
+                    ContainerException::instanceProtected($id)->getMessage(),
+                    ContainerException::frozenInstanceExtend($id)->getMessage(),
+                    ContainerException::instanceNotExtendable()->getMessage(),
+                ];
+                if (in_array($exception->getMessage(), $refusals, true)) {
                     throw $exception;
                 }
 
+                // Nothing is stored here to extend: a definition that only names
+                // a class to build.
                 return;
             }
         }
@@ -1008,8 +1033,22 @@ final class Container implements ContainerInterface
 
         try {
             $this->inner->set($id, $this->replacements[$id]);
-        } catch (ContainerException) {
-            // Read in this scope already, so the replacement is there.
+        } catch (ContainerException $containerException) {
+            // Read in this scope already, so the replacement is there, unless
+            // the container calls an alias of itself a cycle.
+            if (str_starts_with($containerException->getMessage(), 'Alias cycle')) {
+                $this->keepReplacementUnderItsOwnId($id);
+            }
+        }
+    }
+
+    private function keepReplacementUnderItsOwnId(string $id): void
+    {
+        $ownId = self::REPLACEMENT_PREFIX . $id;
+        $this->inner->alias($id, $ownId);
+
+        if (!$this->inner->isFrozen($ownId)) {
+            $this->inner->set($ownId, $this->replacements[$id]);
         }
     }
 

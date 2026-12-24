@@ -63,6 +63,16 @@ final class DebugContainerCommandTest extends TestCase
         );
     }
 
+    public function test_a_numeric_string_is_an_id_like_any_other(): void
+    {
+        $tester = $this->debugContainer([], static function (GacelaConfig $config): void {
+            $config->addFactory('404', static fn (): string => 'value');
+        });
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertMatchesRegularExpression('/Registered Services: 1\b/', $tester->getDisplay());
+    }
+
     public function test_a_populated_container_reports_its_services_and_bindings(): void
     {
         $tester = $this->debugContainer([], static function (GacelaConfig $config): void {

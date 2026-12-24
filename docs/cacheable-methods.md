@@ -27,15 +27,11 @@ Subsequent calls within the TTL return the cached value without invoking the cal
 
 ## How it works
 
-`#[Cacheable]` is metadata only. The real caching happens inside `$this->cached(...)`, which:
+`$this->cached(...)` does the caching. It reads the attribute, builds a key from the class, the method and the arguments, and returns the stored value or runs the callback.
 
-Because it is metadata only, an attributed method that never reaches `cached()` is simply not cached — at runtime nothing says so, and the attribute sits directly above the body claiming otherwise. Both analysers report it as `gacela.cacheableWithoutCachedCall` (`GacelaCacheableWithoutCachedCall`), on by default. A method that hands off to a helper which calls `cached()` is accepted, since [that is a documented shape](#opting-out-of-backtrace).
+The attribute alone caches nothing. Both analysers report an attributed method that never reaches `cached()`, as `gacela.cacheableWithoutCachedCall`.
 
-1. Reads the attribute via reflection (memoized per `Class::method`).
-2. Builds a cache key from the class, method, and arguments.
-3. Returns the cached value on hit, or runs the callback and stores the result on miss.
-
-The method name and arguments are inferred from the caller's stack frame via `debug_backtrace()`. You don't pass them — but you can, for performance or when calling from a helper (see [Opting out of backtrace](#opting-out-of-backtrace) below).
+`cached()` finds the method and its arguments by itself. You can also [pass them](#opting-out-of-backtrace).
 
 ## Arguments shape the cache key
 
@@ -57,13 +53,9 @@ $facade->findUser(1); // cache hit
 $facade->findUser(2); // runs callback, separate entry
 ```
 
-Single `int` or `string` arguments become part of the key directly (`Facade::method::42`). Other types (arrays, objects, multiple args) fall back to `md5(serialize(...))`.
-
 ## Custom key templates
 
-Use `key` with `{N}` placeholders to interpolate the Nth argument into the cache key — useful for readable keys in an external cache.
-
-A template names an entry *within* the declaring class and method, never across them: what is stored is `Class::method::` followed by the interpolated template. Two classes writing the same template keep their own entries. Until 2.x this was not so — the template was the whole key, so `key: 'user:{0}'` in two facades shared one entry and the second to ask was served the first one's data.
+For readable keys in an external cache, use `key` with `{N}` for the Nth argument. The stored key is `Class::method::` followed by the template, so two classes never share an entry.
 
 ```php
 #[Cacheable(ttl: 3600, key: 'user:{0}')]
@@ -75,9 +67,7 @@ public function getUser(int $id): array
 }
 ```
 
-A bare string with no placeholders is args-agnostic — every call shares the same entry regardless of arguments. That's rarely what you want when the method takes parameters.
-
-A placeholder the method has no argument for is the same thing in disguise: `{N}` interpolates `$args[N] ?? ''`, so `key: 'user:{5}'` on a one-argument method is the constant `user:` for every call. Both shapes are reported by `gacela.cacheableKeyIgnoresArguments`, which is on by default — see [static analysis](static-analysis.md). Only `{N}` is a placeholder, so `{id}` is copied through literally and is args-agnostic too.
+A template that names no argument gives **one entry for all calls**: a string without a placeholder, `{id}` (only numbers work), or `{5}` on a method with one argument. Both analysers report it as `gacela.cacheableKeyIgnoresArguments`.
 
 ## Clearing the cache
 
@@ -89,19 +79,13 @@ CatalogFacade::clearMethodCacheFor('getPopularProducts');
 CatalogFacade::clearMethodCache();
 ```
 
-`clearMethodCache()` is called on a facade but is **not scoped to it**: it calls `clear()` on the shared storage, so on a backend shared with other facades — or with the rest of your application, if you wired APCu or Redis — it removes everything. Reach for `clearMethodCacheFor()` unless you genuinely mean "drop the entire cache".
-
-`Gacela::resetCache()` does **not** reach a backend you registered with `CacheableConfig::setStorage()`. It is an in-memory reset, and clears only the default per-process storage. Calling `clearMethodCache()` yourself still clears whatever backend is registered — that is the difference between the two.
-
-`clearMethodCacheFor()` matches on the exact `Class::method::` prefix. Passing `'get'` does **not** clear every method whose name starts with `get`.
-
-It reaches an entry written under a custom `key:` template like any other, because those keys now carry the same prefix. Until 2.x they did not, so this call silently did nothing for exactly the methods that had customised their key.
+- `clearMethodCache()` clears the **whole storage**. If you share Redis or APCu with other data, that goes too. Prefer `clearMethodCacheFor()`.
+- `clearMethodCacheFor('get')` clears the method `get`, not every method that starts with it.
+- `Gacela::resetCache()` clears only the default in-memory storage, not one you set.
 
 ## Pluggable storage backend
 
-By default, cache lives in process memory via `InMemoryCacheStorage`. On PHP-FPM that means entries die with the request — fine for batch jobs and long-running workers, but effectively a no-op for typical web traffic.
-
-Swap in any backend that implements `CacheStorageInterface` (e.g. APCu, Redis, a PSR-16 adapter):
+By default the values live in memory and are gone when the process ends. Under PHP-FPM that is after each request, so set a shared backend (APCu, Redis, a PSR-16 adapter) that implements `CacheStorageInterface`:
 
 ```php
 use Gacela\Framework\Attribute\CacheableConfig;
@@ -123,21 +107,21 @@ interface CacheStorageInterface
 }
 ```
 
-Call `CacheableConfig::setStorage()` once at bootstrap. All facades using `CacheableTrait` share the same backend.
+Call `setStorage()` once, at bootstrap. All Facades share the backend.
 
 ### The TTL contract a backend must implement
 
 | `$ttl` | meaning |
 |---|---|
 | `> 0` | the entry expires that many seconds from now, or has no expiry if the timestamp exceeds the integer range |
-| `0` | the entry is stored **without expiry** — not "expire immediately" |
+| `0` | the entry never expires |
 | `< 0` | the entry is already expired when written, so no read returns it |
 
-Zero is the case worth reading twice. `FileCache` has always treated it as "no expiry" and its own default TTL is `0`, so a backend that computes `time() + $ttl` unconditionally will store an entry that is expired before `set()` returns. Both built-in backends follow the table above.
+So do not compute `time() + $ttl` for `0`.
 
 ## TTL overrides per method
 
-Override the TTL declared on the attribute without changing code — useful for tuning hot paths per environment.
+Change a lifetime without changing the code, for example per environment:
 
 ```php
 CacheableConfig::setTtlOverrides([
@@ -146,19 +130,16 @@ CacheableConfig::setTtlOverrides([
 ]);
 ```
 
-The override applies on the next `set()`; existing entries keep their original expiry until evicted.
+Entries that are already stored keep their old lifetime.
 
 ## Opting out of backtrace
 
-Calls through helpers or closures use the nearest attributed method on the same object. Inferred arguments include that method's arguments followed by closure parameters and the callback's captured values, keeping callback iterations and their enclosing context separate. For a custom key template, include the callback parameters too, or pass `$method` and `$args` explicitly. If inferred callback inputs cannot be serialized, the callback runs uncached; pass explicit arguments to define a cacheable context.
+`cached()` reads the method and its arguments from the call stack, which takes about 0.08 µs. Pass both yourself when:
 
-`cached()` calls `debug_backtrace()` (limit 2) to infer the method name and arguments. The overhead is ~0.08 µs per call on a warm cache hit (`CacheableBench`) — negligible for typical "expensive" methods (DB, HTTP), where it is lost in the noise of the work being cached. Pass `$method` and `$args` explicitly when:
-
-- **The method is hot and its work is cheap** — the recommended pattern for tight, frequently-hit lookups where every fraction of a microsecond counts.
-- The method takes very large arguments (frame-construction cost scales with arg count).
-- `cached()` is called from a private helper or a closure and you want to avoid the stack walk to the attributed method.
-
-Pass both. With `__METHOD__` alone the arguments are read from the stack when the method itself makes the call, and the callback runs uncached when one of them cannot be serialized, such as a closure, a `PDO` connection or a `#[\SensitiveParameter]`. From a helper or a closure the arguments are unknown, and every call shares one entry.
+- the method is called very often and its work is cheap;
+- an argument is very large;
+- an argument cannot be serialized, such as a closure or a `PDO` connection. `cached()` throws for it, so pass something else that identifies the call;
+- a private helper or a closure calls `cached()`. The key then uses the nearest method with the attribute, its arguments, the parameters of the closure and the values the callback captures.
 
 ```php
 #[Cacheable(ttl: 3600)]
@@ -172,12 +153,13 @@ public function getUser(int $id): array
 }
 ```
 
+Always pass both. With `__METHOD__` alone, a call from a helper or a closure has no arguments, and every call shares one entry.
+
 ## Caching `null`
 
-A method that returns `null` is cached correctly — repeated calls do **not** re-invoke the callback. `CacheableTrait` distinguishes "cached null" from "cache miss" via a sentinel, so `Optional`-style return types work as expected.
+`null` is cached like any other value.
 
 ## Limitations
 
-- **Per-process by default.** Entries in `InMemoryCacheStorage` do not survive the request on PHP-FPM. Use a shared backend (APCu, Redis) if you need cross-request caching.
-- **Serialization.** The default key and miss detection rely on `serialize()` for non-scalar arguments. Arguments containing closures or resources cannot be serialized and will throw.
-- **Memoized attribute metadata.** The `#[Cacheable]` attribute is reflected once per `Class::method` and cached for the lifetime of the process. Changing the attribute at runtime has no effect; change the code and redeploy.
+- **In memory by default.** Under PHP-FPM, set a shared backend.
+- **The attribute is read once per process.** To change a lifetime at runtime, use the overrides above.

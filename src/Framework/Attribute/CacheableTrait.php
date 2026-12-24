@@ -56,13 +56,15 @@ use function strcasecmp;
  * The method name and arguments are inferred from the caller's stack frame;
  * the #[Cacheable] attribute supplies TTL and (optionally) a custom key template.
  *
- * For hot paths, very-large arguments, or when `cached()` is invoked from a
- * helper (not the attributed method itself), pass `$method` and `$args`
- * explicitly to skip the `debug_backtrace()` call:
+ * For hot paths or very-large arguments, pass `$method` and `$args` explicitly
+ * to skip the `debug_backtrace()` call:
  *
  * ```php
  * return $this->cached(fn () => ..., __METHOD__, [$id]);
  * ```
+ *
+ * In a helper, name the attributed method instead: `__METHOD__` is the helper
+ * there, which has no attribute, so nothing is cached.
  */
 trait CacheableTrait
 {

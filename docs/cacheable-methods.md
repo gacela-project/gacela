@@ -153,7 +153,7 @@ public function getUser(int $id): array
 }
 ```
 
-Always pass both. With `__METHOD__` alone, a call from a helper or a closure has no arguments, and every call shares one entry.
+Always pass both. In a helper or a closure, write the name of the method that has the attribute: `__METHOD__` there names the helper or the closure, and nothing is cached. With the right name and no arguments, every call shares one entry.
 
 ## Caching `null`
 

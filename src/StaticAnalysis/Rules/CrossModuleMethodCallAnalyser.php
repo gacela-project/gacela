@@ -11,6 +11,7 @@ use Gacela\StaticAnalysis\ShortName;
 use Gacela\StaticAnalysis\Violation;
 use Throwable;
 
+use function array_map;
 use function sprintf;
 use function str_ends_with;
 
@@ -81,6 +82,40 @@ final class CrossModuleMethodCallAnalyser
      */
     public function analyse(string $callingClass, array $receiverClasses, ?string $usingClass = null): array
     {
+        return array_map(static fn (array $crossing): Violation => new Violation(
+            sprintf('Class %s calls a method on %s from another module (%s). Cross-module access must go through a Facade.', ...$crossing),
+            'gacela.crossModuleMethodCall',
+            sprintf("Type-hint %s's Facade, or its interface, instead.", $crossing[2]),
+        ), $this->crossings($callingClass, $receiverClasses, $usingClass));
+    }
+
+    /**
+     * The same crossing without a call: `$this->invoice->total`, read or written.
+     *
+     * An identifier of its own, so a project can put it off and keep the calls.
+     *
+     * @param string       $callingClass    the class the access is written in
+     * @param list<string> $receiverClasses the classes the object's type resolves to
+     * @param string|null  $usingClass      the class that uses the calling trait
+     *
+     * @return list<Violation>
+     */
+    public function analysePropertyAccess(string $callingClass, array $receiverClasses, ?string $usingClass = null): array
+    {
+        return array_map(static fn (array $crossing): Violation => new Violation(
+            sprintf('Class %s accesses a property of %s from another module (%s). Cross-module access must go through a Facade.', ...$crossing),
+            'gacela.crossModulePropertyAccess',
+            sprintf("Ask %s's Facade for the value, or mark the class with #[PublicApi] if the module hands it out.", $crossing[2]),
+        ), $this->crossings($callingClass, $receiverClasses, $usingClass));
+    }
+
+    /**
+     * @param list<string> $receiverClasses
+     *
+     * @return list<array{string, string, string}> the caller, the receiver and the receiver's module
+     */
+    private function crossings(string $callingClass, array $receiverClasses, ?string $usingClass): array
+    {
         if ($usingClass !== null && ($this->boundary->isShared($callingClass) || $this->boundary->moduleOf($callingClass) === null)) {
             $callingClass = $usingClass;
         }
@@ -95,7 +130,7 @@ final class CrossModuleMethodCallAnalyser
         }
 
         $usingModule = $usingClass === null ? null : $this->boundary->moduleOf($usingClass);
-        $violations = [];
+        $crossings = [];
 
         foreach ($receiverClasses as $receiver) {
             // A Facade is the sanctioned way across, and so is the interface a
@@ -124,19 +159,10 @@ final class CrossModuleMethodCallAnalyser
                 continue;
             }
 
-            $violations[] = new Violation(
-                sprintf(
-                    'Class %s calls a method on %s from another module (%s). Cross-module access must go through a Facade.',
-                    $callingClass,
-                    $receiver,
-                    $module,
-                ),
-                'gacela.crossModuleMethodCall',
-                sprintf("Type-hint %s's Facade, or its interface, instead.", $module),
-            );
+            $crossings[] = [$callingClass, $receiver, $module];
         }
 
-        return $violations;
+        return $crossings;
     }
 
     private function isFacade(string $class): bool

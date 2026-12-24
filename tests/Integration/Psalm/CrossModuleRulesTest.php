@@ -62,6 +62,17 @@ final class CrossModuleRulesTest extends PsalmFixtureTestCase
         );
     }
 
+    public function test_each_property_of_the_other_module_is_reported_once(): void
+    {
+        $this->skipIfPsalmCannotRun($this->analyseFixture());
+        $errors = $this->errorsIn('TouchesPropertiesOfTheOtherModule.php');
+
+        self::assertSame(5, substr_count(
+            $errors,
+            'GacelaCrossModulePropertyAccess: Class ' . CrossModuleFixture\User\TouchesPropertiesOfTheOtherModule::class,
+        ), $errors);
+    }
+
     public function test_going_through_the_facade_is_silent(): void
     {
         $errors = $this->analyseFixture();

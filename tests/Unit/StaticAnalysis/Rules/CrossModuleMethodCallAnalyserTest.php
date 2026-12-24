@@ -65,6 +65,31 @@ final class CrossModuleMethodCallAnalyserTest extends TestCase
         self::assertSame('gacela.crossModuleMethodCall', $violations[0]->identifier);
     }
 
+    public function test_a_property_of_another_modules_type_is_reported_under_its_own_identifier(): void
+    {
+        $violations = (new CrossModuleMethodCallAnalyser(self::ROOT))
+            ->analysePropertyAccess(self::CALLER, ['App\Modules\Billing\Domain\Invoice']);
+
+        self::assertCount(1, $violations);
+        self::assertSame(
+            'Class App\Modules\Checkout\CheckoutFactory accesses a property of App\Modules\Billing\Domain\Invoice from another module (App\Modules\Billing). Cross-module access must go through a Facade.',
+            $violations[0]->message,
+        );
+        self::assertSame('gacela.crossModulePropertyAccess', $violations[0]->identifier);
+        self::assertSame(
+            "Ask App\Modules\Billing's Facade for the value, or mark the class with #[PublicApi] if the module hands it out.",
+            $violations[0]->tip,
+        );
+    }
+
+    public function test_a_property_of_a_published_type_is_allowed(): void
+    {
+        $analyser = new CrossModuleMethodCallAnalyser(self::FIXTURE_ROOT);
+
+        self::assertCount(1, $analyser->analysePropertyAccess(self::FIXTURE_CALLER, [UnpublishedInvoiceDraft::class]));
+        self::assertSame([], $analyser->analysePropertyAccess(self::FIXTURE_CALLER, [PublishedInvoice::class]));
+    }
+
     public function test_a_call_on_a_facade_is_allowed(): void
     {
         self::assertSame([], $this->analyse(['App\Modules\Billing\BillingFacade']));

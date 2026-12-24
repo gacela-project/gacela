@@ -13,8 +13,14 @@ use GacelaTest\Unit\StaticAnalysis\Double\ParseSource;
 use GacelaTest\Unit\StaticAnalysis\Rules\Fixture\CrossModule\Billing\BillingFacade;
 use GacelaTest\Unit\StaticAnalysis\Rules\Fixture\CrossModule\Billing\InternalHelperFacade;
 use InvalidArgumentException;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\NullsafePropertyFetch;
+use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Stmt\Expression;
 use PhpParser\NodeFinder;
+use PhpParser\PrettyPrinter\Standard;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
@@ -193,6 +199,52 @@ final class CrossModuleHandlersTest extends TestCase
         self::assertCount(2, $this->callViolations($user, $held));
         self::assertSame([], $this->callViolationsIn($user, $user, $held));
         self::assertCount(1, $this->callViolationsIn($user, $held, 'App\Modules\Stock\Domain\Shelf'));
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('expressions')]
+    public function test_the_uses_an_expression_stands_for(string $code, array $expected): void
+    {
+        $expr = (new NodeFinder())->findFirstInstanceOf(
+            [ParseSource::classIn('<?php final class C { public function f() { ' . $code . '; } }')],
+            Expression::class,
+        );
+        self::assertInstanceOf(Expression::class, $expr);
+
+        self::assertSame($expected, array_map(
+            static fn (Expr $use): string => (new Standard())->prettyPrintExpr($use),
+            CrossModuleCallRules::usesIn($expr->expr),
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function expressions(): iterable
+    {
+        yield 'call' => ['$a->run()', ['$a->run()']];
+        yield 'nullsafe call' => ['$a?->run()', ['$a?->run()']];
+        yield 'property' => ['$a->b', ['$a->b']];
+        yield 'nullsafe property' => ['$a?->b', ['$a?->b']];
+        yield 'write' => ['$a->b = $c->d', ['$a->b']];
+        yield 'unpacking' => ['[$a->b, , [$x, $c->d]] = $e', ['$a->b', '$c->d']];
+        yield 'write to a variable' => ['$a = $b->c', []];
+        yield 'function' => ['run($a->b)', []];
+    }
+
+    public function test_the_call_half_reports_a_property_of_another_module(): void
+    {
+        $this->configure();
+        $types = $this->createStub(NodeTypeProvider::class);
+        $types->method('getType')->willReturn(new Union([new TNamedObject('App\Modules\Billing\Domain\Invoice')]));
+
+        foreach ([new PropertyFetch(new Variable('a'), 'b'), new NullsafePropertyFetch(new Variable('a'), 'b')] as $fetch) {
+            self::assertSame(['gacela.crossModulePropertyAccess'], $this->identifiers(
+                CrossModuleCallRules::violationsFor($fetch, 'App\Modules\Checkout\CheckoutFactory', $types),
+            ));
+        }
     }
 
     private function configure(string $root = self::ROOT): void

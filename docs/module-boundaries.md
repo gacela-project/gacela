@@ -10,7 +10,7 @@ This is the one check that cannot be on by default: nothing in a class name says
 
 It comes in **two halves, meant to be enabled together**.
 
-The first matches the module names a source *writes*: `new`, static calls, class constants, static properties, class headers (`extends`, `implements`), trait uses, attributes, `instanceof`, and `catch`. Parameter, property, and return types alone are excluded. The second resolves the receiver of a method call by **type**, because that is how a boundary actually gets crossed once dependencies go through Providers and constructors:
+The first matches the module names a source *writes*: `new`, static calls, class constants, static properties, class headers (`extends`, `implements`), trait uses, attributes, `instanceof`, and `catch`. Parameter, property, and return types alone are excluded. The second resolves the receiver of a method call, or of a property read or written, by **type**, because that is how a boundary actually gets crossed once dependencies go through Providers and constructors:
 
 ```php
 public function __construct(
@@ -43,7 +43,7 @@ The other keys are optional:
 |---|---|---|
 | `modulePathSegments` | `1` | How many segments under the root identify a module |
 | `sharedNamespaces` | `[]` | Shared kernels, exempt from the check |
-| `ignoreReceivers` | `[]` | Classes and interfaces a call may land on, whatever module they are in |
+| `ignoreReceivers` | `[]` | Classes and interfaces whose methods and properties any module may use |
 | `publicApiSegments` | `Shared`, `Transfer`, `Dto`, `Event` | Sub-namespaces that a module publishes ([see below](#the-namespace-convention)) |
 | `rulesFile` | none | The [declared rules](#declaring-which-modules-may-depend-on-which) to check as well |
 
@@ -80,6 +80,7 @@ Namespaces are compared the way PHP compares them: case does not matter, and a l
 - A **call** on a receiver whose short name ends in `Facade` or `FacadeInterface` is allowed regardless of its inheritance; consumers can type-hint an interface that need not extend anything that identifies it as a Facade. A **written reference** is exempt as a Facade only when the class extends `AbstractFacade`, just as in the [Factory rule](static-analysis.md#what-is-checked); naming `SomeFacadeInterface::class` is not a call through one.
 - A **call on a `Throwable`** is allowed, always. A module throws its own exception type and a neighbour catches it and asks for `getMessage()`: that is reading, not collaborating, and the boundary a Facade protects is not crossed by it. Without this, every `catch` block of a typed exception is a finding — 24 of the 53 the rule raised on a 1100-file codebase were exactly that. The *named* reference is still reported: `catch (ShopException)` and `new ShopException(...)` write another module's name, which is the other half's business.
 - `ignoreReceivers` entries are receivers a **call** may land on, whatever module they belong to — the value objects a project has decided are public contracts. Matched by `is_a()`, so naming an interface covers what implements it and naming a base covers what extends it. It is read by the method-call half only: the other half matches written names, and a name is not a receiver.
+- A **property** follows the rules of a call: `$this->invoice->total` is reported, read or written, unless the module publishes the class. It has an identifier of its own, `gacela.crossModulePropertyAccess`, so you can [suppress it](static-analysis.md#what-is-checked) and keep the calls. This includes `$status->value` on an enum: mark an enum that your module hands out with `#[PublicApi]`. Neither analyser sees a property that a `foreach` writes to (`foreach ($rows as $invoice->total)`), and Psalm misses two rare writes: by reference (`$invoice->total = &$x`) and in an unpacking with keys.
 - `ignoreReceivers` is a setting rather than a screenful of `ignoreErrors`, which is PHPStan's own convention for a structural rule and is not the same thing: an error-message ignore also silences the *next* crossing that happens to be phrased the same way, and says nothing about which decision it is recording.
 - A class the owning module **publishes** is allowed by both halves — carrying `#[PublicApi]`, or living under one of the `publicApiSegments`. That is [what a module exports](#what-a-module-exports), and it is the one exemption written next to the class rather than in the analyser configuration. For a class your project owns, prefer it over an `ignoreReceivers` entry; that list is for third-party types you cannot annotate.
 - Code in a trait is checked as the trait, in the module that owns the trait, whichever classes use it. A call may also land in the module of the class that uses the trait: a trait works on what its user holds. A trait that belongs to no module, or to a shared namespace, is checked as the class that uses it.

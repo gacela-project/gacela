@@ -24,8 +24,9 @@ use Attribute;
  * }
  * ```
  *
- * **What it means:** another module may hold this type, name it and call methods
- * on it without going through the owning module's Facade. The cross-module rules
+ * **What it means:** another module may hold this type, name it, call methods on
+ * it and use its properties without going through the owning module's Facade. The
+ * cross-module rules
  * ({@see \Gacela\StaticAnalysis\Rules\CrossModuleViaFacadeAnalyser} and
  * {@see \Gacela\StaticAnalysis\Rules\CrossModuleMethodCallAnalyser}) stop
  * reporting it.

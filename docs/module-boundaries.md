@@ -28,32 +28,29 @@ The class appears once, in a type-hint. A check that only matched written names 
 
 ### PHPStan
 
+One setting enables both halves:
+
 ```neon
-services:
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
-        tags: [phpstan.rules.rule]
-        arguments:
+# phpstan.neon
+parameters:
+    gacela:
+        modules:
             rootNamespace: App\Modules
-            modulePathSegments: 1     # how many segments under the root identify a module
-            sharedNamespaces:         # optional shared kernels, exempt from the check
-                - App\Modules\Shared
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: App\Modules
-            modulePathSegments: 1
-            sharedNamespaces:
-                - App\Modules\Shared
-            ignoreReceivers:      # optional: receivers a call may land on, whatever module they are in
-                - App\Modules\Shop\GlobalEnvironmentInterface
-            publicApiSegments:    # optional: sub-namespaces a module publishes (see below)
-                - Shared
-                - Transfer
-                - Dto
-                - Event
 ```
+
+The other keys are optional:
+
+| Key | Default | What it does |
+|---|---|---|
+| `modulePathSegments` | `1` | How many segments under the root identify a module |
+| `sharedNamespaces` | `[]` | Shared kernels, exempt from the check |
+| `ignoreReceivers` | `[]` | Classes and interfaces a call may land on, whatever module they are in |
+| `publicApiSegments` | `Shared`, `Transfer`, `Dto`, `Event` | Sub-namespaces that a module publishes ([see below](#the-namespace-convention)) |
+| `rulesFile` | none | The [declared rules](#declaring-which-modules-may-depend-on-which) to check as well |
+
+An unknown key stops the run, and so does another key without `rootNamespace`: a rule that is off by mistake reads as a green check.
+
+The setting comes with `phpstan-gacela.neon`, which [phpstan/extension-installer](static-analysis.md#phpstan) loads for you. Before 2.11 each rule was a block of its own under `services:`. Those blocks still work. Replace them with the setting, because with both every finding comes twice.
 
 ### Psalm
 
@@ -84,7 +81,7 @@ Namespaces are compared the way PHP compares them: case does not matter, and a l
 - A **call** on a receiver whose short name ends in `Facade` or `FacadeInterface` is allowed regardless of its inheritance; consumers can type-hint an interface that need not extend anything that identifies it as a Facade. A **written reference** is exempt as a Facade only when the class extends `AbstractFacade`, just as in the [Factory rule](static-analysis.md#what-is-checked); naming `SomeFacadeInterface::class` is not a call through one.
 - A **call on a `Throwable`** is allowed, always. A module throws its own exception type and a neighbour catches it and asks for `getMessage()`: that is reading, not collaborating, and the boundary a Facade protects is not crossed by it. Without this, every `catch` block of a typed exception is a finding — 24 of the 53 the rule raised on a 1100-file codebase were exactly that. The *named* reference is still reported: `catch (ShopException)` and `new ShopException(...)` write another module's name, which is the other half's business.
 - `ignoreReceivers` entries are receivers a **call** may land on, whatever module they belong to — the value objects a project has decided are public contracts. Matched by `is_a()`, so naming an interface covers what implements it and naming a base covers what extends it. It is read by the method-call half only: the other half matches written names, and a name is not a receiver.
-- `ignoreReceivers` is a constructor parameter rather than a screenful of `ignoreErrors`, which is PHPStan's own convention for a structural rule and is not the same thing: an error-message ignore also silences the *next* crossing that happens to be phrased the same way, and says nothing about which decision it is recording.
+- `ignoreReceivers` is a setting rather than a screenful of `ignoreErrors`, which is PHPStan's own convention for a structural rule and is not the same thing: an error-message ignore also silences the *next* crossing that happens to be phrased the same way, and says nothing about which decision it is recording.
 - A class the owning module **publishes** is allowed by both halves — carrying `#[PublicApi]`, or living under one of the `publicApiSegments`. That is [what a module exports](#what-a-module-exports), and it is the one exemption written next to the class rather than in the analyser configuration. For a class your project owns, prefer it over an `ignoreReceivers` entry; that list is for third-party types you cannot annotate.
 - Code in a trait is checked as the trait, in the module that owns the trait, whichever classes use it. A call may also land in the module of the class that uses the trait: a trait works on what its user holds. A trait that belongs to no module, or to a shared namespace, is checked as the class that uses it.
 - A receiver the analyser cannot resolve is not reported. An unknown type is not evidence of a violation, and guessing there would make the rule noise.
@@ -203,13 +200,11 @@ and in the editor, per class, by whichever analyser you run:
 
 ```neon
 # phpstan.neon
-services:
-    -
-        class: Gacela\PHPStan\Rules\DeclaredModuleDependencyRule
-        tags: [phpstan.rules.rule]
-        arguments:
+parameters:
+    gacela:
+        modules:
             rootNamespace: App
-            rulesFile: %currentWorkingDirectory%/module-rules.json
+            rulesFile: module-rules.json    # from the directory you run PHPStan in
 ```
 
 ```xml
@@ -219,17 +214,7 @@ services:
 </pluginClass>
 ```
 
-PHPStan keeps its results as long as the analysed files stay the same. `phpstan-gacela.neon` watches `module-rules.json` in the directory you run PHPStan from, so an edit of the rules counts, with PHPStan 2.1.2 and later. For another file, or without that include, register the watcher yourself. An older PHPStan does not start with this block:
-
-```neon
-# phpstan.neon
-services:
-    -
-        class: Gacela\PHPStan\ResultCache\ModuleRulesFileMeta
-        tags: [phpstan.resultCacheMetaExtension]
-        arguments:
-            rulesFile: %currentWorkingDirectory%/config/boundaries.json
-```
+PHPStan keeps its results as long as the analysed files stay the same. It also watches the rules file, so an edit of the rules counts, with PHPStan 2.1.2 and later.
 
 One file, several readers, on purpose: a boundary that holds in CI and not in the editor is a boundary nobody trusts. A [test method reads it too](#enforcing-the-same-file-from-a-test-method).
 

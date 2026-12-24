@@ -16,9 +16,15 @@ use function is_file;
  */
 final class ModuleRulesFileMeta implements ResultCacheMetaExtension
 {
-    public function __construct(
-        private readonly string $rulesFile,
-    ) {
+    private readonly string $rulesFile;
+
+    /**
+     * @param ?string $rulesFile null without `parameters.gacela.modules.rulesFile`: a rule
+     *                           that is registered by hand most often reads the usual name
+     */
+    public function __construct(?string $rulesFile = null)
+    {
+        $this->rulesFile = $rulesFile ?? 'module-rules.json';
     }
 
     public function getKey(): string

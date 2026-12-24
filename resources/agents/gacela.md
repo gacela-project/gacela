@@ -65,18 +65,13 @@ vendor/bin/gacela debug:plugins            # plugin stacks, tags and #[AsListene
 vendor/bin/gacela debug:events --listened  # which events something listens to, #[AsListener] methods included
 ```
 
-**None of them checks rule 1.** Static analysis does, with two rules that are opt-in because they need the namespace your modules live under:
+**None of them checks rule 1.** PHPStan does, once it knows the namespace your modules live under:
 
 ```neon
-services:
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
-        tags: [phpstan.rules.rule]
-        arguments: {rootNamespace: App, modulePathSegments: 1}
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
-        tags: [phpstan.rules.rule]
-        arguments: {rootNamespace: App, modulePathSegments: 1}
+parameters:
+    gacela:
+        modules:
+            rootNamespace: App
 ```
 
 The other rules load by themselves with `phpstan/extension-installer`; without it, include `vendor/gacela-project/gacela/phpstan-gacela.neon`. Keep all of them green, and fix the code instead of silencing a report. A class that a Facade hands to other modules needs `#[PublicApi]`. All options: `docs/module-boundaries.md` and `docs/static-analysis.md`.

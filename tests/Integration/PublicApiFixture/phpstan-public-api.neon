@@ -6,21 +6,13 @@
 # convention off over the same fixture.
 #
 # Driven by GacelaTest\Integration\PHPStan\PublicApiTest.
-services:
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Integration\PublicApiFixture
-            modulePathSegments: 1
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Integration\PublicApiFixture
-            modulePathSegments: 1
+includes:
+    - ../../../phpstan-gacela.neon
 
 parameters:
+    gacela:
+        modules:
+            rootNamespace: GacelaTest\Integration\PublicApiFixture
     level: max
     paths:
         - .

@@ -52,13 +52,10 @@ final class EditedModuleRulesTest extends TestCase
                 tmpDir: cache
                 paths:
                     - src
-            services:
-                -
-                    class: Gacela\PHPStan\Rules\DeclaredModuleDependencyRule
-                    tags: [phpstan.rules.rule]
-                    arguments:
+                gacela:
+                    modules:
                         rootNamespace: App
-                        rulesFile: %%currentWorkingDirectory%%/module-rules.json
+                        rulesFile: boundaries.json
             NEON, str_replace('\\', '/', (string) realpath(self::REPOSITORY))));
     }
 
@@ -69,7 +66,7 @@ final class EditedModuleRulesTest extends TestCase
 
     public function test_the_findings_follow_an_edit_of_the_rules(): void
     {
-        $this->write('module-rules.json', '{"rules": []}');
+        $this->write('boundaries.json', '{"rules": []}');
         self::assertStringNotContainsString('must not depend on', $this->analyse());
 
         $this->writeReason('the first reason');
@@ -81,7 +78,7 @@ final class EditedModuleRulesTest extends TestCase
 
     private function writeReason(string $reason): void
     {
-        $this->write('module-rules.json', sprintf('{"rules": [{"from": "App\\\\Cart", "deny": ["App\\\\Billing"], "reason": "%s"}]}', $reason));
+        $this->write('boundaries.json', sprintf('{"rules": [{"from": "App\\\\Cart", "deny": ["App\\\\Billing"], "reason": "%s"}]}', $reason));
     }
 
     private function write(string $file, string $contents): void

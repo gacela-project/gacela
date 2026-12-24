@@ -51,4 +51,9 @@ final class ModuleRulesFileMetaTest extends TestCase
     {
         self::assertNotSame((new ModuleRulesFileMeta('a.json'))->getKey(), (new ModuleRulesFileMeta('b.json'))->getKey());
     }
+
+    public function test_the_usual_name_is_watched_without_a_setting(): void
+    {
+        self::assertSame((new ModuleRulesFileMeta('module-rules.json'))->getKey(), (new ModuleRulesFileMeta())->getKey());
+    }
 }

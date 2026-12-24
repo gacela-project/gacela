@@ -2,6 +2,36 @@ includes:
     # Drops the result cache when the declared module rules change.
     - src/PHPStan/ResultCache/module-rules-file.php
 
+parameters:
+    gacela:
+        # The boundary between your modules. Off until it knows the namespace they
+        # live under; all keys are explained in docs/module-boundaries.md.
+        #
+        #     parameters:
+        #         gacela:
+        #             modules:
+        #                 rootNamespace: App
+        modules:
+            rootNamespace: null
+            modulePathSegments: 1
+            sharedNamespaces: []
+            ignoreReceivers: []
+            # null: Shared, Transfer, Dto and Event
+            publicApiSegments: null
+            rulesFile: null
+
+parametersSchema:
+    gacela: structure([
+        modules: structure([
+            rootNamespace: schema(string(), nullable())
+            modulePathSegments: int()
+            sharedNamespaces: listOf(string())
+            ignoreReceivers: listOf(string())
+            publicApiSegments: schema(listOf(string()), nullable())
+            rulesFile: schema(string(), nullable())
+        ])
+    ])
+
 services:
     # Types getFacade()/getFactory()/getConfig() from the #[ServiceMap] attribute
     # that already declares the method name and the class it resolves to.
@@ -58,60 +88,24 @@ services:
     -
         class: Gacela\PHPStan\Rules\FacadeInterfaceInSyncRule
         tags: [phpstan.rules.rule]
-    # Opt-in: enable by passing your project's root namespace (and, if needed,
-    # how many segments beneath that root identify a module). Namespaces in
-    # sharedNamespaces are exempt shared kernels: references into them are
-    # always allowed, and classes inside them are not checked.
-    #
-    # The two rules are halves of one check and are meant to be enabled together.
-    # CrossModuleViaFacadeRule matches names written at the call site -- `new`, a
-    # static call, a class constant. CrossModuleMethodCallRule resolves the
-    # receiver of a method call by type, which is how a boundary is crossed once
-    # dependencies go through Providers and constructors: the class is named once,
-    # in a type-hint, and never at the call site.
-    #
-    # Both rules leave a module's own public API alone. A class carrying
-    # #[PublicApi] may be reached from anywhere, and so may one sitting under a
-    # sub-namespace the module publishes -- publicApiSegments, defaulting to
-    # Shared, Transfer, Dto and Event. Those are segment *names* matched whole
-    # under each module, not namespace prefixes: `Event` publishes
-    # App\Modules\Billing\Event\ and leaves App\Modules\Billing\EventHandler\
-    # alone. Writing an explicit empty list turns the convention off and leaves
-    # #[PublicApi] as the only way to export a class.
-    # -
-    #     class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
-    #     tags: [phpstan.rules.rule]
-    #     arguments:
-    #         rootNamespace: App\Modules
-    #         modulePathSegments: 1
-    #         sharedNamespaces:
-    #             - App\Modules\Shared
-    #         publicApiSegments:
-    #             - Shared
-    #             - Transfer
-    #             - Dto
-    #             - Event
-    # -
-    #     class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
-    #     tags: [phpstan.rules.rule]
-    #     arguments:
-    #         rootNamespace: App\Modules
-    #         modulePathSegments: 1
-    #         sharedNamespaces:
-    #             - App\Modules\Shared
-    #         # Receivers a call may land on whatever module they belong to, for
-    #         # the value objects a project treats as public contracts. Naming an
-    #         # interface or a base class covers what implements or extends it.
-    #         # Throwable receivers are exempt already: a caught exception is read,
-    #         # not collaborated with. For a class the project owns, prefer
-    #         # #[PublicApi] on the class itself over an entry here.
-    #         ignoreReceivers:
-    #             - App\Modules\Shared\GlobalEnvironmentInterface
-    #         publicApiSegments:
-    #             - Shared
-    #             - Transfer
-    #             - Dto
-    #             - Event
+    # The three rules behind parameters.gacela.modules. A name written at the call
+    # site and a method call are halves of one check: once dependencies go through
+    # Providers and constructors, the other module is named once, in a type-hint.
+    -
+        type: PHPStan\Rules\Rule
+        factory: Gacela\PHPStan\Rules\ModuleSetting::writtenNames(%gacela.modules%)
+        tags: [phpstan.rules.rule]
+        autowired: no
+    -
+        type: PHPStan\Rules\Rule
+        factory: Gacela\PHPStan\Rules\ModuleSetting::methodCalls(%gacela.modules%)
+        tags: [phpstan.rules.rule]
+        autowired: no
+    -
+        type: PHPStan\Rules\Rule
+        factory: Gacela\PHPStan\Rules\ModuleSetting::declaredDependencies(%gacela.modules%)
+        tags: [phpstan.rules.rule]
+        autowired: no
 
     # Opt-in: pillar accessors still resolved from a `@method` docblock, which
     # 3.0 removes in favour of #[ServiceMap]. Not on by default because what it
@@ -122,17 +116,3 @@ services:
     # -
     #     class: Gacela\PHPStan\Rules\ServiceMapMissingRule
     #     tags: [phpstan.rules.rule]
-
-    # Opt-in: the module dependencies your project decided against, read from
-    # the same JSON file `debug:graph --check --rules` reads. Nothing is checked
-    # until that file names a rule, and a missing or malformed file fails the
-    # run rather than quietly turning the check off.
-    # -
-    #     class: Gacela\PHPStan\Rules\DeclaredModuleDependencyRule
-    #     tags: [phpstan.rules.rule]
-    #     arguments:
-    #         rootNamespace: App\Modules
-    #         rulesFile: %currentWorkingDirectory%/module-rules.json
-    #         modulePathSegments: 1
-    #         sharedNamespaces:
-    #             - App\Modules\Shared

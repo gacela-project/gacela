@@ -82,6 +82,15 @@ Each rule reports under a PHPStan error identifier and a Psalm issue class; both
 | A dependency the project's rules file forbids | `gacela.declaredModuleDependency` | `GacelaDeclaredModuleDependency` | opt-in |
 | A pillar accessor declared with `#[ServiceMap]`, not `@method` | `gacela.serviceMapMissing` | `GacelaServiceMapMissing` | opt-in |
 
+The first two opt-in rules need the namespace your modules live under, and the third also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
+
+```neon
+parameters:
+    gacela:
+        modules:
+            rootNamespace: App
+```
+
 On top of the rules, both analysers gain two **types** they otherwise lack: the pillar accessors, and `getProvidedDependency()` by class-string.
 
 Every finding carries the correction as well as the complaint — PHPStan renders it on its own 💡 line, Psalm appends it to the message, because it has nowhere else to put it:
@@ -306,8 +315,8 @@ composer remove --dev gacela-project/phpstan-extension
 | `phpstan-extension` | Built in |
 |---|---|
 | `includes: …/phpstan-extension/extension.neon` | `includes: …/gacela/phpstan-gacela.neon` |
-| `parameters.gacela.modulesNamespace` | `rootNamespace`, on the two cross-module rules |
-| `parameters.gacela.excludedNamespaces` | `sharedNamespaces`, on the same two rules |
+| `parameters.gacela.modulesNamespace` | `parameters.gacela.modules.rootNamespace` |
+| `parameters.gacela.excludedNamespaces` | `parameters.gacela.modules.sharedNamespaces` |
 
 Its `EnforceModuleBoundariesForMethodCallRule` is `CrossModuleMethodCallRule` here, and the boundary check now has a second half — the references a source names — that the package never covered. It also takes an `ignoreReceivers` list the package had no equivalent for, and exempts calls on a `Throwable` without being asked: an exception a neighbour catches and reads is not a boundary crossing, and reporting it made every `catch` of a typed exception a finding. See [Module boundaries](module-boundaries.md) for the configuration.
 

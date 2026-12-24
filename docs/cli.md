@@ -60,7 +60,7 @@ You write the stub for it: `stubs/gacela/exporter-maker.txt`, the kind's name in
 |---|---|
 | `list:modules` | Lists every module. `--detailed` for one block per module; `--json` for the whole inventory. Text output names configured paths that are not directories |
 | `debug:modules` | Whether the container can build every pillar. `--detail` for every parameter, not only the unresolvable ones; `--check` exits non-zero when one cannot be built; `--json` |
-| `debug:module App/Blog` | One module: resolved classes, `#[Provides]` ids, [public API](module-boundaries.md#what-a-module-exports), container bindings, dependency tree. `--tree` for only the tree; `--json` |
+| `debug:module App/Blog` | One module: resolved classes, `#[Provides]` ids, [public API](module-boundaries.md#what-a-module-exports), container bindings, dependency tree. `--tree` for only the tree; `--json`. A part of a name shows every match |
 | `debug:provides ID` | Which Provider declares an id with `#[Provides]`. The argument narrows to ids containing it; `--json` |
 | `debug:config` | The merged configuration, each key marked `declared`, `undeclared` or `missing` against the [schema](config-schema.md). `--json` (or `--format=json`) keeps the types of the values |
 | `debug:container` | Your bindings and plugins. A class argument (or `--tree`) draws its dependency tree; `--stats` adds each [installed package that contributed configuration](packages.md) and what it declared; `--json` |

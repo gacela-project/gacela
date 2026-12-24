@@ -21,16 +21,24 @@ use GacelaTest\Feature\Console\DebugModule\Fixtures\GadgetModule\GadgetModuleFac
 use GacelaTest\Feature\Console\DebugModule\Fixtures\ImperativeModule\ImperativeModuleProvider;
 use GacelaTest\Feature\Console\DebugModule\Fixtures\WiredModule\WiredCollaborator;
 use GacelaTest\Feature\Console\DebugModule\Fixtures\WiredModule\WiredModuleFacade;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
+use function array_column;
+use function array_filter;
+use function array_is_list;
+use function array_map;
+use function array_values;
 use function explode;
 use function json_decode;
 use function rtrim;
 use function sprintf;
-
+use function str_replace;
 use function str_starts_with;
+use function strlen;
+use function substr;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -164,6 +172,48 @@ final class DebugModuleCommandTest extends TestCase
             $lines,
             static fn (string $line): bool => str_starts_with($line, 'Module: '),
         )));
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('namesOfSimilarModules')]
+    public function test_a_modules_own_name_leaves_out_what_only_contains_it(string $name, array $expected): void
+    {
+        Gacela::bootstrap(__DIR__ . '/SimilarNames', static function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+        });
+
+        $tester = new CommandTester(new DebugModuleCommand());
+        $tester->execute(['module' => $name, '--json' => true]);
+
+        $modules = json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertTrue(array_is_list($modules));
+        self::assertSame($expected, array_map(
+            static fn (string $module): string => substr($module, strlen(__NAMESPACE__ . '\\SimilarNames\\')),
+            array_column($modules, 'fullModuleName'),
+        ));
+
+        $tester->execute(['module' => $name, '--tree' => true]);
+
+        self::assertSame($expected, array_map(
+            static fn (string $line): string => substr($line, strlen('Module: ' . __NAMESPACE__ . '\\SimilarNames\\')),
+            array_values(array_filter($this->linesOf($tester), static fn (string $line): bool => str_starts_with($line, 'Module: '))),
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function namesOfSimilarModules(): iterable
+    {
+        yield 'the name of two modules' => ['Billing', ['Admin\\Billing', 'Billing']];
+        yield 'with a part of its namespace' => ['SimilarNames/Billing', ['Billing']];
+        yield 'its whole name' => ['\\' . __NAMESPACE__ . '\\SimilarNames\\Billing', ['Billing']];
+        yield 'its whole name with slashes' => ['/' . str_replace('\\', '/', __NAMESPACE__) . '/SimilarNames/Billing', ['Billing']];
+        yield 'a part of a name' => ['Bill', ['Admin\\Billing', 'BillingExport', 'Billing', 'Billing\\Refunds']];
+        yield 'everything under a namespace' => ['SimilarNames/Billing/', ['Billing', 'Billing\\Refunds']];
     }
 
     public function test_unknown_module_prints_message_and_fails(): void
@@ -372,7 +422,7 @@ final class DebugModuleCommandTest extends TestCase
         $display = $tester->getDisplay();
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        self::assertStringContainsString('Module: CheckoutModule', $display);
+        self::assertStringContainsString('Module: ' . __NAMESPACE__ . '\\Fixtures\\CheckoutModule', $display);
         self::assertStringContainsString('Dependency tree (Facade):', $display);
 
         // --tree drops the pillar and binding sections entirely.

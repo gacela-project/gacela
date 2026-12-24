@@ -395,10 +395,13 @@ final class Container implements ContainerInterface
         try {
             $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
         } catch (ContainerException $containerException) {
-            // Null leaves nothing to extend, and the container may refuse it for that.
             if ($instance !== null || $containerException->getMessage() !== ContainerException::instanceNotExtendable()->getMessage()) {
                 throw $containerException;
             }
+
+            // Null leaves nothing to extend. The refusal dropped the extensions
+            // that were waiting, so now it is stored.
+            $this->inner->set($id, null);
         }
 
         if ($instance !== null) {
@@ -518,10 +521,15 @@ final class Container implements ContainerInterface
     public function getRegisteredServices(): array
     {
         // PHP turns a numeric string key into an int, so '2024' comes back as one.
-        return array_values(array_filter(
+        $ids = array_filter(
             array_map(strval(...), $this->inner->getRegisteredServices()),
             static fn (string $id): bool => !str_starts_with($id, self::PLUGIN_STACK_PREFIX),
-        ));
+        );
+
+        return array_values(array_unique(array_map(
+            static fn (string $id): string => str_starts_with($id, self::REPLACEMENT_PREFIX) ? substr($id, strlen(self::REPLACEMENT_PREFIX)) : $id,
+            $ids,
+        )));
     }
 
     public function isFactory(string $id): bool
@@ -554,7 +562,7 @@ final class Container implements ContainerInterface
     {
         $this->inner->alias($alias, $id);
         $this->aliases[$alias] = $id;
-        $this->keepReplacement($alias, mayBeAnAlias: true);
+        $this->keepReplacement($alias);
     }
 
     /**
@@ -969,7 +977,7 @@ final class Container implements ContainerInterface
         }
 
         return function (string $id) use ($onRegistered): void {
-            $this->keepReplacement($id, mayBeAnAlias: true);
+            $this->keepReplacement($id);
             $this->applyOwnExtensions($id);
 
             if ($onRegistered !== null) {
@@ -1010,7 +1018,7 @@ final class Container implements ContainerInterface
      * For what does not go through {@see set()}. A stored service also wins
      * over a class that is only bound.
      */
-    private function keepReplacement(string $id, mixed $concrete = null, bool $mayBeAnAlias = false): void
+    private function keepReplacement(string $id, mixed $concrete = null): void
     {
         if (!isset($this->replacements[$id])) {
             return;
@@ -1020,16 +1028,27 @@ final class Container implements ContainerInterface
             $this->keepAsStack($id, $concrete);
         }
 
-        // An alias is read before a service, so it has to lead to the replacement.
-        $storedAs = $mayBeAnAlias ? self::REPLACEMENT_PREFIX . $id : $id;
-        if ($mayBeAnAlias) {
-            $this->inner->alias($id, $storedAs);
-        }
+        // An alias is read before a service. One of itself hides nothing.
+        $this->inner->alias($id, $id);
 
         try {
-            $this->inner->set($storedAs, $this->replacements[$id]);
-        } catch (ContainerException) {
-            // Read in this scope already, so the replacement is there.
+            $this->inner->set($id, $this->replacements[$id]);
+        } catch (ContainerException $containerException) {
+            // Read in this scope already, so the replacement is there, unless
+            // the container calls an alias of itself a cycle.
+            if (str_starts_with($containerException->getMessage(), 'Alias cycle')) {
+                $this->keepReplacementUnderItsOwnId($id);
+            }
+        }
+    }
+
+    private function keepReplacementUnderItsOwnId(string $id): void
+    {
+        $ownId = self::REPLACEMENT_PREFIX . $id;
+        $this->inner->alias($id, $ownId);
+
+        if (!$this->inner->isFrozen($ownId)) {
+            $this->inner->set($ownId, $this->replacements[$id]);
         }
     }
 

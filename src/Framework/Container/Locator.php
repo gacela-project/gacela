@@ -112,9 +112,17 @@ final class Locator implements LocatorInterface
             return $instance;
         }
 
-        /** @var T|null $locatedInstance */
-        $locatedInstance = AnonymousGlobal::getByClassName($className)
-            ?? $this->container->get($className);
+        try {
+            /** @var T|null $locatedInstance */
+            $locatedInstance = AnonymousGlobal::getByClassName($className)
+                ?? $this->container->get($className);
+        } catch (DependencyNotFoundException $dependencyNotFoundException) {
+            if ($this->container->missingClassBehind($className) === null) {
+                throw $dependencyNotFoundException;
+            }
+
+            $locatedInstance = null;
+        }
 
         $this->add($className, $locatedInstance);
 
@@ -132,15 +140,7 @@ final class Locator implements LocatorInterface
      */
     public function getRequired(string $className): object
     {
-        try {
-            $instance = $this->get($className);
-        } catch (DependencyNotFoundException $dependencyNotFoundException) {
-            if ($this->container->missingClassBehind($className) === null) {
-                throw $dependencyNotFoundException;
-            }
-
-            $instance = null;
-        }
+        $instance = $this->get($className);
 
         if ($instance === null) {
             throw new ServiceNotFoundException($className, $this->knownServiceNames(), $this->container->missingClassBehind($className));

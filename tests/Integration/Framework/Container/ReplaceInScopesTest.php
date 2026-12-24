@@ -83,6 +83,39 @@ final class ReplaceInScopesTest extends TestCase
     }
 
     /**
+     * @param Closure(Container): mixed $register
+     */
+    #[DataProvider('registrationsUnderAnId')]
+    public function test_the_replacement_wins_over_an_alias_of_the_application(Closure $register): void
+    {
+        $application = new Container();
+        $application->set('target', 'of the application');
+        $application->alias('id', 'target');
+        $application->replaceInScopes('id', static fn (): string => 'replacement');
+
+        $scope = $application->createScope();
+        $register($scope);
+
+        self::assertSame('replacement', $scope->get('id'));
+        self::assertSame('of the application', $scope->get('target'));
+        self::assertContains('id', $scope->getRegisteredServices());
+        self::assertSame([], preg_grep('/^gacela\./', $scope->getRegisteredServices()));
+    }
+
+    /**
+     * @return iterable<string, array{Closure(Container): mixed}>
+     */
+    public static function registrationsUnderAnId(): iterable
+    {
+        yield 'bind()' => [static fn (Container $scope) => $scope->bind('id', ArrayObject::class)];
+        yield 'singleton()' => [static fn (Container $scope) => $scope->singleton('id', ArrayObject::class)];
+        yield 'bindIf()' => [static fn (Container $scope) => $scope->bindIf('id', ArrayObject::class)];
+        yield 'singletonIf()' => [static fn (Container $scope) => $scope->singletonIf('id', ArrayObject::class)];
+        yield 'alias()' => [static fn (Container $scope) => $scope->alias('id', 'target')];
+        yield 'a definition' => [static fn (Container $scope): array => $scope->load(['id' => ArrayObject::class])];
+    }
+
+    /**
      * `extendProviderService()` reaches what `set()` and a definition store, so
      * it reaches the double there too.
      */

@@ -14,9 +14,9 @@ return static function (GacelaConfig $config): void {
 };
 ```
 
-Every call to `$container->get('session')` returns a new instance.
+Every `$container->get('session')` returns a new instance, and so does `getProvidedDependency('session')` in a module Factory.
 
-`Gacela::get()` and `Gacela::getRequired()` cache one instance per id, including factory services, until `Gacela::resetRequestState()` clears the Locator. Read a factory through `Gacela::container()->get()` or through `getProvidedDependency()` in a module Factory to get a new instance each time.
+`Gacela::get()` and `Gacela::getRequired()` are different: they keep one instance per id, factory services included, until `Gacela::resetRequestState()`.
 
 ## Protected Services
 
@@ -47,19 +47,17 @@ return static function (GacelaConfig $config): void {
 };
 ```
 
-**The id may name an interface**, which is the point: one registration covers every implementation, because the match is made against the resolved instance rather than by looking the requested id up in a map.
+**The id may be an interface.** The hook then runs for every implementation.
 
-Hooks fire on container-level resolution — `get()`, `getOrFail()` and `make()` — in registration order. A class the container autowires as a *nested* constructor dependency is not resolved at this level, so hooks do not fire for it. A callback that throws drops the built instance rather than leaving a half-wired one for the next caller, and keeps the registration: a shared service (a handler registry, a plugin stack, a Provider's `set()`) is built again on the next `get()`, and a factory (`addFactory()`, `addLazy()`) builds afresh as always. A container with no hooks pays nothing per resolution.
+- Hooks run on `get()`, `getOrFail()` and `make()`, in registration order, in every module. They do not run for a class built as a constructor argument of another one.
+- **A hook runs once per resolution, not once per instance.** For a shared service read three times it runs three times on the same object, so make it safe to repeat: `setLogger()` is, appending to a list is not.
+- When a hook throws, the instance is dropped, and the next `get()` builds it again.
 
-Hooks configured here are app-wide and are inherited by the scoped containers that module Factories use.
-
-**A hook fires once per resolution, not once per instance.** A shared instance fetched three times runs the callback three times, on the same object — the constructor ran once, the hook ran three times. Write callbacks so that repeating them is harmless: the `setLogger()` example above is idempotent, whereas appending to a collection, incrementing a counter or registering a listener is not, and would need its own guard.
-
-Reach for `extendService()` instead when you need to *replace* what comes out, and for a [`ServiceResolvedEvent`](events.md) listener when you only want to observe.
+To *replace* what comes out, use `extendService()`. To only observe, use a [`ServiceResolvedEvent`](events.md) listener.
 
 ## Service Aliases
 
-Reference the same service with different names. An alias configured with `addAlias()` may point to another configured alias; a loop is refused at bootstrap and its ids are listed.
+Give a service a second name. An alias may point to another alias; a loop is refused at bootstrap.
 
 ```php
 return static function (GacelaConfig $config): void {
@@ -67,16 +65,14 @@ return static function (GacelaConfig $config): void {
     $config->addAlias('logger', LoggerInterface::class);
 };
 
-// Both resolve to the same service -- same class, same wiring:
+// The same class and wiring, but not the same object: see the next section.
 $container->get(LoggerInterface::class);
 $container->get('logger');
 ```
 
-Not to the same *object*: a binding is wiring, and the container builds it per resolution. See [what is cached and what is not](#what-is-cached-and-what-is-not) for the shapes that do share an instance.
-
 ## What is cached and what is not
 
-A binding says *how* to build something, not *what* was built, so the container builds it again on each resolution — through `get()` and through `getProvidedDependency()` in a module Factory alike:
+A binding says *how* to build a service, so each read builds a new one, through `get()` and through `getProvidedDependency()`:
 
 ```php
 $config->addBinding(LoggerInterface::class, FileLogger::class);
@@ -84,7 +80,7 @@ $config->addBinding(LoggerInterface::class, FileLogger::class);
 $container->get(LoggerInterface::class) === $container->get(LoggerInterface::class);   // false
 ```
 
-Three things do hand back one instance:
+These give one shared instance:
 
 | | |
 |---|---|
@@ -92,7 +88,7 @@ Three things do hand back one instance:
 | `$container->set($id, ...)` in a Provider | the resolved value is kept under that id |
 | `addBinding($id, $object)` with an already-built object | there is nothing left to build |
 
-This is the opt-in caching described under [class attributes](#class-attributes-singleton-factory-and-lazy): reach for `#[Singleton]` when a service must be shared, rather than assuming a binding shares it. It matters most for a service that builds something internally on first use — a connection, a warmed lookup table — which is rebuilt with the object every time.
+Use `#[Singleton]` for a service that must be shared, such as one that holds a connection. See [class attributes](#class-attributes-singleton-factory-and-lazy).
 
 ## Which registration wins
 
@@ -110,30 +106,13 @@ When two registrations name the same id, this is what the container answers with
 | `extendService()` and `addBinding()` | the binding, **unextended**: it says which class to build and stores nothing to extend. A module whose Provider `set()`s the id gets the Provider's value, also unextended |
 | `addPluginStack()` for an interface, and any registration of that interface | each by its own accessor: `get()` answers with the registration, `getPluginStack()` with the stack. `Container::set()` with another `PluginStack` object for the interface replaces the declared one, before it is first read. A closure that returns a stack, or one in `addLazy()`, is a registration like any other and does not |
 
-Within one container the rule is the same for every source: a registered service beats a binding. `addLazy()` and `addFactory()` register the value itself, while `addBinding()` only says which class to build for a type, and the container looks for a registered value before it builds anything. Two registrations of the same kind replace each other, and `gacela.php` comes last.
+In short: a registered service beats a binding, `gacela.php` beats the closure, and a module's Provider beats the application inside that module. Only `extendService()` and `extendProviderService()` reach into a module from the application.
 
-A module owns its own wiring: the Provider registers on the module container after the application's services, and only `extendService()` and `extendProviderService()` reach into it from the application. The first one stops when the application container also provides the id, which is what the last two `extendService()` rows say. `doctor` reports both under **service extensions**; drop one of the two registrations, or use `addLazy()` in place of `addBinding()`.
+`doctor` reports the two unextended cases under **service extensions**. To fix one, drop one of the two registrations, or use `addLazy()` in place of `addBinding()`.
 
 ## Conditional Bindings
 
-Register a binding only when the key is not already bound — a default that the application (or an earlier binding) can override. Useful for plugins that want to ship a sensible default without clobbering a host application's choice.
-
-```php
-return static function (GacelaConfig $config): void {
-    // App opts into its own logger.
-    $config->addBinding(LoggerInterface::class, JsonLogger::class);
-
-    // A plugin provides a fallback; skipped because the key is already bound.
-    $config->addBindingIf(LoggerInterface::class, NullLogger::class);
-};
-
-// Resolves to JsonLogger.
-$container->get(LoggerInterface::class);
-```
-
-`addBindingIf()` compares against the bindings already declared in the same config. If no binding exists for the key, it behaves exactly like `addBinding()`.
-
-A package does not write into the application's `gacela.php`, though, so the arrangement it actually ships is an extending config:
+`addBindingIf()` binds only when the key has no binding yet. A package uses it to ship a default that the application can override.
 
 ```php
 // vendor/acme/clock/src/GacelaConfig.php — what the package ships
@@ -154,9 +133,9 @@ return static function (GacelaConfig $config): void {
 // Resolves to FrozenClock. Drop the addBinding() line and it resolves to SystemClock.
 ```
 
-This works because extending configs run against the *same* `GacelaConfig`, so the package's `addBindingIf()` can see what the application bound. The order of the two lines does not matter: extending configs run after the whole closure has.
+The order of the two lines does not matter: extending configs run after the whole closure.
 
-**Between separate config sources there is nothing to see yet**, and the usual merge order decides instead. `gacela.php` merges onto the bootstrap closure, so a conditional binding in `gacela.php` still replaces an unconditional one in the closure — the same as a plain `addBinding()` would:
+**It sees only bindings from the same source.** A conditional binding in `gacela.php` still replaces one from the bootstrap closure, as `addBinding()` would:
 
 ```php
 Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {
@@ -166,7 +145,7 @@ Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {
 // gacela.php
 $config->addBindingIf(ClockInterface::class, SystemClock::class);
 
-// Resolves to SystemClock: the condition had no sibling binding to compare against.
+// Resolves to SystemClock
 ```
 
 ## Contextual Bindings
@@ -185,19 +164,11 @@ return static function (GacelaConfig $config): void {
 };
 ```
 
-When `UserController` requests `LoggerInterface`, it receives `FileLogger`. When `AdminController` requests the same interface, it receives `DatabaseLogger`.
-
-You can also bind to multiple classes at once:
-
-```php
-$config->when([ApiController::class, WebController::class])
-    ->needs(CacheInterface::class)
-    ->give(RedisCache::class);
-```
+`when()` also takes a list of classes: `$config->when([ApiController::class, WebController::class])`.
 
 ### Scalar parameters
 
-`needs()` also accepts a constructor parameter name (prefixed with `$`), so a class-specific scalar can be injected without a config lookup:
+`needs()` also takes the name of a constructor parameter, with its `$`:
 
 ```php
 $config->when(PaymentGateway::class)
@@ -205,15 +176,11 @@ $config->when(PaymentGateway::class)
     ->give(30);
 ```
 
-Any non-class value works: strings, numbers, booleans, arrays — or a closure when the value should be built lazily. A name is matched as it is, so a class-string arrives as a string. To give an object to a named parameter, return it from a closure: `->needs('$logger')->give(static fn ($container) => $container->get(FileLogger::class))`.
+The value is passed as it is, so a class name arrives as a string. A closure is called when the value is needed. To give an object to a named parameter, return it from a closure: `->needs('$logger')->give(static fn ($container) => $container->get(FileLogger::class))`.
 
 ## Constructor Injection with `#[Inject]`
 
-The container autowires constructor parameters by type-hint. For most cases that's all you need — declare the type, the container resolves it.
-
-`Gacela\Framework\Attribute\Inject` is the import to reach for — the same namespace as every other Gacela attribute. It subclasses the container's own, and the container reads attributes with `ReflectionAttribute::IS_INSTANCEOF`, so either import works and both may appear in one codebase.
-
-`#[Inject]` is the opt-in for the two cases autowiring alone can't express: disambiguating an interface with multiple possible concretes, and marking a parameter as explicitly container-owned for tooling like `debug:dependencies`.
+The container fills constructor parameters by their type. Most classes need nothing else. Use `#[Inject]` to choose a class for one parameter, or to fill a property.
 
 ```php
 use Gacela\Framework\Attribute\Inject;
@@ -227,12 +194,14 @@ final class CatalogService
 }
 ```
 
-- `#[Inject]` with no argument flags the parameter for the container — the type hint drives resolution.
-- `#[Inject(RedisCache::class)]` routes this specific parameter to `RedisCache`, independent of any global `addBinding` for `CacheInterface`.
+- `#[Inject(RedisCache::class)]` gives this parameter a `RedisCache`, whatever `addBinding()` says for `CacheInterface`.
+- `#[Inject]` without an argument changes nothing for a constructor parameter. It marks it in `debug:dependencies`.
+
+Import `Gacela\Framework\Attribute\Inject`. The container's own `Inject` attribute works too.
 
 ### On properties
 
-`#[Inject]` also targets properties, for classes whose constructor is not yours to change — a base class from a vendor package, or one whose signature is fixed by a framework contract.
+For a class whose constructor you cannot change, such as one that extends a vendor class:
 
 ```php
 final class CatalogController extends VendorController
@@ -245,17 +214,9 @@ final class CatalogController extends VendorController
 }
 ```
 
-Private, protected and inherited properties all work. Constructor injection stays the default for everything else: a dependency in the signature is visible to a reader, and to a plain `new` outside the container.
+Private, protected and inherited properties work. Prefer the constructor everywhere else: it shows the dependency, and works with a plain `new`.
 
-Three cases are rejected by name rather than by a raw PHP error, because none of them can work:
-
-- `readonly` — only writable from inside the declaring class. Promote it to a constructor parameter, which keeps it readonly.
-- untyped or scalar-typed — there is nothing for the container to resolve.
-- `static` — ignored entirely; state shared by every instance is not a dependency of any one of them.
-
-A property promoted in the constructor is injected by the constructor, not twice.
-
-A cycle reached through an injected property still raises `CircularDependencyException`: property injection runs inside the same resolution stack, so it is not a way around the diagnostic.
+A `readonly` property and one without a type or with a scalar type are refused with a message. A `static` property is ignored.
 
 ### Resolution order
 
@@ -266,39 +227,33 @@ For `#[Inject($override)] Type $p` on a class `Consumer`, the container tries:
 3. `#[Inject($override)]` set → resolve `$override`.
 4. **`$p` has a default value → use the default.**
 5. `$config->when(Consumer)->needs(Type)->give(X)` → resolve `X`.
-6. `$config->addBinding(Type, X)` → resolve `X`.
+6. Something is registered under `Type` → use it: `addFactory()`, `addLazy()`, `addAlias()` or a Provider's `set()` before `addBinding()`.
 7. `Type` is an instantiable class → `new Type(...)` with recursive autowire.
 8. Otherwise → throw `DependencyNotFoundException`.
 
-> **A default beats the type-based bindings below it.** Step 4 returns before
-> the container looks at contextual bindings by type or at `addBinding()`. So
-> `__construct(?Engine $engine = null)` resolves to `null` even with
-> `addBinding(Engine::class, RealEngine::class)` registered — the binding is
-> silently not applied. Leave the default off a parameter you expect the
-> container to fill, or name the class with `#[Inject(RealEngine::class)]`,
-> which is checked first. A bare `#[Inject]` names no class, so the default
-> still wins.
+> **A default beats a binding by type.** `__construct(?Engine $engine = null)` gets `null` even with
+> `addBinding(Engine::class, RealEngine::class)`, or any other registration for `Engine`. Remove the default, or name the class with
+> `#[Inject(RealEngine::class)]`.
 
-Nullability changes nothing on its own: a `?Foo` with no default and no binding is **not** resolved to `null`, it throws `DependencyNotFoundException` like any other unresolvable parameter. Only a default produces `null`.
+A `?Foo` without a default and without a binding is not `null`: it throws `DependencyNotFoundException`.
 
 ### Interactions
 
-- Contextual bindings win over global `addBinding` — by name at step 2, by type at step 5, both before `addBinding` at step 6.
-- **Only the by-type registrations can fill a parameter.** The list above never consults the id-keyed registries, so `addFactory()`, `addProtected()`, `addAlias()` and `addLazy()` do not satisfy a constructor argument — read those back with `get($id)`. `addBinding()`, `when()` and `loadDefinitions()` are the ones autowiring sees.
-- Protected services (`addProtected`) cannot be injected — they're stored as raw closures and the container won't instantiate them.
-- The same list applies wherever the container builds something, **including the constructor of a Facade, Factory, Config or Provider**. Those four are built by the class resolver, from its own container — configured from this same `gacela.php`, so a declaration reaches them exactly as it reaches a module's services.
-- `#[Inject]` does not replace `#[ServiceMap]` or `ServiceResolverAwareTrait` — those serve a different `__call`-based dispatch use case and remain supported.
+- **The id must be the type of the parameter.** `addFactory(Clock::class, …)` fills a `Clock $clock`, and `addFactory('clock', …)` does not. Read that one with `get('clock')`.
+- Do not use `addProtected()` with a type as its id: the parameter gets the closure, which is a `TypeError`.
+- The same order applies to the constructor of a Facade, Factory, Config or Provider.
+- `#[Inject]` does not replace `#[ServiceMap]` or `ServiceResolverAwareTrait`.
 
 ### Visibility in tooling
 
-`vendor/bin/gacela debug:dependencies <Class>` lists every constructor parameter with its resolution kind. `#[Inject]` parameters show up tagged `inject`, with the override concrete rendered inline when present:
+`vendor/bin/gacela debug:dependencies <Class>` lists every constructor parameter and how it is filled:
 
 ```
 ✓ $logger LoggerInterface (inject)
 ✓ $cache CacheInterface (inject -> App\Cache\RedisCache)
 ```
 
-That view stops at the constructor, and it is derived from type hints. Add `--tree` to append the **transitive** dependencies, taken from the container's own resolution view rather than re-derived — so bindings and contextual bindings are already applied, and a bound interface is listed as the concrete that will actually be built:
+Add `--tree` for the dependencies of the dependencies, with bindings applied:
 
 ```
 vendor/bin/gacela debug:dependencies "App\Catalog\CatalogService" --tree
@@ -316,9 +271,7 @@ Dependency tree for App\Catalog\CatalogService
 Dependencies: 4
 ```
 
-Nodes are drawn where they sit and labelled with the constructor parameter that pulled them in, so a missing dependency several levels down says *whose* it is — `IndexerInterface` above is the repository's problem, not the service's. A constructor cycle is marked `(cycle)` and cut rather than followed, because a broken graph is exactly what this command gets opened for.
-
-`Dependencies` counts distinct classes, so one pulled in by three parents counts once and is drawn three times.
+Here the missing `IndexerInterface` belongs to the repository. A constructor cycle is marked `(cycle)`. `Dependencies` counts each class once.
 
 Each node reports how the container will supply it:
 
@@ -328,10 +281,6 @@ Each node reports how the container will supply it:
 | `instance` | the container already holds an instance, or a singleton it resolved |
 | `autowired` | nothing registered, but the class will be constructed on demand |
 | `unresolvable` | the container owns nothing and the class cannot be built |
-
-The distinction comes from `Container::provides()`, which asks whether the container *owns* something for an id. That is narrower than `has()`, which is also true of anything merely autowirable — and it is the difference the one-level view could not express, because an interface with a binding read the same as one without.
-
-An unresolvable node is printed, not thrown: the command stays a diagnostic.
 
 ### Migration from `ServiceResolverAwareTrait`
 
@@ -372,15 +321,13 @@ final class PhelRunCommand extends Command
 }
 ```
 
-Trait gone. `@psalm-suppress` gone. Dependency visible to tooling.
-
 ### Symfony `Command` classes
 
-Symfony `Command` constructors are autowired by Symfony's own container. `#[Inject]` on a Symfony-managed class does not take effect on its own — a compiler pass is required to route `#[Inject]` parameters to Gacela before Symfony's autowire claims them. The [Symfony bundle](../bridges/symfony-bridge/README.md) that ships with Gacela registers this pass; adopt it in projects where Symfony owns the container.
+When Symfony's own container builds the command, `#[Inject]` has no effect on its own. The [Symfony bundle](../bridges/symfony-bridge/README.md) that ships with Gacela makes it work.
 
 ## Class Attributes: `#[Singleton]`, `#[Factory]` and `#[Lazy]`
 
-Instead of registering a binding or an `addFactory()` closure, module authors can annotate the service class itself. Any class resolved through the container — including via `getProvidedDependency()` in a Gacela `Factory` — honors these:
+Say how long a service lives on the class itself. This works for any class the container builds, `getProvidedDependency()` included:
 
 ```php
 use Gacela\Container\Attribute\Factory;
@@ -395,20 +342,7 @@ final class ReportBuilder {}    // fresh instance on every resolution
 
 The three live in `Gacela\Container\Attribute`, unlike `#[Inject]`. Check the import when one seems to have no effect: PHP ignores an attribute whose class does not exist.
 
-`#[Factory]` produces a fresh instance through the container or `getProvidedDependency()` in a module Factory. `Gacela::get()` and `Gacela::getRequired()` still cache one instance per id until `Gacela::resetRequestState()` clears the Locator.
-
-```php
-final class MyModuleFactory extends AbstractFactory
-{
-    public function createPool(): ConnectionPool
-    {
-        /** @var ConnectionPool */
-        return $this->getProvidedDependency(ConnectionPool::class);  // same instance every call
-    }
-}
-```
-
-The attribute lives with the class, so the lifetime choice travels with the code instead of a `gacela.php` entry. Equivalent imperative registrations:
+The same with a registration:
 
 | Attribute | Imperative equivalent |
 |---|---|
@@ -417,16 +351,14 @@ The attribute lives with the class, so the lifetime choice travels with the code
 | `#[Inject(X::class)]` on a param | `$config->when(Consumer::class)->needs(Type::class)->give(X::class)` |
 | `#[Lazy]` on `Report` | `$config->addLazy(Report::class, static fn() => new Report())`, or `$container->lazy(Report::class)` in a provider for a class you cannot annotate |
 
-Notes:
-
-- `#[Singleton]` instances are cached per container. Each Gacela module factory keeps one container, so repeated resolves through the same module share the instance.
-- Without any attribute, an unregistered class is autowired fresh on each `get()` — `#[Singleton]` is the opt-in for caching, `#[Factory]` documents the fresh-instance intent explicitly.
-- Constructor params of attribute-annotated classes still go through the normal resolution order (bindings, contextual bindings, `#[Inject]`).
-- `#[Lazy]` returns a real instance of the class whose constructor has not run yet; touching any property or method initializes it. Useful for an expensive service a given request may never reach. **Requires PHP 8.4** for native lazy objects — on 8.3 the class is constructed eagerly instead, which is unobservable apart from the timing, so it is safe to annotate either way.
+- `#[Singleton]` keeps one instance per container. Each module has its own container, so two modules get two instances, unless the application container built the class first. Then they share that one.
+- Without an attribute, a class is built again on each read. `#[Factory]` says the same explicitly.
+- `#[Factory]` does not change `Gacela::get()`, which keeps one instance per id until `Gacela::resetRequestState()`.
+- `#[Lazy]` gives an instance whose constructor runs when something first uses it. It needs PHP 8.4; on 8.3 the constructor runs at once.
 
 ### Resolving domain objects by type with `make()`
 
-`AbstractFactory::make()` gives a `create*()` method a typed, autowiring construction path through the same module container — so a factory can resolve a domain object by type instead of hand-`new`ing it and wiring each argument:
+`make()` in a Factory builds a class and fills its constructor from the module's container:
 
 ```php
 final class CheckoutFactory extends AbstractFactory
@@ -439,19 +371,17 @@ final class CheckoutFactory extends AbstractFactory
 }
 ```
 
-- The return type is inferred from the class-string, so no `/** @var */` is needed at the call site (unlike `getProvidedDependency()`, which returns `mixed`).
-- Pass runtime overrides by parameter name to override specific constructor arguments; the instance is then always built fresh:
+The return type is the class you name. Pass arguments by parameter name to override them; the instance is then always new:
 
-  ```php
-  $this->make(CheckoutService::class, ['currency' => 'EUR']);
-  ```
+```php
+$this->make(CheckoutService::class, ['currency' => 'EUR']);
+```
 
-  Scalars/config are best expressed as contextual bindings (`when()->needs('$currency')->give(...)`) rather than string locator keys.
-- Additive and opt-in: existing `getProvidedDependency()` and hand-wired `create*()` methods keep working unchanged.
+For a value that is always the same, use `when()->needs('$currency')->give(...)`.
 
 ## Definitions as Data
 
-Every binding above is a method call in a closure. When the wiring is generated, shared between environments, or reviewed as a diff, you want it as *data* instead — `loadDefinitions()` takes a definitions array, or the path of a `.php` file returning one or a `.json` file holding one:
+`loadDefinitions()` takes the same registrations as data, for wiring that is generated or shared between environments. Pass an array, or the path of a `.php` file that returns one or of a `.json` file:
 
 ```php
 return static function (GacelaConfig $config): void {
@@ -467,11 +397,11 @@ return static function (GacelaConfig $config): void {
 };
 ```
 
-Each entry ends up calling the registration method it stands for, so a definition behaves exactly like the imperative call it replaces.
-
-**Ordering.** Sources apply in the order declared, and *after* the imperative registrations — so a later source overrides an earlier one, and a definitions file overrides `addBinding()`. That is the point: an environment override file that lost to the code it is meant to override could not do its job. `tags` accumulate instead of overriding, the way `tag()` does.
-
-**Scope.** App-wide, reaching every module container *and* the container that builds the four pillars, like `addBinding()` — so an interface a Facade, Factory, Config or Provider takes in its constructor can be declared as data. For definitions local to one module, call `Container::load()` in that module's Provider:
+- **Order.** Definitions apply after the method calls, in the order declared, and the last one wins. So a definitions file overrides `addBinding()`. `tags` add up.
+- **Paths are used as given**, so write them with `__DIR__`. A missing or invalid file throws.
+- **YAML:** pass the parsed array, `$config->loadDefinitions(Yaml::parseFile(__DIR__ . '/services.yaml'))`.
+- **Events.** Each id emits a `BindingRegisteredEvent`, like any other registration.
+- **Scope.** They reach every module and the constructors of the four pillars. For one module only, call `Container::load()` in its Provider:
 
 ```php
 final class Provider extends AbstractProvider
@@ -483,16 +413,6 @@ final class Provider extends AbstractProvider
 }
 ```
 
-**Paths are used as given.** Unlike `enableFileCache()`, a definitions path is not rebased under the application root — write it with `__DIR__`. A missing, unreadable or unparsable file throws rather than leaving the wiring half-applied.
-
-**Definitions announce themselves.** Each id a source registers emits a `BindingRegisteredEvent`, the same as an imperative binding, so a listener counting registrations sees the whole container.
-
-**No YAML.** Neither the container nor gacela takes a parser dependency for it. Pass the parsed array instead:
-
-```php
-$config->loadDefinitions(Yaml::parseFile(__DIR__ . '/services.yaml'));
-```
-
 ## Quick Reference
 
 | Type | Behavior | Use Case |
@@ -500,7 +420,7 @@ $config->loadDefinitions(Yaml::parseFile(__DIR__ . '/services.yaml'));
 | Regular (binding) | New instance each resolution | Stateless services, repositories |
 | Conditional (`addBindingIf`) | Binds only if unbound | Plugin defaults that apps can override |
 | Factory | New instance each call | Stateful services, request-scoped |
-| Protected | Returns closure as-is | Lazy initialization, callable configs |
+| Protected | Returns closure as-is | A service that is itself a closure |
 | Alias | Points to another service | Backward compatibility, short names |
 | Contextual | Different impl per class | Per-controller loggers, context-specific deps |
 | `#[Inject]` | Constructor-param opt-in | Explicit concrete override, tool visibility |
@@ -512,7 +432,7 @@ $config->loadDefinitions(Yaml::parseFile(__DIR__ . '/services.yaml'));
 
 ```php
 return static function (GacelaConfig $config): void {
-    // Singleton
+    // Binding (new instance each time, unless MySqlDatabase has #[Singleton])
     $config->addBinding(Database::class, MySqlDatabase::class);
 
     // Factory (new instance each time)
@@ -530,8 +450,4 @@ return static function (GacelaConfig $config): void {
 
 ## Underlying container features gacela does not expose
 
-Almost everything `gacela-project/container` offers now has a gacela entry point. Four things that used to be listed here no longer belong to it: **service tagging** is `GacelaConfig::tag()` (see [getting a dependency](getting-a-dependency.md#collect-several-implementations)), **resolution hooks** are `GacelaConfig::afterResolving()` (above), **`make()` with runtime parameters** is documented above as the supported way to override a constructor argument, and **`createScope()`** is what `AbstractFactory` builds every module container from.
-
-One thing is left out, and why:
-
-- **Compiled constructor plans on disk** (`writeCompiledCache()` and the generated factories that go with it): re-measured on container 2.0.1 and still not worth it, now with a sharper reason than "the saving is small". The saving is real but *smaller than the file*: materialising a 300-class plans file costs 1.008ms per process, while resolving all 300 of those classes saves 0.233ms — a net loss of 0.775ms. Compiling a class costs about six times the reflection it avoids, so no subset of classes makes it pay, and a build stamp does not rescue it — the cost is hydrating the array, not the per-class `stat` it replaces. What removes the repeated reflection is the shared plan cache, which is on by default and costs nothing. Nothing is hidden, though: the decorator forwards `writeCompiledCache()`, `writeCompiledFactories()`, `useCompiledFactories()` and `compileReport()` — the two writers taking an optional build stamp — so an application that has measured its own case can wire the files up itself.
+**Compiled constructor plans** (`writeCompiledCache()`, `writeCompiledFactories()`, `useCompiledFactories()`). Gacela does not use them: loading the file for 300 classes takes 1.008 ms, and it saves 0.233 ms. The methods are there on Gacela's container if you measure a gain in your application.

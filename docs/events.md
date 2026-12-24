@@ -1,15 +1,15 @@
 # Events
 
-Gacela dispatches domain events while it works: bootstrapping, reading config, resolving classes, wiring providers, touching caches. Listening to them is the best window into "how does Gacela resolve my modules" — useful for debugging, profiling, tracing, and CI guards, without patching the framework.
+Gacela dispatches events while it bootstraps, reads config, resolves classes, wires providers and touches caches. Listen to them for debugging, profiling, tracing and CI guards. Your modules can dispatch [their own](#your-own-events).
 
 ## Dispatch model
 
-- Every event is a small immutable class implementing `GacelaEventInterface` (one `toString()` method) — the framework's, and [your own](#your-own-events).
-- By default nothing listens: the dispatcher is a `NullEventDispatcher`, and every dispatch site is guarded by `EventDispatcherInterface::hasListeners()`, so **no event object is even allocated** unless a listener is registered for it. Events are zero-cost when unused, including on the class-resolution hot path.
-- Registering any listener switches to a `ConfigurableEventDispatcher`. Listeners are plain callables receiving the event object; they are notify-only (events are immutable, there is no propagation stopping).
-- A specific listener matches **by inheritance**: it runs for the class it names and for every event that extends or implements it. `AbstractGacelaClassResolverEvent::class` covers all four resolver events, and `GacelaEventInterface::class` covers every event there is — the typed way to listen to everything. The applicable listeners are worked out **once per concrete event class** and kept, so past the first dispatch of a class the guard is a single array lookup, exactly as when matching was on the exact class.
-- A listener that throws propagates. Nothing catches it, so a logging listener that blows up takes the resolve down with it — which is the right default for a framework (swallowing would hide the bug), but it means listener bodies belong in a `try` if the work in them can fail.
-- `GacelaConfig::disableEventListeners()` turns the whole mechanism off regardless of what was registered — the dispatcher is never built, so registered listeners silently do not run. That is the point in production, and the first thing to check when a listener appears dead. `vendor/bin/gacela doctor` reports the combination, so you do not have to remember to look.
+- An event is a small immutable class that implements `GacelaEventInterface` (one method, `toString()`).
+- Without a listener for an event, the event object is not created. Unused events cost nothing.
+- A listener is a callable that receives the event. It cannot stop or change it.
+- A specific listener matches **by inheritance**: it runs for the class it names and for everything that extends or implements it. `AbstractGacelaClassResolverEvent::class` covers all four resolver events.
+- An exception in a listener is not caught, so it stops the operation that dispatched the event. Use `try` in a listener that can fail.
+- `GacelaConfig::disableEventListeners()` turns off every registered listener. `vendor/bin/gacela doctor` reports listeners registered while it is in effect.
 
 Two kinds of listeners:
 
@@ -35,17 +35,14 @@ Gacela::bootstrap($appRootDir, static function (GacelaConfig $config): void {
 });
 ```
 
-A generic listener makes *every* dispatch site allocate its event, including hot paths — prefer specific listeners in production, and name the narrowest type that covers what you want. `AbstractGacelaClassResolverEvent::class` costs you the four resolver events and nothing else; a generic listener costs you every event in the catalog below.
-
-`registerSpecificListener(GacelaEventInterface::class, …)` is the typed way to listen to everything: same reach and same cost as a generic listener, but the callable is declared against a type, so the parameter you write is checked instead of silently never matching.
+A generic listener makes every dispatch create its event, hot paths included. In production, prefer a specific listener on the narrowest type that covers what you need. `registerSpecificListener(GacelaEventInterface::class, …)` also hears everything, at the same cost.
 
 ## Two sources, one set of listeners
 
-Listeners can be registered in the `Gacela::bootstrap()` closure and in `gacela.php` (and in `gacela-{APP_ENV}.php`). Both contribute: the closure is the base and the files merge onto it, so nothing replaces anything.
+You can register listeners in the `Gacela::bootstrap()` closure, in `gacela.php` and in `gacela-{APP_ENV}.php`. All of them run:
 
-- Every registration runs, exactly once. Registering the same callable in both places registers it twice, and it runs twice — nothing deduplicates them.
-- Order is the order of declaration, with the closure's first. Generic listeners run before specific ones for the same event.
-- The merged set is what `doctor` and `debug:events` report. They read the configuration rather than the dispatcher, so a listener declared in `gacela.php` shows up there like any other — which is what makes `debug:events` usable for answering "is my listener registered".
+- In the order of declaration, the closure's first. For one event, generic listeners run before specific ones.
+- Once per registration. The same callable registered in two places runs twice.
 
 ## Lifecycle ordering
 
@@ -67,11 +64,9 @@ first Facade/Factory/Config access (per module)
 
 ## Your own events
 
-The dispatcher is not the framework's private property: a module can dispatch its own events through it, which is how one module reacts to another without depending on it. `InvoiceIssued` → Notification sends the mail, Reporting updates a projection, and Billing knows about none of them.
+With events, one module reacts to another without either depending on the other: Billing announces `InvoiceIssued`, Notification sends the mail, and Billing does not know about it.
 
-Three pieces, and nothing else:
-
-**1. The event is a class implementing `GacelaEventInterface`.** One `toString()` method, immutable, carrying facts rather than a handle onto the module that raised it.
+**1. The event is a class implementing `GacelaEventInterface`.** Make it immutable, and let it carry facts, not objects of the module that raised it.
 
 ```php
 namespace App\Billing\Event;
@@ -103,7 +98,7 @@ final class InvoiceIssued implements GacelaEventInterface
 }
 ```
 
-**2. The dispatcher is an ordinary dependency.** A Factory asks for it by interface, like a repository or a clock — there is no trait to mix in and no static call to make:
+**2. The Factory asks for the dispatcher by its interface:**
 
 ```php
 use Gacela\Framework\AbstractFactory;
@@ -123,9 +118,9 @@ final class BillingFactory extends AbstractFactory
 }
 ```
 
-Whatever `setEventDispatcher()` installed is what arrives — including a host framework's own bus. The id is a default rather than a reservation: an application that binds something else under `EventDispatcherInterface::class`, app-wide or in one module's Provider, gets what it declared.
+It gives what `setEventDispatcher()` installed, or what you bind under `EventDispatcherInterface::class`, app-wide or in one module's Provider.
 
-Then dispatch, behind the same guard the framework uses on its own dispatch sites:
+Dispatch behind a guard, so that nothing is created when nobody listens:
 
 ```php
 if ($this->events->hasListeners(InvoiceIssued::class)) {
@@ -133,9 +128,7 @@ if ($this->events->hasListeners(InvoiceIssued::class)) {
 }
 ```
 
-The guard is worth writing. With nothing listening the event object is never constructed, so an announcement costs a single array lookup — and a module keeps that property whether or not this deployment cares about the event.
-
-**3. The listener is registered where every listener is:** in the `Gacela::bootstrap()` closure or in `gacela.php`.
+**3. Register the listener** in the `Gacela::bootstrap()` closure or in `gacela.php`:
 
 ```php
 use App\Billing\Event\InvoiceIssued;
@@ -152,7 +145,7 @@ $config->registerSpecificListener(
 );
 ```
 
-That line is the only place both modules are named, and `gacela.php` is the composition root — the one file allowed to know both sides. Resolve the facade through the locator rather than constructing it, so a test that replaces the module also replaces what the listener reaches.
+`gacela.php` is the one file that may know both modules. Get the Facade with `Gacela::getRequired()` instead of `new`, so a test double of it also receives the event.
 
 **Or on the method that reacts.** `#[AsListener]` registers a public method without a line in `gacela.php`:
 
@@ -170,26 +163,23 @@ final class NotificationFacade extends AbstractFacade
 }
 ```
 
-The first parameter's type is the event; `#[AsListener(InvoiceIssued::class)]` names it instead. The class is resolved like `Gacela::getRequired()` on each event, as in the closure above, so a double of it in the application container replaces it. It matches by inheritance and runs after the listeners registered in `gacela.php`.
+The type of the first parameter is the event, or name it: `#[AsListener(InvoiceIssued::class)]`. The class is resolved like `Gacela::getRequired()` on each event. It matches by inheritance and runs after the listeners from `gacela.php`.
 
-It serves the events a module dispatches through `getProvidedDependency(EventDispatcherInterface::class)`. Gacela's own events, and anything dispatched through `Config::getEventDispatcher()`, keep to the listeners in `gacela.php`: the framework's dispatch sites never ask for the attribute listeners, so a resolution costs what it did. Nor does a dispatcher you bind under `EventDispatcherInterface::class` yourself: the bound one is handed out as it is. `disableEventListeners()` turns them off too.
+What to know about `#[AsListener]`:
 
-The method goes on a concrete class: a subclass that only extends an abstract one names no attribute, so it is not found. An abstract class, or a listener with no event, fails the first module event with the reason, and `doctor` reports it with a misspelt event and a class the container cannot build. Plugin stacks and tags read from the same scan keep working. In a `bootstrapModule()` test only the module under test and the discovered packages are scanned, so a neighbour module's `#[AsListener]` method, or a double of it, does not hear the event; bootstrap the application to test that.
+- It hears the events a module dispatches through `getProvidedDependency(EventDispatcherInterface::class)`. It does not hear Gacela's own events, events dispatched through `Config::getEventDispatcher()`, or a dispatcher you bound under `EventDispatcherInterface::class`.
+- Put it on a concrete class. A subclass does not inherit it from an abstract one.
+- An abstract class, a listener without an event, a misspelt event and a class the container cannot build are reported by `doctor`. The first two also fail the first module event.
+- Classes are found under the same paths, and cached by the same rules, as [`#[Plugin]`](getting-a-dependency.md#typed--every-implementation-of-one-interface) classes.
+- `disableEventListeners()` turns it off too. `debug:events` lists it, marked `#[AsListener]`.
+- In a `bootstrapModule()` test only the module under test and the discovered packages are scanned. To test a listener in another module, bootstrap the application.
 
-Only classes under the application's module paths and inside `projectNamespaces` are read, plus each [discovered package](packages.md)'s psr-4 directories inside that package's own namespaces; never `vendor/` at large. They are read on the first event a module asks about, once per process, from the same file and with the same caching rules as [`#[Plugin]`](getting-a-dependency.md#typed--every-implementation-of-one-interface). `debug:events` lists them beside the `gacela.php` listeners, marked `#[AsListener]`.
+Two conventions:
 
-What this buys, and what it costs:
+- Put the event in the module's `Event` sub-namespace (`App\Billing\Event\InvoiceIssued`). Other modules may name classes there, while the rest of `App\Billing` stays private. See [module boundaries](module-boundaries.md).
+- Events leave no import behind, so `debug:graph` does not show who listens. Use `debug:events`.
 
-- **The publisher names nobody.** `debug:graph --check --rules` draws no edge from Billing to Notification and the analysers' cross-module rules see nothing to complain about, because there is no import to see. A second reaction is another registration and no change to Billing.
-- **The subscriber names the event.** It has to: it type-hints it. Put the event in the module's `Event` sub-namespace — `App\Billing\Event\InvoiceIssued` — which is one of the namespaces a module publishes by convention, so a subscriber may name it while the rest of `App\Billing` stays private. See [module boundaries](module-boundaries.md).
-- **Nothing draws the wiring for you.** An event leaves no import behind, so no graph can tell you who listens. `debug:events` can, and it is the report to reach for.
-- **A Facade only delegates**, so reading an event is the Factory's job — the shipped `gacela.facadeOnlyDelegates` rule holds a project to that.
-
-Everything the framework's own events get applies unchanged: the typed `registerSpecificListener()`, matching by inheritance (a project's own base event covers the family below it, `GacelaEventInterface::class` covers everything), the per-class listener memo, and the `hasListeners()` guard.
-
-In tests, `GacelaTestCase::assertEventDispatched()` answers from the recording `bootstrapGacela()` installs, for a project's events as readily as for Gacela's — see [testing](testing.md).
-
-The [reference application](reference-app.md) does exactly this: `Billing` announces `InvoiceIssuedEvent`, `Notification` handles it, and a test asserts that Billing depends on `Customer` and nothing else.
+In tests, `GacelaTestCase::assertEventDispatched()` covers your events too: see [testing](testing.md). The [reference application](reference-app.md) has a complete example with `Billing` and `Notification`.
 
 ## Seeing what listens
 
@@ -197,17 +187,16 @@ The [reference application](reference-app.md) does exactly this: `Billing` annou
 vendor/bin/gacela debug:events
 ```
 
-The same catalog as below, read off the classes rather than this page, with the listeners *your* project registered against each one. Because a specific listener matches by inheritance, an event can be covered by a registration that never names it — the listener column names the target that does, so one listener on `AbstractGacelaClassResolverEvent` reads as four covered events rather than four mysteries.
+It prints the catalog below plus **your own events**, marked `project`, with the listeners registered for each. When a listener covers an event by inheritance, the listener column names the type it was registered for.
 
-**Your own events are listed too**, under their own namespace and marked `project`. They are found under the paths module discovery walks — `appModulePaths`, or the application root — by implementing `GacelaEventInterface` or being named `*Event`, and narrowed to `setProjectNamespaces()` when you declared it. Nothing in `vendor/` is scanned. An event of yours that is *missing* from the listing is one no listener registration can be checked against, and the fix is usually the interface: a class that forgot `implements GacelaEventInterface` looks exactly like an event, is accepted by `registerSpecificListener()`, and never fires. `doctor` reports that target as one nothing can ever match.
-
-`--listened` narrows to the events something watches, an optional argument narrows by class name — `debug:events App\` for your own, if they share a prefix — and `--json` reports the same thing as a document, with a `source` field per event and a `projectEvents` count in the summary. It also says when `disableEventListeners()` is in effect, which is the state in which everything below is registered and none of it runs, and when a dispatcher was supplied through `setEventDispatcher()` — the listener table is what the *configuration* registered, and a supplied dispatcher carries every event on to a bus this command cannot see into.
-
-Where `doctor` answers "is this listener target a thing an event can be", this answers "what does the framework offer, what do I offer, and what am I actually watching".
+- `--listened` shows only events with a listener. An argument filters by class name: `debug:events App\`. `--json` adds a `source` per event and a `projectEvents` count.
+- Your events are searched under `setAppModulePaths()`, or the application root, and inside `setProjectNamespaces()` when you set it. `vendor/` is not searched.
+- An event of yours that is missing from the list usually lacks `implements GacelaEventInterface`. A listener for it is accepted and never runs; `doctor` reports it.
+- It says when `disableEventListeners()` is in effect and when you supplied a dispatcher. It cannot see the listeners on your own bus.
 
 ## Event catalog
 
-All classes live under `Gacela\Framework\Event\`. "Hot path" marks events fired on every warm resolve — with only unrelated listeners registered they still cost nothing.
+All classes live under `Gacela\Framework\Event\`. "Hot path" marks events that fire on every warm resolve, so a listener on them runs often.
 
 ### Bootstrap (`Event\Bootstrap`)
 
@@ -233,11 +222,9 @@ All classes live under `Gacela\Framework\Event\`. "Hot path" marks events fired 
 | `CacheableHitEvent` | a `#[Cacheable]` method is answered from storage | `className()`, `method()`, `cacheKey()` | **yes** |
 | `CacheableMissEvent` | a `#[Cacheable]` method runs its callback | `className()`, `method()`, `cacheKey()`, `computeNanoseconds()`, `computeMilliseconds()`, `ttl()` | **yes** |
 
-Together these make a hit rate measurable, which is the question worth asking of any cache. It is also the one that catches the default-storage trap in production: `InMemoryCacheStorage` dies with the process, so under PHP-FPM a method annotated for an hour's TTL is recomputed on every request — every call reports a miss, and nothing else says so. `doctor` reports the same thing from the configuration, before a request is served.
+Together they give you the hit rate. If every call is a miss under PHP-FPM, the method is on the default storage, which ends with the process: see [cacheable methods](cacheable-methods.md#pluggable-storage-backend).
 
-The duration is carried in nanoseconds as `hrtime()` reported it, with `computeMilliseconds()` converting; it times the callback alone, not the storage write: what a hit saves you is the callback, and a backend's own latency is the backend's to report.
-
-Both are guarded like every other dispatch, and the guard is what makes them free — `CacheableBench` is unchanged with nothing listening (0.732μs, identical to before they existed).
+The duration covers the callback only, not the write to the storage.
 
 ### Class resolution (`Event\ClassResolver`)
 
@@ -291,7 +278,7 @@ All four resolver events extend `AbstractGacelaClassResolverEvent` and expose `c
 | `CacheWriteFailedEvent` | a cache file could not be written | `cacheFile()` | no |
 | `CacheWarmedEvent` | `vendor/bin/gacela cache:warm` finished | `moduleCount()`, `failedCount()`, `skippedCount()` | no |
 
-`failedCount()` and `skippedCount()` are not the same number. A pillar class a module declares but does not have is *skipped* — a normal shape, not an error. A pillar that is there and blows up on resolution is *failed*. Alert on `failedCount()`.
+Alert on `failedCount()`: a pillar that exists and could not be resolved. `skippedCount()` counts pillars a module does not have, which is normal.
 
 ## Cookbook
 
@@ -307,8 +294,6 @@ $config->registerSpecificListener(
     },
 );
 ```
-
-The abstract parent covers all four resolver events, and nothing else pays for it: every other dispatch site still skips allocating its event. A generic listener with an `instanceof` filter reaches the same four and allocates all the rest to throw them away.
 
 ### Time the bootstrap
 
@@ -368,9 +353,7 @@ $config->registerGenericListener(static function (GacelaEventInterface $event) u
 
 ## Custom dispatchers
 
-`SetupGacela::setEventDispatcher()` accepts any `EventDispatcherInterface`. Implementations must provide `dispatch(object $event): void` **and** `hasListeners(string $eventClass): bool` — return `false` from `hasListeners()` for event classes you don't care about and the framework will skip allocating them entirely.
-
-Set it from the bootstrap closure, the same place everything else is configured:
+`setEventDispatcher()` accepts any `EventDispatcherInterface`. Return `false` from its `hasListeners(string $eventClass): bool` for the events you do not need, and Gacela does not create them.
 
 ```php
 Gacela::bootstrap($appRootDir, static function (GacelaConfig $config): void {
@@ -380,7 +363,7 @@ Gacela::bootstrap($appRootDir, static function (GacelaConfig $config): void {
 
 ### PSR-14, for a hosted application
 
-A Symfony or Laravel application already has a bus, and one event system per application is the point — so `setEventDispatcher()` also accepts a `Psr\EventDispatcher\EventDispatcherInterface` and wraps it for you. No adapter to write:
+It also accepts any `Psr\EventDispatcher\EventDispatcherInterface`, such as the bus of a Symfony or Laravel application:
 
 ```php
 use Gacela\Framework\Bootstrap\GacelaConfig;
@@ -392,11 +375,11 @@ Gacela::bootstrap($appRootDir, static function (GacelaConfig $config) use ($disp
 });
 ```
 
-Gacela's events then arrive on the host's bus, the listeners you registered beside it still run (see below), and your own events go to the same place — nothing is dispatched twice and there is no second event system beside the first.
+Gacela's events and your own then arrive on that bus.
 
-**One thing to know about the cost.** PSR-14 offers no way to ask what is subscribed, so the adapter's `hasListeners()` answers `true` for everything: every guarded dispatch site allocates its event and hands it over, including the ones on the class-resolution hot path. That is the price of routing events to a bus that cannot be asked, and it is paid only by an application that installed one — supply no dispatcher and the guard is the single array lookup it has always been. If you want a narrower answer, implement Gacela's `EventDispatcherInterface` yourself and say so in `hasListeners()`; that is exactly what this section's first paragraph is for.
+**The cost:** PSR-14 cannot say what is subscribed, so every event is created and handed over, hot paths included. For less, implement Gacela's `EventDispatcherInterface` yourself and answer in `hasListeners()`.
 
-The other direction is a class rather than a parameter: a library that type-hints PSR-14 can be handed the dispatcher this application configured, listeners and all.
+To give a library that expects PSR-14 the dispatcher of this application, wrap it:
 
 ```php
 use Gacela\Framework\AbstractFactory;
@@ -414,24 +397,13 @@ final class ReportingFactory extends AbstractFactory
 }
 ```
 
-Outside a module, `Config::getInstance()->getSetupGacela()->getEventDispatcher()` is the same object.
+Outside a module, `Config::getInstance()->getSetupGacela()->getEventDispatcher()` is the same object. The wrapper returns the event, as PSR-14 requires, and does not dispatch one that arrives already stopped.
 
-It returns the event, as PSR-14 requires, and honours both halves of the contract Gacela's own dispatch sites honour: a dispatcher that declines the class in `hasListeners()` is not told, and an event that arrives already stopped is not dispatched. Gacela's listeners are notify-only, so propagation cannot be stopped *between* them.
-
-`ConfigurableEventDispatcher` deliberately does not implement PSR-14 itself. Its `dispatch()` returns `void`, which satisfies the signature — PSR-14 declares no return type — while breaking the contract, which says the event comes back. A class that is a PSR-14 dispatcher in name and returns nothing is worse than one that honestly is not, so the conversion is explicit.
-
-A dispatcher you supply **takes precedence over `disableEventListeners()`**: that switch governs the dispatcher Gacela would *build*, and this is one it does not build. To go quiet, return `false` from `hasListeners()` — which also skips allocating the events, where the switch would only stop them being delivered.
+`disableEventListeners()` does not silence a dispatcher you supply. Return `false` from its `hasListeners()` instead.
 
 ### What it composes with
 
-`setEventDispatcher()` says what *delivers* the events; `registerGenericListener()` and `registerSpecificListener()` say what must *run*. They answer different questions, so supplying a dispatcher does not cancel the listeners registered beside it — in the same closure, or in `gacela.php`. Both happen:
+Registered listeners still run when you supply a dispatcher:
 
 1. The configured listeners run first, in registration order.
-2. Then the event is offered to the dispatcher you supplied, which receives it if its `hasListeners()` says yes.
-
-So `hasListeners()` on the composition is true when *either* side would act, and returning `false` from yours still means yours is not told — a configured listener interested in the same event does not smuggle it through to you.
-
-With no listeners registered anywhere, the dispatcher you supply *is* the dispatcher: nothing is composed, and it is the object every dispatch site talks to.
-
-Handing back a dispatcher Gacela built for the same setup (`$setup->setEventDispatcher($setup->getEventDispatcher())`) is a no-op rather than a composition — otherwise its own listeners would be delivered twice.
-
+2. Then your dispatcher receives the event, if its `hasListeners()` says yes.

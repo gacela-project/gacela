@@ -51,4 +51,20 @@ final class ModuleRulesFileMetaTest extends TestCase
     {
         self::assertNotSame((new ModuleRulesFileMeta('a.json'))->getKey(), (new ModuleRulesFileMeta('b.json'))->getKey());
     }
+
+    public function test_the_usual_name_is_watched_without_a_setting(): void
+    {
+        self::assertSame((new ModuleRulesFileMeta('module-rules.json'))->getKey(), (new ModuleRulesFileMeta())->getKey());
+    }
+
+    /**
+     * PHPStan stops when two watchers have the same key.
+     */
+    public function test_the_one_of_the_setting_can_stand_beside_one_by_hand(): void
+    {
+        self::assertNotSame(
+            (new ModuleRulesFileMeta('module-rules.json'))->getKey(),
+            (new ModuleRulesFileMeta('module-rules.json', 'gacela-modules-setting'))->getKey(),
+        );
+    }
 }

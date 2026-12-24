@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- One PHPStan setting checks that modules reach each other only through their Facade: `rootNamespace` under `parameters.gacelaModules`. With `rulesFile` it also checks your [declared rules](docs/module-boundaries.md#phpstan). It replaces three blocks under `services:`, which still work
+
 ## [2.10.0](https://github.com/gacela-project/gacela/compare/2.9.0...2.10.0) - 2026-12-23
 
 ### Added

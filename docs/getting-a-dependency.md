@@ -64,7 +64,7 @@ A `#[Provides]` method can receive the container through `Container`, `Gacela\Fr
 
 The `getProvidedDependency()` side of this needs no docblock at all: `ide:meta` writes editor metadata for it, described under [IDE metadata](static-analysis.md#ide-metadata).
 
-Cross-module access goes through the other module's **Facade**, never its Factory or internals. `CrossModuleViaFacadeRule` enforces this if you enable it.
+Cross-module access goes through the other module's **Facade**, never its Factory or internals. PHPStan and Psalm enforce this when you [set the namespace of your modules](module-boundaries.md#the-cross-module-rules).
 
 ## Get a collaborator inside my own module
 

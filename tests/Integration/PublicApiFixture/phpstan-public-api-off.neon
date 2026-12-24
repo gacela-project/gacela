@@ -6,23 +6,13 @@
 # `Billing\PublishedInvoice` does not: that difference is the test.
 #
 # Driven by GacelaTest\Integration\PHPStan\PublicApiConventionOffTest.
-services:
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Integration\PublicApiFixture
-            modulePathSegments: 1
-            publicApiSegments: []
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Integration\PublicApiFixture
-            modulePathSegments: 1
-            publicApiSegments: []
+includes:
+    - ../../../phpstan-gacela.neon
 
 parameters:
+    gacelaModules:
+        rootNamespace: GacelaTest\Integration\PublicApiFixture
+        publicApiSegments: []
     level: max
     paths:
         - .

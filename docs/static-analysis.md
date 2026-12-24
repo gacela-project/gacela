@@ -82,6 +82,14 @@ Each rule reports under a PHPStan error identifier and a Psalm issue class; both
 | A dependency the project's rules file forbids | `gacela.declaredModuleDependency` | `GacelaDeclaredModuleDependency` | opt-in |
 | A pillar accessor declared with `#[ServiceMap]`, not `@method` | `gacela.serviceMapMissing` | `GacelaServiceMapMissing` | opt-in |
 
+The first two opt-in rules need the namespace your modules live under, and the third also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
+
+```neon
+parameters:
+    gacelaModules:
+        rootNamespace: App
+```
+
 On top of the rules, both analysers gain two **types** they otherwise lack: the pillar accessors, and `getProvidedDependency()` by class-string.
 
 Every finding carries the correction as well as the complaint — PHPStan renders it on its own 💡 line, Psalm appends it to the message, because it has nowhere else to put it:
@@ -293,7 +301,7 @@ Rather than as separate `phpstan-extension` / `psalm-plugin` packages, which is 
 
 **Lockstep is the point.** These rules name `AbstractFacade`, `AbstractFactory` and the rest. They are a description of this framework's architecture at this version, not a general-purpose tool with its own release cycle.
 
-**The evidence:** `gacela-project/phpstan-extension` was that separate package. It stopped at PHPStan 1, builds errors without the identifiers PHPStan 2 requires, and so cannot load against the PHPStan version Gacela itself needs. Its one rule now lives here as `CrossModuleMethodCallRule`.
+**The evidence:** `gacela-project/phpstan-extension` was that separate package. It stopped at PHPStan 1: its errors have no identifiers, so nobody can suppress its rule alone. Its one rule now lives here as `CrossModuleMethodCallRule`.
 
 ## Migrating from `gacela-project/phpstan-extension`
 
@@ -306,8 +314,8 @@ composer remove --dev gacela-project/phpstan-extension
 | `phpstan-extension` | Built in |
 |---|---|
 | `includes: …/phpstan-extension/extension.neon` | `includes: …/gacela/phpstan-gacela.neon` |
-| `parameters.gacela.modulesNamespace` | `rootNamespace`, on the two cross-module rules |
-| `parameters.gacela.excludedNamespaces` | `sharedNamespaces`, on the same two rules |
+| `parameters.gacela.modulesNamespace` | `parameters.gacelaModules.rootNamespace` |
+| `parameters.gacela.excludedNamespaces` | `parameters.gacelaModules.sharedNamespaces` |
 
 Its `EnforceModuleBoundariesForMethodCallRule` is `CrossModuleMethodCallRule` here, and the boundary check now has a second half — the references a source names — that the package never covered. It also takes an `ignoreReceivers` list the package had no equivalent for, and exempts calls on a `Throwable` without being asked: an exception a neighbour catches and reads is not a boundary crossing, and reporting it made every `catch` of a typed exception a finding. See [Module boundaries](module-boundaries.md) for the configuration.
 

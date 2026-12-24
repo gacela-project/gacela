@@ -11,42 +11,6 @@ includes:
     - ../../../phpstan-gacela.neon
 
 services:
-    # Module A reaches module B only through B's Facade -- checked wherever the
-    # source writes another module's name.
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleViaFacadeRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Feature\ReferenceApp\Invoicing
-            modulePathSegments: 1
-            sharedNamespaces:
-                - GacelaTest\Feature\ReferenceApp\Invoicing\Shared
-    # The other half: a boundary crossed through an injected dependency writes
-    # no name at the call site, so this one resolves the receiver by type.
-    -
-        class: Gacela\PHPStan\Rules\CrossModuleMethodCallRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Feature\ReferenceApp\Invoicing
-            modulePathSegments: 1
-            sharedNamespaces:
-                - GacelaTest\Feature\ReferenceApp\Invoicing\Shared
-            # No ignoreReceivers. Billing hands its invoices to Reporting, which
-            # reads them -- and what sanctions that crossing is now the
-            # `#[PublicApi]` the two generated DTOs carry, written once, in the
-            # module that owns them, where a reader of that module can see it.
-            # It used to be these two lines, repeated in psalm-reference-app.xml.
-    # The same `module-rules.json` that `debug:graph --check --rules` reads, so
-    # a boundary holds in the editor and in CI or in neither.
-    -
-        class: Gacela\PHPStan\Rules\DeclaredModuleDependencyRule
-        tags: [phpstan.rules.rule]
-        arguments:
-            rootNamespace: GacelaTest\Feature\ReferenceApp\Invoicing
-            rulesFile: %currentWorkingDirectory%/tests/Feature/ReferenceApp/Invoicing/module-rules.json
-            modulePathSegments: 1
-            sharedNamespaces:
-                - GacelaTest\Feature\ReferenceApp\Invoicing\Shared
     # Every pillar accessor declares `#[ServiceMap]`; nothing here is left on the
     # `@method` fallback 3.0 removes.
     -
@@ -54,6 +18,19 @@ services:
         tags: [phpstan.rules.rule]
 
 parameters:
+    # Module A reaches module B only through B's Facade, where the source
+    # writes the name and where it only calls a method.
+    gacelaModules:
+        rootNamespace: GacelaTest\Feature\ReferenceApp\Invoicing
+        sharedNamespaces:
+            - GacelaTest\Feature\ReferenceApp\Invoicing\Shared
+        # The same `module-rules.json` that `debug:graph --check --rules`
+        # reads, so a boundary holds in the editor and in CI or in neither.
+        rulesFile: %currentWorkingDirectory%/tests/Feature/ReferenceApp/Invoicing/module-rules.json
+        # No ignoreReceivers. Billing hands its invoices to Reporting, which
+        # reads them -- and what sanctions that crossing is the `#[PublicApi]`
+        # the two generated DTOs carry, written once, in the module that owns
+        # them, where a reader of that module can see it.
     level: max
     paths:
         - Invoicing

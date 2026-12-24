@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\AllAppModules;
 
 use function str_contains;
+use function str_ends_with;
 use function str_replace;
 
 final class AppModule
@@ -33,6 +34,15 @@ final class AppModule
     public function matches(string $filter): bool
     {
         return str_contains($this->facadeClass, str_replace('/', '\\', $filter));
+    }
+
+    /**
+     * Whether this is the module's own name, with or without its namespace,
+     * rather than a part of it.
+     */
+    public function isNamed(string $name): bool
+    {
+        return str_ends_with('\\' . $this->fullModuleName, '\\' . str_replace('/', '\\', $name));
     }
 
     public function fullModuleName(): string

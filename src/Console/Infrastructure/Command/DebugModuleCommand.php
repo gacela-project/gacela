@@ -20,8 +20,11 @@ use Symfony\Component\Console\Input\InputOption;
 
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_filter;
+use function array_values;
 use function class_exists;
 use function json_encode;
+use function ltrim;
 
 use function sprintf;
 
@@ -43,14 +46,14 @@ final class DebugModuleCommand extends Command
     {
         $this->setName('debug:module')
             ->setDescription('Inspect a module: resolved gacela classes, container bindings, and dependency tree')
-            ->addArgument('module', InputArgument::REQUIRED, 'Module name (or a part of it)', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
+            ->addArgument('module', InputArgument::REQUIRED, 'Module name, or a part of it to see every match', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Output machine-readable JSON')
             ->addOption('tree', 't', InputOption::VALUE_NONE, 'Only print the dependency tree');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $moduleName = ConsoleInput::argument($input, 'module');
+        $moduleName = ltrim(ConsoleInput::argument($input, 'module'), '\\/');
         $modules = $this->getFacade()->findAllAppModules($moduleName);
 
         if ($modules === []) {
@@ -64,6 +67,11 @@ final class DebugModuleCommand extends Command
             }
 
             return Command::FAILURE;
+        }
+
+        $named = array_filter($modules, static fn (AppModule $module): bool => $module->isNamed($moduleName));
+        if ($named !== []) {
+            $modules = array_values($named);
         }
 
         if ($input->getOption('json') === true) {
@@ -122,7 +130,8 @@ final class DebugModuleCommand extends Command
 
     private function renderModule(OutputInterface $output, AppModule $module, bool $treeOnly): void
     {
-        $output->writeln(sprintf('<info>Module: %s</info>', $module->moduleName()));
+        // The Facade below names the module in full, but not with the tree alone.
+        $output->writeln(sprintf('<info>Module: %s</info>', $treeOnly ? $module->fullModuleName() : $module->moduleName()));
 
         if (!$treeOnly) {
             $this->renderResolvedClasses($output, $module);

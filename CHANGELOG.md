@@ -14,6 +14,7 @@ This can fail a build that passed:
 
 ### Fixed
 
+- `debug:module Billing` shows the module `Billing`. It also printed `BillingExport` and every module below `Billing`. A part of a name still shows every match. A slash or backslash at the start is accepted, and `--tree` prints the module's full name
 - `debug:container` works when an id is a numeric string, as in `addFactory('404', ...)`. It stopped with a `TypeError`. Gacela now requires `gacela-project/container` 2.3.2, which has the fix
 
 ## [2.10.0](https://github.com/gacela-project/gacela/compare/2.9.0...2.10.0) - 2026-12-23

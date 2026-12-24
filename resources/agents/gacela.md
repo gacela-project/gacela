@@ -69,9 +69,8 @@ vendor/bin/gacela debug:events --listened  # which events something listens to, 
 
 ```neon
 parameters:
-    gacela:
-        modules:
-            rootNamespace: App
+    gacelaModules:
+        rootNamespace: App
 ```
 
 The other rules load by themselves with `phpstan/extension-installer`; without it, include `vendor/gacela-project/gacela/phpstan-gacela.neon`. Keep all of them green, and fix the code instead of silencing a report. A class that a Facade hands to other modules needs `#[PublicApi]`. All options: `docs/module-boundaries.md` and `docs/static-analysis.md`.

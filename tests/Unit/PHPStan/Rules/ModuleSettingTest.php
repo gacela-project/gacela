@@ -67,7 +67,7 @@ final class ModuleSettingTest extends TestCase
     public function test_a_setting_without_the_namespace_is_refused(string $key, mixed $value): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage(sprintf('parameters.gacela.modules has %s and no rootNamespace', $key));
+        $this->expectExceptionMessage(sprintf('parameters.gacelaModules has %s and no rootNamespace', $key));
 
         ModuleSetting::writtenNames([$key => $value] + self::OFF);
     }

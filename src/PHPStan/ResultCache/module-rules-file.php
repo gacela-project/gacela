@@ -12,7 +12,7 @@ return interface_exists(ResultCacheMetaExtension::class) ? [
         [
             'class' => ModuleRulesFileMeta::class,
             'tags' => ['phpstan.resultCacheMetaExtension'],
-            'arguments' => ['rulesFile' => '%gacela.modules.rulesFile%'],
+            'arguments' => ['rulesFile' => '%gacelaModules.rulesFile%', 'name' => 'gacela-modules-setting'],
         ],
     ],
 ] : [];

@@ -33,9 +33,8 @@ One setting enables both halves:
 ```neon
 # phpstan.neon
 parameters:
-    gacela:
-        modules:
-            rootNamespace: App\Modules
+    gacelaModules:
+        rootNamespace: App\Modules
 ```
 
 The other keys are optional:
@@ -48,9 +47,9 @@ The other keys are optional:
 | `publicApiSegments` | `Shared`, `Transfer`, `Dto`, `Event` | Sub-namespaces that a module publishes ([see below](#the-namespace-convention)) |
 | `rulesFile` | none | The [declared rules](#declaring-which-modules-may-depend-on-which) to check as well |
 
-An unknown key stops the run, and so does another key without `rootNamespace`: a rule that is off by mistake reads as a green check.
+An unknown key stops the run, and so does another key without `rootNamespace`: a rule that is off by mistake reads as a green check. PHPStan adds up the lists of included configs. To replace one, write `sharedNamespaces!:`.
 
-The setting comes with `phpstan-gacela.neon`, which [phpstan/extension-installer](static-analysis.md#phpstan) loads for you. Before 2.11 each rule was a block of its own under `services:`. Those blocks still work. Replace them with the setting, because with both every finding comes twice.
+The setting comes with `phpstan-gacela.neon`, which [phpstan/extension-installer](static-analysis.md#phpstan) loads for you. Before 2.11 each rule was a block of its own under `services:`. Those blocks still work. Replace them with the setting, because with both every finding comes twice. A block is still the way to check a second root namespace.
 
 ### Psalm
 
@@ -119,7 +118,7 @@ A configurable list of sub-namespace **segment names** — by default `Shared`, 
 
 Segments are matched **whole, at any depth**, never as prefixes: `Event` publishes `App\Billing\Event\` and leaves `App\Billing\EventHandler\` exactly where it was. A class sitting directly in its module — `App\Billing\BillingFacade` — is never published by the convention.
 
-Configure it with `publicApiSegments` (PHPStan) or `<publicApiSegment>` (Psalm), on both cross-module rules. An **explicitly empty** list turns the convention off and leaves `#[PublicApi]` as the only way to export — in Psalm, write a single empty `<publicApiSegment/>`, since leaving the element out means "use the default".
+Configure it with `publicApiSegments` (PHPStan) or `<publicApiSegment>` (Psalm). An **explicitly empty** list turns the convention off and leaves `#[PublicApi]` as the only way to export — in Psalm, write a single empty `<publicApiSegment/>`, since leaving the element out means "use the default".
 
 This is not the same idea as `sharedNamespaces`, and both are useful. A shared namespace is a *fully-qualified prefix that belongs to no module* — a shared kernel, exempt in both directions. A public-api segment is the name of a *sub-namespace under each module*, and a class in one still belongs to the module that owns it.
 
@@ -201,10 +200,9 @@ and in the editor, per class, by whichever analyser you run:
 ```neon
 # phpstan.neon
 parameters:
-    gacela:
-        modules:
-            rootNamespace: App
-            rulesFile: module-rules.json    # from the directory you run PHPStan in
+    gacelaModules:
+        rootNamespace: App
+        rulesFile: module-rules.json    # from the directory you run PHPStan in
 ```
 
 ```xml

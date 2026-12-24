@@ -13,7 +13,7 @@ use function implode;
 use function sprintf;
 
 /**
- * The opt-in module rules, from the one setting `parameters.gacela.modules`.
+ * The opt-in module rules, from the one setting `parameters.gacelaModules`.
  *
  * PHPStan can only leave a service out by a boolean parameter, and a second
  * switch beside the namespace would be a way to have the rules off by mistake.
@@ -111,7 +111,7 @@ final class ModuleSetting
 
         if ($written !== []) {
             throw new InvalidArgumentException(sprintf(
-                'parameters.gacela.modules has %s and no rootNamespace, so no rule would run. Set rootNamespace to the namespace your modules live under.',
+                'parameters.gacelaModules has %s and no rootNamespace, so no rule would run. Set rootNamespace to the namespace your modules live under.',
                 implode(' and ', $written),
             ));
         }

@@ -18,20 +18,19 @@ services:
         tags: [phpstan.rules.rule]
 
 parameters:
-    gacela:
-        # Module A reaches module B only through B's Facade, where the source
-        # writes the name and where it only calls a method.
-        modules:
-            rootNamespace: GacelaTest\Feature\ReferenceApp\Invoicing
-            sharedNamespaces:
-                - GacelaTest\Feature\ReferenceApp\Invoicing\Shared
-            # The same `module-rules.json` that `debug:graph --check --rules`
-            # reads, so a boundary holds in the editor and in CI or in neither.
-            rulesFile: %currentWorkingDirectory%/tests/Feature/ReferenceApp/Invoicing/module-rules.json
-            # No ignoreReceivers. Billing hands its invoices to Reporting, which
-            # reads them -- and what sanctions that crossing is the `#[PublicApi]`
-            # the two generated DTOs carry, written once, in the module that owns
-            # them, where a reader of that module can see it.
+    # Module A reaches module B only through B's Facade, where the source
+    # writes the name and where it only calls a method.
+    gacelaModules:
+        rootNamespace: GacelaTest\Feature\ReferenceApp\Invoicing
+        sharedNamespaces:
+            - GacelaTest\Feature\ReferenceApp\Invoicing\Shared
+        # The same `module-rules.json` that `debug:graph --check --rules`
+        # reads, so a boundary holds in the editor and in CI or in neither.
+        rulesFile: %currentWorkingDirectory%/tests/Feature/ReferenceApp/Invoicing/module-rules.json
+        # No ignoreReceivers. Billing hands its invoices to Reporting, which
+        # reads them -- and what sanctions that crossing is the `#[PublicApi]`
+        # the two generated DTOs carry, written once, in the module that owns
+        # them, where a reader of that module can see it.
     level: max
     paths:
         - Invoicing

@@ -19,17 +19,21 @@ final class ModuleRulesFileMeta implements ResultCacheMetaExtension
     private readonly string $rulesFile;
 
     /**
-     * @param ?string $rulesFile null without `parameters.gacela.modules.rulesFile`: a rule
+     * @param ?string $rulesFile null without `parameters.gacelaModules.rulesFile`: a rule
      *                           that is registered by hand most often reads the usual name
+     * @param string  $name      PHPStan stops when two of these have the same key, and a
+     *                           project may register one by hand for the same file
      */
-    public function __construct(?string $rulesFile = null)
-    {
+    public function __construct(
+        ?string $rulesFile = null,
+        private readonly string $name = 'gacela-module-rules',
+    ) {
         $this->rulesFile = $rulesFile ?? 'module-rules.json';
     }
 
     public function getKey(): string
     {
-        return 'gacela-module-rules:' . $this->rulesFile;
+        return $this->name . ':' . $this->rulesFile;
     }
 
     public function getHash(): string

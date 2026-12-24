@@ -3,33 +3,32 @@ includes:
     - src/PHPStan/ResultCache/module-rules-file.php
 
 parameters:
-    gacela:
-        # The boundary between your modules. Off until it knows the namespace they
-        # live under; all keys are explained in docs/module-boundaries.md.
-        #
-        #     parameters:
-        #         gacela:
-        #             modules:
-        #                 rootNamespace: App
-        modules:
-            rootNamespace: null
-            modulePathSegments: 1
-            sharedNamespaces: []
-            ignoreReceivers: []
-            # null: Shared, Transfer, Dto and Event
-            publicApiSegments: null
-            rulesFile: null
+    # The boundary between your modules. Off until it knows the namespace they
+    # live under; all keys are explained in docs/module-boundaries.md.
+    #
+    #     parameters:
+    #         gacelaModules:
+    #             rootNamespace: App
+    #
+    # Not below a `gacela` key: the abandoned gacela-project/phpstan-extension
+    # has that one, and PHPStan takes a single schema for a key.
+    gacelaModules:
+        rootNamespace: null
+        modulePathSegments: 1
+        sharedNamespaces: []
+        ignoreReceivers: []
+        # null: Shared, Transfer, Dto and Event
+        publicApiSegments: null
+        rulesFile: null
 
 parametersSchema:
-    gacela: structure([
-        modules: structure([
-            rootNamespace: schema(string(), nullable())
-            modulePathSegments: int()
-            sharedNamespaces: listOf(string())
-            ignoreReceivers: listOf(string())
-            publicApiSegments: schema(listOf(string()), nullable())
-            rulesFile: schema(string(), nullable())
-        ])
+    gacelaModules: structure([
+        rootNamespace: schema(string(), nullable())
+        modulePathSegments: int()
+        sharedNamespaces: listOf(string())
+        ignoreReceivers: listOf(string())
+        publicApiSegments: schema(listOf(string()), nullable())
+        rulesFile: schema(string(), nullable())
     ])
 
 services:
@@ -88,22 +87,22 @@ services:
     -
         class: Gacela\PHPStan\Rules\FacadeInterfaceInSyncRule
         tags: [phpstan.rules.rule]
-    # The three rules behind parameters.gacela.modules. A name written at the call
+    # The three rules behind parameters.gacelaModules. A name written at the call
     # site and a method call are halves of one check: once dependencies go through
     # Providers and constructors, the other module is named once, in a type-hint.
     -
         type: PHPStan\Rules\Rule
-        factory: Gacela\PHPStan\Rules\ModuleSetting::writtenNames(%gacela.modules%)
+        factory: Gacela\PHPStan\Rules\ModuleSetting::writtenNames(%gacelaModules%)
         tags: [phpstan.rules.rule]
         autowired: no
     -
         type: PHPStan\Rules\Rule
-        factory: Gacela\PHPStan\Rules\ModuleSetting::methodCalls(%gacela.modules%)
+        factory: Gacela\PHPStan\Rules\ModuleSetting::methodCalls(%gacelaModules%)
         tags: [phpstan.rules.rule]
         autowired: no
     -
         type: PHPStan\Rules\Rule
-        factory: Gacela\PHPStan\Rules\ModuleSetting::declaredDependencies(%gacela.modules%)
+        factory: Gacela\PHPStan\Rules\ModuleSetting::declaredDependencies(%gacelaModules%)
         tags: [phpstan.rules.rule]
         autowired: no
 

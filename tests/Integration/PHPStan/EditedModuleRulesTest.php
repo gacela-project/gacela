@@ -52,10 +52,9 @@ final class EditedModuleRulesTest extends TestCase
                 tmpDir: cache
                 paths:
                     - src
-                gacela:
-                    modules:
-                        rootNamespace: App
-                        rulesFile: boundaries.json
+                gacelaModules:
+                    rootNamespace: App
+                    rulesFile: boundaries.json
             NEON, str_replace('\\', '/', (string) realpath(self::REPOSITORY))));
     }
 

@@ -10,9 +10,8 @@ includes:
     - ../../../phpstan-gacela.neon
 
 parameters:
-    gacela:
-        modules:
-            rootNamespace: GacelaTest\Integration\PublicApiFixture
+    gacelaModules:
+        rootNamespace: GacelaTest\Integration\PublicApiFixture
     level: max
     paths:
         - .

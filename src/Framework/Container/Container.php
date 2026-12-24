@@ -76,6 +76,8 @@ final class Container implements ContainerInterface
 {
     use EventDispatchingCapabilities;
 
+    private const string REPLACEMENT_PREFIX = 'gacela.replacement:';
+
     private const string PLUGIN_STACK_PREFIX = 'gacela.plugin-stack:';
 
     /**
@@ -389,9 +391,19 @@ final class Container implements ContainerInterface
         // The inner container refuses to extend a string or a number, and calls
         // a value that happens to be callable, such as `'strtolower'`.
         $isPlainValue = isset($this->extendedIds[$id]) && $instance !== null && !is_object($instance);
-        $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
 
-        $this->applyOwnExtensions($id);
+        try {
+            $this->inner->set($id, $isPlainValue ? static fn (): mixed => $instance : $instance);
+        } catch (ContainerException $containerException) {
+            // Null leaves nothing to extend, and the container may refuse it for that.
+            if ($instance !== null || $containerException->getMessage() !== ContainerException::instanceNotExtendable()->getMessage()) {
+                throw $containerException;
+            }
+        }
+
+        if ($instance !== null) {
+            $this->applyOwnExtensions($id);
+        }
     }
 
     public function remove(string $id): void
@@ -542,7 +554,7 @@ final class Container implements ContainerInterface
     {
         $this->inner->alias($alias, $id);
         $this->aliases[$alias] = $id;
-        $this->keepReplacement($alias);
+        $this->keepReplacement($alias, mayBeAnAlias: true);
     }
 
     /**
@@ -925,12 +937,17 @@ final class Container implements ContainerInterface
             try {
                 $this->inner->extend($id, $extension);
             } catch (ContainerException $exception) {
-                // Nothing is stored here to extend: the Provider gave null, or a
-                // definition that only names a class to build.
-                if ($exception->getMessage() !== ContainerException::inheritedInstanceExtend($id)->getMessage()) {
+                $refusals = [
+                    ContainerException::instanceProtected($id)->getMessage(),
+                    ContainerException::frozenInstanceExtend($id)->getMessage(),
+                    ContainerException::instanceNotExtendable()->getMessage(),
+                ];
+                if (in_array($exception->getMessage(), $refusals, true)) {
                     throw $exception;
                 }
 
+                // Nothing is stored here to extend: a definition that only names
+                // a class to build.
                 return;
             }
         }
@@ -952,7 +969,7 @@ final class Container implements ContainerInterface
         }
 
         return function (string $id) use ($onRegistered): void {
-            $this->keepReplacement($id);
+            $this->keepReplacement($id, mayBeAnAlias: true);
             $this->applyOwnExtensions($id);
 
             if ($onRegistered !== null) {
@@ -993,7 +1010,7 @@ final class Container implements ContainerInterface
      * For what does not go through {@see set()}. A stored service also wins
      * over a class that is only bound.
      */
-    private function keepReplacement(string $id, mixed $concrete = null): void
+    private function keepReplacement(string $id, mixed $concrete = null, bool $mayBeAnAlias = false): void
     {
         if (!isset($this->replacements[$id])) {
             return;
@@ -1003,11 +1020,14 @@ final class Container implements ContainerInterface
             $this->keepAsStack($id, $concrete);
         }
 
-        // An alias is read before a service. One of itself hides nothing.
-        $this->inner->alias($id, $id);
+        // An alias is read before a service, so it has to lead to the replacement.
+        $storedAs = $mayBeAnAlias ? self::REPLACEMENT_PREFIX . $id : $id;
+        if ($mayBeAnAlias) {
+            $this->inner->alias($id, $storedAs);
+        }
 
         try {
-            $this->inner->set($id, $this->replacements[$id]);
+            $this->inner->set($storedAs, $this->replacements[$id]);
         } catch (ContainerException) {
             // Read in this scope already, so the replacement is there.
         }

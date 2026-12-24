@@ -12,6 +12,10 @@ This can fail a build that passed:
 
 - The opt-in cross-module rules also report a property of another module's object, read or written, such as `$this->invoice->total`. They saw only method calls. Read the value through the module's Facade, or mark the class with `#[PublicApi]`. The same goes for `$status->value` on another module's enum. To keep it off for now, ignore `gacela.crossModulePropertyAccess` in PHPStan or suppress `GacelaCrossModulePropertyAccess` in Psalm
 
+### Fixed
+
+- `debug:container` works when an id is a numeric string, as in `addFactory('404', ...)`. It stopped with a `TypeError`. Gacela now requires `gacela-project/container` 2.3.2, which has the fix
+
 ## [2.10.0](https://github.com/gacela-project/gacela/compare/2.9.0...2.10.0) - 2026-12-23
 
 ### Added

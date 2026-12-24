@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "931353cfaf45b1fcdf383c7705bc42ba",
+    "content-hash": "2f7d62b7aa8bd42b5cbdb25a3c0bb67e",
     "packages": [
         {
             "name": "gacela-project/container",
-            "version": "2.3.1",
+            "version": "2.3.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gacela-project/container.git",
-                "reference": "eb91e4ca0c68f612006301b451cc78787da5e1b0"
+                "reference": "9f1443673158406db7693f0d754ebf46a61b71c9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gacela-project/container/zipball/eb91e4ca0c68f612006301b451cc78787da5e1b0",
-                "reference": "eb91e4ca0c68f612006301b451cc78787da5e1b0",
+                "url": "https://api.github.com/repos/gacela-project/container/zipball/9f1443673158406db7693f0d754ebf46a61b71c9",
+                "reference": "9f1443673158406db7693f0d754ebf46a61b71c9",
                 "shasum": ""
             },
             "require": {
@@ -72,7 +72,7 @@
             ],
             "support": {
                 "issues": "https://github.com/gacela-project/container/issues",
-                "source": "https://github.com/gacela-project/container/tree/2.3.1"
+                "source": "https://github.com/gacela-project/container/tree/2.3.2"
             },
             "funding": [
                 {
@@ -80,8 +80,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-23T17:47:47+00:00",
-            "published-time": "2026-12-23T17:47:59+00:00"
+            "time": "2026-12-24T08:26:41+00:00",
+            "published-time": "2026-12-24T08:27:52+00:00"
         },
         {
             "name": "psr/container",
@@ -134,7 +134,8 @@
                 "issues": "https://github.com/php-fig/container/issues",
                 "source": "https://github.com/php-fig/container/tree/2.0.2"
             },
-            "time": "2021-11-05T16:47:00+00:00"
+            "time": "2021-11-05T16:47:00+00:00",
+            "published-time": "2021-11-05T16:53:27+00:00"
         },
         {
             "name": "psr/event-dispatcher",

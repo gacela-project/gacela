@@ -6,17 +6,26 @@ namespace Gacela\Psalm;
 
 use Gacela\StaticAnalysis\Rules\CrossModuleMethodCallAnalyser;
 use Gacela\StaticAnalysis\Violation;
+use PhpParser\Node\ArrayItem;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\List_;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\NullsafeMethodCall;
+use PhpParser\Node\Expr\NullsafePropertyFetch;
+use PhpParser\Node\Expr\PropertyFetch;
 use Psalm\NodeTypeProvider;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 
+use function array_push;
+
 /**
- * The half of the cross-module check that resolves a method call's receiver by
- * type, for the boundary a call site never names.
+ * The half of the cross-module check that resolves the receiver of a method call
+ * or a property access by type, for the boundary a call site never names.
  *
  * An expression handler rather than a class one: only the type known at the call
  * site says what the receiver is.
@@ -56,8 +65,8 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
             return null;
         }
 
-        $expr = $event->getExpr();
-        if (!$expr instanceof MethodCall && !$expr instanceof NullsafeMethodCall) {
+        $uses = self::usesIn($event->getExpr());
+        if ($uses === []) {
             return null;
         }
 
@@ -67,13 +76,35 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
             return null;
         }
 
-        ReportedIssues::report(
-            self::violationsFor($expr, $callingClass, $source->getNodeTypeProvider(), $event->getContext()->self),
-            $expr,
-            $source,
-        );
+        foreach ($uses as $use) {
+            ReportedIssues::report(
+                self::violationsFor($use, $callingClass, $source->getNodeTypeProvider(), $event->getContext()->self),
+                $use,
+                $source,
+            );
+        }
 
         return null;
+    }
+
+    /**
+     * The method calls and property accesses an expression stands for.
+     *
+     * Psalm fires no event for the property on the left of a `=`, so the
+     * assignment answers for it.
+     *
+     * @return list<MethodCall|NullsafeMethodCall|PropertyFetch|NullsafePropertyFetch>
+     */
+    public static function usesIn(Expr $expr): array
+    {
+        return match (true) {
+            $expr instanceof MethodCall,
+            $expr instanceof NullsafeMethodCall,
+            $expr instanceof PropertyFetch,
+            $expr instanceof NullsafePropertyFetch => [$expr],
+            $expr instanceof Assign => self::writtenPropertiesIn($expr->var),
+            default => [],
+        };
     }
 
     /**
@@ -86,14 +117,43 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
      * @return list<Violation>
      */
     public static function violationsFor(
-        MethodCall|NullsafeMethodCall $expr,
+        MethodCall|NullsafeMethodCall|PropertyFetch|NullsafePropertyFetch $expr,
         string $callingClass,
         NodeTypeProvider $types,
         ?string $self = null,
     ): array {
-        return self::$analyser instanceof CrossModuleMethodCallAnalyser
-            ? self::$analyser->analyse($callingClass, self::receiverClasses($expr, $types), $self)
-            : [];
+        if (!self::$analyser instanceof CrossModuleMethodCallAnalyser) {
+            return [];
+        }
+
+        $receivers = self::receiverClasses($expr, $types);
+
+        return $expr instanceof PropertyFetch || $expr instanceof NullsafePropertyFetch
+            ? self::$analyser->analysePropertyAccess($callingClass, $receivers, $self)
+            : self::$analyser->analyse($callingClass, $receivers, $self);
+    }
+
+    /**
+     * @return list<PropertyFetch>
+     */
+    private static function writtenPropertiesIn(Expr $target): array
+    {
+        if ($target instanceof PropertyFetch) {
+            return [$target];
+        }
+
+        if (!$target instanceof List_ && !$target instanceof Array_) {
+            return [];
+        }
+
+        $properties = [];
+        foreach ($target->items as $item) {
+            if ($item instanceof ArrayItem) {
+                array_push($properties, ...self::writtenPropertiesIn($item->value));
+            }
+        }
+
+        return $properties;
     }
 
     /**
@@ -102,7 +162,7 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
      *
      * @return list<string>
      */
-    private static function receiverClasses(MethodCall|NullsafeMethodCall $expr, NodeTypeProvider $types): array
+    private static function receiverClasses(MethodCall|NullsafeMethodCall|PropertyFetch|NullsafePropertyFetch $expr, NodeTypeProvider $types): array
     {
         $type = $types->getType($expr->var);
         if (!$type instanceof Union) {

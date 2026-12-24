@@ -79,10 +79,11 @@ Each rule reports under a PHPStan error identifier and a Psalm issue class; both
 | A Facade's public methods are in its `*FacadeInterface` | `gacela.facadeInterfaceDrift` | `GacelaFacadeInterfaceDrift` | on |
 | A cross-module reference the source **names** | `gacela.crossModuleWithoutFacade` | `GacelaCrossModuleAccess` | opt-in |
 | A cross-module call the source does **not** name | `gacela.crossModuleMethodCall` | `GacelaCrossModuleMethodCall` | opt-in |
+| A property of another module's object, read or written | `gacela.crossModulePropertyAccess` | `GacelaCrossModulePropertyAccess` | opt-in |
 | A dependency the project's rules file forbids | `gacela.declaredModuleDependency` | `GacelaDeclaredModuleDependency` | opt-in |
 | A pillar accessor declared with `#[ServiceMap]`, not `@method` | `gacela.serviceMapMissing` | `GacelaServiceMapMissing` | opt-in |
 
-The first two opt-in rules need the namespace your modules live under, and the third also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
+The first three opt-in rules need the namespace your modules live under, and the fourth also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
 
 ```neon
 parameters:
@@ -264,9 +265,9 @@ Deliberately narrow, since it runs inside your build: only classes using `Servic
 
 ## Module boundaries
 
-The two opt-in cross-module rules, the dependency-cycle gate on `debug:graph`, the declared module rules file, and the CI graph review have their own page: [Module boundaries](module-boundaries.md). Enable the rules there once the analyser setup above is in place.
+The opt-in cross-module rules, the dependency-cycle gate on `debug:graph`, the declared module rules file, and the CI graph review have their own page: [Module boundaries](module-boundaries.md). Enable the rules there once the analyser setup above is in place.
 
-Both cross-module rules leave a module's own public API alone: a class carrying `#[PublicApi]`, or one under a sub-namespace the module publishes by convention. The convention is configured on both rules and defaults to `Shared`, `Transfer`, `Dto`, `Event`:
+The cross-module rules leave a module's own public API alone: a class carrying `#[PublicApi]`, or one under a sub-namespace the module publishes by convention. The convention is configured once for all of them and defaults to `Shared`, `Transfer`, `Dto`, `Event`:
 
 | | PHPStan | Psalm |
 |---|---|---|

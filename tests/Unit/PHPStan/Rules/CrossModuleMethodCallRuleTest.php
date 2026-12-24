@@ -108,6 +108,36 @@ final class CrossModuleMethodCallRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * The other module is named as little as in a call. The class may use its
+     * own properties, on the left of the same assignment too.
+     */
+    public function test_reading_and_writing_a_property_of_another_module_is_reported(): void
+    {
+        $error = sprintf(
+            'Class %s accesses a property of %s from another module (%s). Cross-module access must go through a Facade.',
+            self::ROOT . '\UserCalls\PropertyFactory',
+            self::ROOT . '\Shop\Domain\ShopOrder',
+            self::ROOT . '\Shop',
+        );
+        $tip = sprintf(
+            "Ask %s's Facade for the value, or mark the class with #[PublicApi] if the module hands it out.",
+            self::ROOT . '\Shop',
+        );
+
+        $this->analyse(
+            [__DIR__ . '/Fixture/CrossModule/UserCalls/PropertyFactory.php'],
+            [[$error, 21, $tip], [$error, 26, $tip], [$error, 31, $tip], [$error, 36, $tip], [$error, 41, $tip]],
+        );
+    }
+
+    public function test_a_property_of_an_ignored_receiver_is_allowed(): void
+    {
+        $this->ignoreReceivers = [self::ROOT . '\Shop\Domain\ShopOrder'];
+
+        $this->analyse([__DIR__ . '/Fixture/CrossModule/UserCalls/PropertyFactory.php'], []);
+    }
+
     public function test_a_call_on_a_facade_is_allowed(): void
     {
         $this->analyse([__DIR__ . '/Fixture/CrossModule/UserCalls/ViaFacadeFactory.php'], []);

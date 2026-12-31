@@ -43,7 +43,13 @@ final class DependencyTreeNode
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{
+     *     class: string,
+     *     parameter: ?string,
+     *     status: string,
+     *     repeated: bool,
+     *     children: list<array<string, mixed>>,
+     * }
      */
     public function toArray(): array
     {

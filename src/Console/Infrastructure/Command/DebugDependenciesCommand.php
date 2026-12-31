@@ -41,8 +41,7 @@ final class DebugDependenciesCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var string $argument */
-        $argument = $input->getArgument('class');
+        $argument = ConsoleInput::argument($input, 'class');
         $withTree = $input->getOption('tree') === true;
         $asJson = ConsoleInput::format($input) === 'json';
 
@@ -128,7 +127,16 @@ final class DebugDependenciesCommand extends Command
      * grows that section with the flag: it means the same thing in both
      * formats, and building a transitive graph nobody asked for is not free.
      *
-     * @return array<string, mixed>
+     * @return array{
+     *     class: string,
+     *     hasConstructor: bool,
+     *     resolvable: int,
+     *     unresolvable: int,
+     *     parameters: list<array{name: string, type: string, status: string, detail: string, resolvable: bool}>,
+     *     containerAvailable?: bool,
+     *     total?: int,
+     *     tree?: list<array<string, mixed>>,
+     * }
      */
     private function asDocument(ConstructorInspection $inspection, ?DependencyTreeInspection $tree): array
     {

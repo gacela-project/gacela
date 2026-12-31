@@ -49,8 +49,7 @@ final class DebugModulesCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var string $filter */
-        $filter = $input->getArgument('filter');
+        $filter = ConsoleInput::argument($input, 'filter');
         $detail = $input->getOption('detail') === true;
         $check = $input->getOption('check') === true;
         $asJson = ConsoleInput::format($input) === 'json';
@@ -171,7 +170,20 @@ final class DebugModulesCommand extends Command
      *
      * @param InspectedModules $inspected
      *
-     * @return array<string, mixed>
+     * @return array{
+     *     status: 'ok'|'error',
+     *     summary: array{modules: int, pillars: int, unresolvable: int, faults: int, notInspected: int},
+     *     modules: list<array{
+     *         name: string,
+     *         pillars: list<array{
+     *             class: string,
+     *             hasConstructor: bool,
+     *             resolvable: int,
+     *             unresolvable: int,
+     *             parameters: list<array{name: string, type: string, status: string, detail: string, resolvable: bool}>,
+     *         }>,
+     *     }>,
+     * }
      */
     private function asDocument(array $inspected, bool $detail): array
     {

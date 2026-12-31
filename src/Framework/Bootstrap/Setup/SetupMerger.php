@@ -11,8 +11,6 @@ use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 
 /**
  * Merges two SetupGacela instances together with conditional logic based on change tracking.
- *
- * @psalm-suppress MixedArgumentTypeCoercion
  */
 final class SetupMerger
 {

@@ -728,7 +728,7 @@ final class Container implements ContainerInterface
     /**
      * @param list<class-string> $classNames
      *
-     * @return array<class-string, mixed>
+     * @return CompiledPlans
      */
     public function compile(array $classNames): array
     {

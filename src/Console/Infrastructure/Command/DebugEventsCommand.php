@@ -136,7 +136,29 @@ final class DebugEventsCommand extends Command
      * @param list<EventInspection> $all
      * @param list<EventInspection> $shown
      *
-     * @return array<string, mixed>
+     * @return array{
+     *     status: 'ok'|'error',
+     *     summary: array{
+     *         events: int,
+     *         projectEvents: int,
+     *         withListeners: int,
+     *         hotPath: int,
+     *         listeners: int,
+     *         genericListeners: int,
+     *         listenersEnabled: bool,
+     *         customDispatcher: ?string,
+     *     },
+     *     events: list<array{
+     *         class: string,
+     *         group: string,
+     *         source: string,
+     *         abstract: bool,
+     *         hotPath: bool,
+     *         listeners: int,
+     *         targets: list<string>,
+     *         attributeListeners: list<string>,
+     *     }>,
+     * }
      */
     private function asDocument(array $all, array $shown): array
     {

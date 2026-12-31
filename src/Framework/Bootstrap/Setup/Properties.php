@@ -39,7 +39,7 @@ final class Properties
     /** @var callable(AppConfigBuilder):void */
     public $appConfigFn;
 
-    /** @var callable(BindingsBuilder,array<string,mixed>):void */
+    /** @var callable(BindingsBuilder,ExternalServicesMap):void */
     public $bindingsFn;
 
     /** @var callable(SuffixTypesBuilder):void */

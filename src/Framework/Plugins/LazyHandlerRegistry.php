@@ -82,10 +82,7 @@ final class LazyHandlerRegistry implements HandlerRegistry
      */
     public function keys(): array
     {
-        /** @var list<TKey> $keys */
-        $keys = array_keys($this->handlers);
-
-        return $keys;
+        return array_keys($this->handlers);
     }
 
     private function ensureHandlerClassExists(string|int $key, string $className): void

@@ -66,8 +66,7 @@ final class MakeModuleCommand extends Command
             return self::FAILURE;
         }
 
-        /** @var string $path */
-        $path = $input->getArgument('path');
+        $path = ConsoleInput::argument($input, 'path');
 
         // Before anything is written: a segment that is not a PHP label makes
         // both the namespace and the class name unparseable, and a half-written

@@ -64,8 +64,7 @@ final class MakeFileCommand extends Command
             return self::FAILURE;
         }
 
-        /** @var string $path */
-        $path = $input->getArgument('path');
+        $path = ConsoleInput::argument($input, 'path');
 
         // Same rule as make:module, and for the same reason: a segment that is
         // not a PHP label makes the namespace and the class name unparseable,

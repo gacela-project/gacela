@@ -19,7 +19,7 @@ final class DocBlockResolvable
         private readonly string $resolvableType,
     ) {
         /** @psalm-suppress PropertyTypeCoercion */
-        $this->className = sprintf('\\%s', ltrim($className, '\\')); // @phpstan-ignore-line
+        $this->className = sprintf('\\%s', ltrim($className, '\\')); // @phpstan-ignore assign.propertyType
     }
 
     /**

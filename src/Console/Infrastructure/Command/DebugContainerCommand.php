@@ -46,8 +46,7 @@ final class DebugContainerCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var string|null $className */
-        $className = $input->getArgument('class');
+        $className = $input->getArgument('class') === null ? null : ConsoleInput::argument($input, 'class');
         $showStats = $input->getOption('stats') === true;
         $showTree = $input->getOption('tree') === true;
         $asJson = ConsoleInput::format($input) === 'json';
@@ -106,7 +105,14 @@ final class DebugContainerCommand extends Command
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{
+     *     installedJson: bool,
+     *     discoveryDisabled: bool,
+     *     declared: list<string>,
+     *     optedOut: list<string>,
+     *     discovered: list<array{name: string, configFile: string, position: int, contributed: object}>,
+     *     refused: list<array{name: string, configFile: string, reason: string}>,
+     * }
      */
     private function packagesDocument(): array
     {

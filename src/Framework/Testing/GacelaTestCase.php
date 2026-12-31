@@ -485,6 +485,8 @@ abstract class GacelaTestCase extends TestCase
      *
      * What a module's Provider registers comes after all of this, and is
      * replaced in {@see replaceInProviders()}.
+     *
+     * @param Closure(mixed, Container): mixed $extension
      */
     private static function registerDoubleIn(GacelaConfig $config, string $id, mixed $double, Closure $extension): void
     {
@@ -506,7 +508,7 @@ abstract class GacelaTestCase extends TestCase
      * What a module's Provider registers, whether it builds the service itself,
      * sets a plain value, or sets null for a dependency that is optional.
      *
-     * @param array<string, Closure> $services
+     * @param array<string, Closure(Container): mixed> $services
      */
     private static function replaceInProviders(Container $container, array $services): void
     {
@@ -524,7 +526,7 @@ abstract class GacelaTestCase extends TestCase
      * A container keeps the service it has when it is given null, so a double
      * that turns out to be null would be ignored without a word.
      *
-     * @return array{Closure, Closure}
+     * @return array{Closure(Container): mixed, Closure(mixed, Container): mixed}
      */
     private static function servicesFor(string $id, mixed $double): array
     {

@@ -56,7 +56,6 @@ final class ServiceMapAccessors
         $accessors = [];
 
         foreach (self::serviceMapAttributes($reflectionClass) as $attribute) {
-            /** @var ServiceMap $serviceMap */
             $serviceMap = $attribute->newInstance();
 
             // First declaration wins, matching classNameFor() and the runtime
@@ -77,7 +76,6 @@ final class ServiceMapAccessors
     private static function findClassNameFor(ReflectionClass $reflectionClass, string $method): ?string
     {
         foreach (self::serviceMapAttributes($reflectionClass) as $attribute) {
-            /** @var ServiceMap $serviceMap */
             $serviceMap = $attribute->newInstance();
 
             if ($serviceMap->method === $method) {

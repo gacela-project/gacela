@@ -28,8 +28,6 @@ use function sprintf;
 use function str_replace;
 
 /**
- * @psalm-suppress ArgumentTypeCoercion,MixedArgumentTypeCoercion
- *
  * @psalm-import-type BindingsMap from GacelaConfigFileInterface
  * @psalm-import-type ExternalServicesMap from BuilderConfigurationInterface
  * @psalm-import-type ServiceFactoryMap from ContainerConfigurationInterface
@@ -174,7 +172,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @param callable(BindingsBuilder,array<string,mixed>):void $callable
+     * @param callable(BindingsBuilder,ExternalServicesMap):void $callable
      */
     public function setBindingsFn(callable $callable): self
     {

@@ -77,7 +77,6 @@ final class ProvidesScanner
 
         foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             foreach ($method->getAttributes(Provides::class) as $attribute) {
-                /** @var Provides $instance */
                 $instance = $attribute->newInstance();
 
                 $entries[] = [

@@ -407,10 +407,7 @@ final class DoctorCommand extends Command
             return [];
         }
 
-        /** @var list<class-string> $targets */
-        $targets = array_keys($setup->getSpecificListeners() ?? []);
-
-        return $targets;
+        return array_keys($setup->getSpecificListeners() ?? []);
     }
 
     /**

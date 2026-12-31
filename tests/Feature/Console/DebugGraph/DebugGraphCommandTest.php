@@ -359,6 +359,28 @@ final class DebugGraphCommandTest extends TestCase
         );
     }
 
+    #[DataProvider('jsonThatIsNotAGraph')]
+    public function test_compare_to_json_that_is_not_a_graph_names_the_file(string $json): void
+    {
+        $baseline = $this->writeBaseline($json);
+
+        $exitCode = $this->command->execute(['--compare-to' => $baseline]);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString(sprintf('"%s" is not a module graph', $baseline), $this->command->getDisplay());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function jsonThatIsNotAGraph(): iterable
+    {
+        yield 'a list of modules' => ['["App"]'];
+        yield 'a module with one name' => ['{"App":"Other"}'];
+        yield 'a module with a number' => ['{"App":[1]}'];
+        yield 'a list of lists' => ['[["App"]]'];
+    }
+
     private function writeBaseline(string $contents): string
     {
         $path = sys_get_temp_dir() . '/gacela-graph-baseline-' . bin2hex(random_bytes(4)) . '.json';

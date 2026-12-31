@@ -104,7 +104,6 @@ final class UnusableProvidesCheck implements HealthCheck
             }
 
             foreach ($method->getAttributes(Provides::class) as $attribute) {
-                /** @var Provides $provides */
                 $provides = $attribute->newInstance();
 
                 $warnings[] = sprintf(

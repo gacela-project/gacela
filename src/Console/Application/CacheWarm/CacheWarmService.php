@@ -21,7 +21,7 @@ use function class_exists;
 
 final class CacheWarmService
 {
-    /** @var list<AbstractClassResolver>|null */
+    /** @var array<string, AbstractClassResolver>|null */
     private ?array $classResolvers = null;
 
     /**
@@ -29,21 +29,27 @@ final class CacheWarmService
      * filled before the first request.
      *
      * @param class-string $facadeClass
+     *
+     * @return array<string, string> why a pillar could not be built, by its kind
      */
-    public function warmClassResolution(string $facadeClass): void
+    public function warmClassResolution(string $facadeClass): array
     {
         if (!class_exists($facadeClass)) {
-            return;
+            return [];
         }
 
-        foreach ($this->classResolvers() as $resolver) {
+        $problems = [];
+        foreach ($this->classResolvers() as $kind => $resolver) {
             try {
                 $resolver->resolve($facadeClass);
-            } catch (Exception) {
-                // The class name is cached before the pillar is built, and its
-                // dependencies may not be constructible during warm; skip.
+            } catch (Exception $exception) {
+                // Not a failure: the class name is cached before the pillar is built,
+                // and its dependencies may not be constructible during warm.
+                $problems[$kind] = $exception->getMessage();
             }
         }
+
+        return $problems;
     }
 
     /**
@@ -102,11 +108,13 @@ final class CacheWarmService
      * for an existing method.
      *
      * @param class-string $className
+     *
+     * @return ?string why the accessors could not all be cached
      */
-    public function warmAttributeCache(string $className): void
+    public function warmAttributeCache(string $className): ?string
     {
         if (!class_exists($className)) {
-            return;
+            return null;
         }
 
         try {
@@ -121,21 +129,24 @@ final class CacheWarmService
                 // Called for its side effect: resolving populates the attribute cache.
                 $docBlockResolver->getDocBlockResolvable($methodName);
             }
-        } catch (Exception) {
+        } catch (Exception $exception) {
             // User code may not be constructible while warming. An Error is a
             // programming bug and is not caught.
+            return $exception->getMessage();
         }
+
+        return null;
     }
 
     /**
-     * @return list<AbstractClassResolver>
+     * @return array<string, AbstractClassResolver>
      */
     private function classResolvers(): array
     {
         return $this->classResolvers ??= [
-            new FactoryResolver(),
-            new ConfigResolver(),
-            new ProviderResolver(),
+            FactoryResolver::TYPE => new FactoryResolver(),
+            ConfigResolver::TYPE => new ConfigResolver(),
+            ProviderResolver::TYPE => new ProviderResolver(),
         ];
     }
 }

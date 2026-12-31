@@ -17,6 +17,7 @@ use Gacela\Console\Domain\AllAppModules\FacadeAncestry;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFinder;
 use Gacela\Console\Domain\CommandArguments\CommandArgumentsParser;
 use Gacela\Console\Domain\CommandArguments\CommandArgumentsParserInterface;
+use Gacela\Console\Domain\ConsoleException;
 use Gacela\Console\Domain\DtoGenerate\DtoClassBuilder;
 use Gacela\Console\Domain\DtoGenerate\GeneratedClassPath;
 use Gacela\Console\Domain\FileContent\FileContentGenerator;
@@ -132,7 +133,7 @@ final class ConsoleFactory extends AbstractFactory
             new StubLocator(
                 $this->stubsDir(),
                 [
-                    FilenameSanitizer::FACADE => $this->getTemplateByFilenameMap()[FilenameSanitizer::FACADE] ?? '',
+                    FilenameSanitizer::FACADE => $this->templateIn($this->getTemplateByFilenameMap(), FilenameSanitizer::FACADE),
                     FilenameSanitizer::FACTORY => $this->getConfig()->getMinimalFactoryMakerTemplate(),
                 ],
                 StubFiles::basic(),
@@ -179,11 +180,11 @@ final class ConsoleFactory extends AbstractFactory
         $contents = [];
 
         foreach (StubFiles::basic() as $filename => $stubFile) {
-            $contents[$stubFile] = $this->getTemplateByFilenameMap()[$filename] ?? '';
+            $contents[$stubFile] = $this->templateIn($this->getTemplateByFilenameMap(), $filename);
         }
 
         foreach (StubFiles::service() as $filename => $stubFile) {
-            $contents[$stubFile] = $this->getServiceTemplateByFilenameMap()[$filename] ?? '';
+            $contents[$stubFile] = $this->templateIn($this->getServiceTemplateByFilenameMap(), $filename);
         }
 
         return $contents;
@@ -538,6 +539,14 @@ final class ConsoleFactory extends AbstractFactory
     private function createFileContentIo(): FileContentIoInterface
     {
         return new FileContentIo();
+    }
+
+    /**
+     * @param array<string,string> $templates
+     */
+    private function templateIn(array $templates, string $filename): string
+    {
+        return $templates[$filename] ?? throw ConsoleException::templateNotProvided($filename);
     }
 
     /**

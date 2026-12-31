@@ -10,11 +10,14 @@ use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use PhpParser\PhpVersion;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_filter;
+use function array_values;
 use function class_exists;
 use function count;
 use function sprintf;
@@ -52,6 +55,16 @@ final class MigrateServiceMapCommand extends Command
         ConsoleSection::title($output, 'Migrate @method accessors to #[ServiceMap]');
 
         $results = $this->getFacade()->migrateServiceMaps($filter, $dryRun);
+        $leftAlone = array_values(array_filter($results, static fn (MigrationResult $result): bool => !$result->hasChanges()));
+        $results = array_values(array_filter($results, static fn (MigrationResult $result): bool => $result->hasChanges()));
+
+        $this->reportLeftAlone($leftAlone, $output);
+
+        if ($results === [] && $leftAlone !== []) {
+            $output->writeln('Nothing to migrate in the other files.');
+
+            return Command::SUCCESS;
+        }
 
         if ($results === []) {
             $output->writeln('<fg=green>✓ Nothing to migrate</>');
@@ -81,6 +94,23 @@ final class MigrateServiceMapCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param list<MigrationResult> $leftAlone
+     */
+    private function reportLeftAlone(array $leftAlone, OutputInterface $output): void
+    {
+        if ($leftAlone === []) {
+            return;
+        }
+
+        $output->writeln(sprintf('<comment>⚠ Not migrated, check by hand: %d file(s)</comment>', count($leftAlone)));
+        foreach ($leftAlone as $result) {
+            $output->writeln(sprintf('    %s: %s', $result->path, OutputFormatter::escape((string) $result->problem)));
+        }
+
+        $output->writeln('');
     }
 
     private function report(MigrationResult $result, OutputInterface $output): void

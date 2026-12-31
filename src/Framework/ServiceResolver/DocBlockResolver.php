@@ -36,6 +36,8 @@ final class DocBlockResolver
 
     private const string FALLBACK_DEPRECATION = "Gacela: %s::%s() was resolved from %s. This fallback is deprecated and will be removed in 3.0. Declare it with #[ServiceMap(method: '%s', className: \\%s::class)] instead.";
 
+    private const string DEFAULT_CONFIG_DEPRECATION = "Gacela: %s::getConfig() names no Config class, so an empty one is used. This is deprecated and will throw in 3.0. Name your class with #[ServiceMap(method: 'getConfig', className: YourConfig::class)].";
+
     /** @var array<string,string> [fileName => fileContent] */
     private static array $fileContentCache = [];
 
@@ -150,6 +152,18 @@ final class DocBlockResolver
         }
 
         $className = $this->searchClassOverDocBlock($reflectionClass, $method);
+
+        // The parser answers with a base class when the docblock names none.
+        if ($className === AbstractFactory::class) {
+            return $className;
+        }
+
+        if ($className === AbstractConfig::class) {
+            $this->triggerOnce($method, 'default', sprintf(self::DEFAULT_CONFIG_DEPRECATION, $this->callerClass));
+
+            return $className;
+        }
+
         if (class_exists($className)) {
             $this->triggerFallbackDeprecation($method, '@method docblock', $className);
 
@@ -180,15 +194,9 @@ final class DocBlockResolver
      */
     private function triggerFallbackDeprecation(string $method, string $strategy, string $className): void
     {
-        // Once per caller and method for the life of the process, or every cache
-        // reset would repeat the notice and slow down cold resolution.
-        if (isset(self::$warned[$this->callerClass][$method])) {
-            return;
-        }
-
-        self::$warned[$this->callerClass][$method] = $strategy;
-
-        trigger_error(
+        $this->triggerOnce(
+            $method,
+            $strategy,
             // The use-statement scan returns a leading `\` and the docblock branch
             // does not.
             sprintf(
@@ -199,8 +207,22 @@ final class DocBlockResolver
                 $method,
                 ltrim($className, '\\'),
             ),
-            E_USER_DEPRECATED,
         );
+    }
+
+    /**
+     * Once per caller and method for the life of the process, or every cache reset
+     * would repeat the notice.
+     */
+    private function triggerOnce(string $method, string $strategy, string $message): void
+    {
+        if (isset(self::$warned[$this->callerClass][$method])) {
+            return;
+        }
+
+        self::$warned[$this->callerClass][$method] = $strategy;
+
+        trigger_error($message, E_USER_DEPRECATED);
     }
 
     /**

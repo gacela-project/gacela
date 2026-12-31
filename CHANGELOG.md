@@ -10,6 +10,7 @@
 ### Fixed
 
 - `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`
+- `getFactory()` and `getConfig()` on a class whose docblock names no Factory or Config no longer warn about a `@method` tag that is not there. `getFactory()` is silent. `getConfig()` says that the class is missing and that 3.0 will throw
 - `migrate:service-map` names the files it left alone and why: one that cannot be read or parsed, declares two namespaces, or has its class or imports on a shared line. It said "Nothing to migrate"
 - `cache:warm` says when a Factory, Config or Provider could not be built, and why. The exit code does not change, because the class name is still cached
 - `debug:dependencies` says that a file cannot be read. It said that the file declares no class

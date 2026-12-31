@@ -18,7 +18,9 @@ $finder = Finder::create()
     // Finder misses root ignores when a linked worktree has a .git file.
     ->notName('/^(?:gacela-(?:class-names|custom-services|container-plans|merged-config).*|\.gacelagacela-.*)\.php$/D')
     ->notPath('~(?:^|/)(?:\.gacela|\.cache|\.gacela-cache-[^/]*|[^/]*\.cache|[^/]*cachegacela-[^/]*)(?:/|$)~')
-    ->ignoreVCSIgnored(true);
+    // It reads the .gitignore of the main checkout too, which ignores every worktree
+    // in .claude/worktrees: the check then passed there without reading a file.
+    ->ignoreVCSIgnored(!is_file(__DIR__ . '/.git'));
 
 return (new Config())
     ->setFinder($finder)

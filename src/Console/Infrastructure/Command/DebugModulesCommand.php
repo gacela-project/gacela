@@ -23,13 +23,8 @@ use Throwable;
 
 use function array_map;
 use function count;
-use function json_encode;
 use function sprintf;
 use function strlen;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * @method ConsoleFacade getFacade()
@@ -70,7 +65,7 @@ final class DebugModulesCommand extends Command
             // gets one on the run that failed too, rather than a line of prose
             // where it expected JSON.
             $output->writeln($asJson
-                ? $this->encode(['status' => 'error', 'error' => $throwable->getMessage()])
+                ? ConsoleJson::encode(['status' => 'error', 'error' => $throwable->getMessage()])
                 : sprintf('<error>Could not discover modules: %s</error>', $throwable->getMessage()));
 
             return Command::FAILURE;
@@ -83,7 +78,7 @@ final class DebugModulesCommand extends Command
         $inspected = $this->inspect($modules);
 
         if ($asJson) {
-            $output->writeln($this->encode($this->asDocument($inspected, $detail)));
+            $output->writeln(ConsoleJson::encode($this->asDocument($inspected, $detail)));
 
             return $check ? $this->checkExitCode($inspected['faults']) : Command::SUCCESS;
         }
@@ -194,18 +189,7 @@ final class DebugModulesCommand extends Command
                     'resolvable' => $inspection->resolvableCount(),
                     'unresolvable' => $inspection->unresolvableCount(),
                     'parameters' => array_map(
-                        static fn (ParameterInspection $parameter): array => [
-                            // The inspector stores the name with its `$`, which
-                            // is how both text reports print it. A document is
-                            // matched against reflection rather than read, so
-                            // it carries the name itself. `ltrim` stays right
-                            // if that sigil ever moves to the render site.
-                            'name' => ltrim($parameter->name, '$'),
-                            'type' => $parameter->renderedType,
-                            'status' => $parameter->status->value,
-                            'detail' => $parameter->detail,
-                            'resolvable' => $parameter->isResolvable(),
-                        ],
+                        static fn (ParameterInspection $parameter): array => $parameter->toArray(),
                         $parameters,
                     ),
                 ];
@@ -225,14 +209,6 @@ final class DebugModulesCommand extends Command
             ],
             'modules' => $modules,
         ];
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     */
-    private function encode(array $document): string
-    {
-        return json_encode($document, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
     /**

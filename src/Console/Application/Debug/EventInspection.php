@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Application\Debug;
 
+use Gacela\StaticAnalysis\ShortName;
+
 use function array_sum;
 use function count;
-use function strrpos;
-use function substr;
 
 /**
  * One event class, and what listens to it.
@@ -38,9 +38,7 @@ final class EventInspection
 
     public function shortName(): string
     {
-        $position = strrpos($this->className, '\\');
-
-        return $position === false ? $this->className : substr($this->className, $position + 1);
+        return ShortName::of($this->className);
     }
 
     public function specificListenerCount(): int

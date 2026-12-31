@@ -9,8 +9,7 @@ use Gacela\Framework\Bootstrap\ContainerConfigurationInterface;
 use Gacela\Framework\Bootstrap\SetupGacela;
 use Gacela\Framework\Bootstrap\SetupGacelaInterface;
 use Gacela\Framework\Config\GacelaFileConfig\GacelaConfigFileInterface;
-use Gacela\Framework\Dto\Schema\DtoType;
-use Gacela\Framework\Dto\Schema\MalformedDtoSchemaException;
+use Gacela\Framework\Dto\Schema\DtoSchema;
 
 use function array_merge;
 use function array_replace;
@@ -130,21 +129,7 @@ final class PropertyMerger
      */
     public function mergeDtoSchema(array $schema): void
     {
-        $merged = $this->setup->getDtoSchema();
-
-        foreach ($schema as $className => $properties) {
-            foreach ($properties as $property => $type) {
-                $existing = $merged[$className][$property] ?? null;
-
-                if ($existing instanceof DtoType && !$existing->isSameShapeAs($type)) {
-                    throw MalformedDtoSchemaException::conflictingRedeclaration($className, $property);
-                }
-
-                $merged[$className][$property] = $type;
-            }
-        }
-
-        $this->setup->setDtoSchema($merged);
+        $this->setup->setDtoSchema(DtoSchema::merge($this->setup->getDtoSchema(), $schema));
     }
 
     /**

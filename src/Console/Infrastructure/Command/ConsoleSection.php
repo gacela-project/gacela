@@ -162,6 +162,27 @@ final class ConsoleSection
         ));
     }
 
+    public static function unusablePathSegment(OutputInterface $output, string $path, string $segment): void
+    {
+        $output->writeln(sprintf(
+            '<error>"%s" cannot be part of a module path: "%s" is not a valid PHP name.</error>',
+            $path,
+            $segment,
+        ));
+        $output->writeln('Every segment becomes a namespace and a class name -- use <comment>UserProfile</comment>, not <comment>user-profile</comment>; separate segments with / or \\.');
+    }
+
+    public static function clashWithABaseClass(OutputInterface $output, string $path, string $baseClass): void
+    {
+        $output->writeln(sprintf(
+            '<error>"%s" cannot be a module: its %s would extend Gacela\'s %s.</error>',
+            $path,
+            $baseClass,
+            $baseClass,
+        ));
+        $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
+    }
+
     /**
      * Why a `make:*` run wrote nothing, in one place so both makers refuse in
      * the same words.

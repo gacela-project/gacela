@@ -24,13 +24,8 @@ use function array_map;
 use function class_exists;
 use function count;
 use function interface_exists;
-use function json_encode;
 use function ltrim;
 use function sprintf;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 final class DebugDependenciesCommand extends Command
 {
@@ -75,7 +70,7 @@ final class DebugDependenciesCommand extends Command
         $inspection = (new ConstructorInspector())->inspect($className);
 
         if ($asJson) {
-            $output->writeln($this->encode($this->asDocument(
+            $output->writeln(ConsoleJson::encode($this->asDocument(
                 $inspection,
                 $withTree ? (new DependencyTreeInspector())->inspect($className) : null,
             )));
@@ -118,7 +113,7 @@ final class DebugDependenciesCommand extends Command
      */
     private function writeError(OutputInterface $output, string $message, bool $asJson): void
     {
-        $output->writeln($asJson ? $this->encode(['error' => $message]) : sprintf('<error>%s</error>', $message));
+        $output->writeln($asJson ? ConsoleJson::encode(['error' => $message]) : sprintf('<error>%s</error>', $message));
     }
 
     /**
@@ -143,16 +138,7 @@ final class DebugDependenciesCommand extends Command
             'resolvable' => $inspection->resolvableCount(),
             'unresolvable' => $inspection->unresolvableCount(),
             'parameters' => array_map(
-                static fn (ParameterInspection $parameter): array => [
-                    // Without the `$` the text prints, matching
-                    // `debug:modules --json`: a document is matched against a
-                    // reflection parameter rather than read.
-                    'name' => ltrim($parameter->name, '$'),
-                    'type' => $parameter->renderedType,
-                    'status' => $parameter->status->value,
-                    'detail' => $parameter->detail,
-                    'resolvable' => $parameter->isResolvable(),
-                ],
+                static fn (ParameterInspection $parameter): array => $parameter->toArray(),
                 $inspection->parameters,
             ),
         ];
@@ -160,32 +146,10 @@ final class DebugDependenciesCommand extends Command
         if ($tree instanceof DependencyTreeInspection) {
             $document['containerAvailable'] = $tree->containerAvailable;
             $document['total'] = count($tree->nodes);
-            $document['tree'] = array_map($this->treeNode(...), $tree->tree);
+            $document['tree'] = array_map(static fn (DependencyTreeNode $node): array => $node->toArray(), $tree->tree);
         }
 
         return $document;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function treeNode(DependencyTreeNode $node): array
-    {
-        return [
-            'class' => $node->className,
-            'parameter' => $node->parameter,
-            'status' => $node->status->value,
-            'repeated' => $node->repeated,
-            'children' => array_map($this->treeNode(...), $node->children),
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     */
-    private function encode(array $document): string
-    {
-        return json_encode($document, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
     private function renderTree(OutputInterface $output, DependencyTreeInspection $inspection): void

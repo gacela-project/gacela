@@ -71,11 +71,7 @@ final class DeclaredModuleDependencyAnalyser implements ClassAnalyserInterface
         }
 
         $currentClass = $class->name();
-        if ($this->boundary->isShared($currentClass)) {
-            return [];
-        }
-
-        $currentModule = $this->boundary->moduleOf($currentClass);
+        $currentModule = $this->boundary->judgedModuleOf($currentClass);
         if ($currentModule === null) {
             return [];
         }

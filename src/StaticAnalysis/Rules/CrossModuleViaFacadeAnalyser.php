@@ -58,11 +58,7 @@ final class CrossModuleViaFacadeAnalyser implements ClassAnalyserInterface
     public function analyse(ClassLike $node, AnalysedClassInterface $class): array
     {
         $currentClass = $class->name();
-        if ($this->boundary->isShared($currentClass)) {
-            return [];
-        }
-
-        $currentModule = $this->boundary->moduleOf($currentClass);
+        $currentModule = $this->boundary->judgedModuleOf($currentClass);
         if ($currentModule === null) {
             return [];
         }

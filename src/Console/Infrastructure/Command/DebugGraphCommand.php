@@ -185,7 +185,7 @@ final class DebugGraphCommand extends Command
         $asked = ModuleNeighbourhood::of($filter, $modules);
         if ($filter !== '' && $asked->isEmpty()) {
             if ($format === 'json') {
-                $output->writeln(json_encode(['error' => sprintf('No modules match filter "%s"', $filter)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+                $output->writeln(ConsoleJson::encode(['error' => sprintf('No modules match filter "%s"', $filter)]));
             } else {
                 $this->writeNoModulesFound($filter, $modules, $output);
             }
@@ -379,12 +379,12 @@ final class DebugGraphCommand extends Command
             ];
         }
 
-        return json_encode([
+        return ConsoleJson::encode([
             'undeclaredCycles' => $cycleResult->undeclaredCycles,
             'staleAllowedCycles' => $cycleResult->staleAllowances,
             'forbiddenDependencies' => $forbidden,
             'unknownRuleNamespaces' => $ruleResult->unknownNamespaces,
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        ]);
     }
 
     /**

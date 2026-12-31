@@ -6,14 +6,12 @@ namespace Gacela\Console\Application\Doctor\Check;
 
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Application\Doctor\ProviderServices;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
-use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\Container\Container;
-use Throwable;
 
 use function array_flip;
-use function is_subclass_of;
 use function sprintf;
 
 /**
@@ -62,7 +60,12 @@ final class TaggedServiceTargetCheck implements HealthCheck
         $provided = array_flip($this->appContainerServiceIds);
 
         foreach ($this->modules as $module) {
-            foreach ($this->providedIds($module, $warnings) as $id) {
+            $providerClass = $module->providerClass();
+            if ($providerClass === null) {
+                continue;
+            }
+
+            foreach (ProviderServices::registeredBy($providerClass, $warnings) as $id) {
                 $provided[$id] = true;
             }
         }
@@ -96,35 +99,5 @@ final class TaggedServiceTargetCheck implements HealthCheck
         }
 
         return CheckResult::ok($this->name(), sprintf('%d tagged id(s) answered', $tagged));
-    }
-
-    /**
-     * What one module's Provider stores, read off a throwaway scope. A
-     * Provider that cannot run outside its deployment is reported instead of
-     * crashing the diagnosis of every other one.
-     *
-     * @param list<string> $warnings
-     *
-     * @return list<string>
-     */
-    private function providedIds(AppModule $module, array &$warnings): array
-    {
-        $providerClass = $module->providerClass();
-        if ($providerClass === null || !is_subclass_of($providerClass, AbstractProvider::class)) {
-            return [];
-        }
-
-        try {
-            $provider = new $providerClass();
-
-            $container = new Container();
-            $provider->register($container);
-
-            return $container->getRegisteredServices();
-        } catch (Throwable $throwable) {
-            $warnings[] = sprintf('%s failed to run: %s', $providerClass, $throwable->getMessage());
-
-            return [];
-        }
     }
 }

@@ -7,6 +7,7 @@ namespace Gacela\Console\Domain\ProjectEvents;
 use Gacela\Console\Domain\AllAppModules\DeclaredNamespace;
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
+use Gacela\Console\Domain\ClassLoading\ScannedFile;
 use Gacela\Framework\Event\GacelaEventInterface;
 use OuterIterator;
 use SplFileInfo;
@@ -18,10 +19,6 @@ use function sort;
 use function str_contains;
 use function str_ends_with;
 use function str_starts_with;
-use function strpos;
-use function substr;
-
-use const DIRECTORY_SEPARATOR;
 
 /**
  * The events an application declares, as opposed to the ones Gacela ships.
@@ -116,14 +113,8 @@ final class ProjectEventFinder
      */
     private function eventClassIn(SplFileInfo $fileInfo): ?string
     {
-        $realPath = $fileInfo->getRealPath();
-
-        if ($realPath === false
-            || !$fileInfo->isFile()
-            || $fileInfo->getExtension() !== 'php'
-            || str_starts_with($fileInfo->getFilename(), '.')
-            || str_contains($realPath, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
-        ) {
+        $realPath = ScannedFile::pathOf($fileInfo);
+        if ($realPath === null) {
             return null;
         }
 
@@ -144,7 +135,7 @@ final class ProjectEventFinder
         }
 
         /** @var class-string $class */
-        $class = $namespace . '\\' . $this->classNameOf($fileInfo);
+        $class = $namespace . '\\' . ScannedFile::classNameOf($fileInfo);
 
         if (ClassLoadFailures::reasonFor($class) !== null || !ScannedClass::canBeLoaded($class, $realPath)) {
             return null;
@@ -200,13 +191,5 @@ final class ProjectEventFinder
     private function namespaceOf(string $fileContent): string
     {
         return DeclaredNamespace::of($fileContent);
-    }
-
-    private function classNameOf(SplFileInfo $fileInfo): string
-    {
-        $filename = $fileInfo->getFilename();
-        $dotPosition = strpos($filename, '.');
-
-        return $dotPosition !== false ? substr($filename, 0, $dotPosition) : $filename;
     }
 }

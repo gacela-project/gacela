@@ -22,6 +22,14 @@ final class LoadedClass
         }
     }
 
+    /**
+     * Enums answer to `class_exists()`, an interface does not. The catch is for
+     * what autoloading runs: a rule must not die on somebody's include.
+     *
+     * @phpstan-assert-if-true class-string $class
+     *
+     * @psalm-assert-if-true class-string $class
+     */
     public static function exists(string $class): bool
     {
         try {

@@ -203,7 +203,6 @@
                 "Gacela\\Framework\\Cache\\FileCache::normalizeDirectory",
                 "Gacela\\Console\\Domain\\AllAppModules\\AllAppModulesFinder::findFacadeClass",
                 "Gacela\\Console\\Domain\\AllAppModules\\AllAppModulesFinder::getNamespace",
-                "Gacela\\Console\\Domain\\AllAppModules\\AllAppModulesFinder::buildClassName",
                 "Gacela\\Console\\Domain\\AllAppModules\\AppModuleCreator::fullModuleName",
                 "Gacela\\Console\\Domain\\ModuleGraph\\ModuleCycleDetector::stronglyConnectedComponents",
             ],

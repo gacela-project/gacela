@@ -26,12 +26,7 @@ use function file_exists;
 use function implode;
 use function is_callable;
 use function is_string;
-use function json_encode;
 use function sprintf;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 final class ValidateConfigCommand extends Command
 {
@@ -66,10 +61,7 @@ final class ValidateConfigCommand extends Command
         $report = $this->buildReport();
 
         if ($format === 'json') {
-            $output->writeln(json_encode(
-                $report->toArray(),
-                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-            ));
+            $output->writeln(ConsoleJson::encode($report->toArray()));
         } else {
             $this->renderText($output, $report);
         }

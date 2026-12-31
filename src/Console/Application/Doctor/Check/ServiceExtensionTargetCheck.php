@@ -6,14 +6,12 @@ namespace Gacela\Console\Application\Doctor\Check;
 
 use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
+use Gacela\Console\Application\Doctor\ProviderServices;
 use Gacela\Console\Domain\AllAppModules\AppModule;
-use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\Container\Container;
-use Throwable;
 
 use function array_flip;
 use function count;
-use function is_subclass_of;
 use function sprintf;
 
 /**
@@ -77,7 +75,7 @@ final class ServiceExtensionTargetCheck implements HealthCheck
                 continue;
             }
 
-            foreach ($this->registeredBy($providerClass, $warnings) as $id) {
+            foreach (ProviderServices::registeredBy($providerClass, $warnings) as $id) {
                 if (isset($extended[$id], $appLevel[$id])) {
                     $warnings[] = sprintf(
                         "'%s' is extended and registered at application level, so %s's own registration is never extended -- that module gets the unextended service",
@@ -108,7 +106,7 @@ final class ServiceExtensionTargetCheck implements HealthCheck
 
         $scopedCount = 0;
         foreach ($this->providerScopedIds as $providerClass => $ids) {
-            $registered = array_flip($this->registeredBy($providerClass, $warnings));
+            $registered = array_flip(ProviderServices::registeredBy($providerClass, $warnings));
 
             foreach ($ids as $id) {
                 ++$scopedCount;
@@ -137,39 +135,5 @@ final class ServiceExtensionTargetCheck implements HealthCheck
             $this->name(),
             sprintf('%d extension id(s) matched', count($this->extensionIds) + $scopedCount),
         );
-    }
-
-    /**
-     * What one Provider stores, read off a throwaway scope. A Provider that
-     * cannot run outside its deployment is reported instead of crashing the
-     * diagnosis of every other one.
-     *
-     * Named directly by `extendProviderService()`, so the miss is sharper than
-     * the app-wide one: not "nobody set this" but "the Provider you named does
-     * not". A slot holding a class that is not a Provider is skipped rather
-     * than instantiated and run.
-     *
-     * @param list<string> $warnings
-     *
-     * @return list<string>
-     */
-    private function registeredBy(string $providerClass, array &$warnings): array
-    {
-        if (!is_subclass_of($providerClass, AbstractProvider::class)) {
-            return [];
-        }
-
-        try {
-            $provider = new $providerClass();
-
-            $container = new Container();
-            $provider->register($container);
-
-            return $container->getRegisteredServices();
-        } catch (Throwable $throwable) {
-            $warnings[] = sprintf('%s failed to run: %s', $providerClass, $throwable->getMessage());
-
-            return [];
-        }
     }
 }

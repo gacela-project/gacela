@@ -95,6 +95,15 @@ final class ModuleBoundary
     }
 
     /**
+     * The module a class is checked as, or null when it is not checked: it is
+     * outside every module, or in a shared namespace.
+     */
+    public function judgedModuleOf(string $class): ?string
+    {
+        return $this->isShared($class) ? null : $this->moduleOf($class);
+    }
+
+    /**
      * Whether the owning module publishes this class -- by attribute, or by
      * putting it in one of the sub-namespaces it publishes by convention.
      *

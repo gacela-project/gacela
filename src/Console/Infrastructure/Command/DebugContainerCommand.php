@@ -23,12 +23,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function array_map;
 use function class_exists;
 use function count;
-use function json_encode;
 use function sprintf;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * @method ConsoleFacade getFacade()
@@ -66,7 +61,7 @@ final class DebugContainerCommand extends Command
             // A document either way, so a consumer piping this into a parser
             // gets one on the run that refused too.
             $output->writeln($asJson
-                ? $this->encode(['error' => 'the --tree option requires a class name argument'])
+                ? ConsoleJson::encode(['error' => 'the --tree option requires a class name argument'])
                 : '<error>The --tree option requires a class name argument</error>');
 
             return Command::FAILURE;
@@ -87,7 +82,7 @@ final class DebugContainerCommand extends Command
 
         $stats = $this->getFacade()->getContainerStats();
 
-        $output->writeln($this->encode([
+        $output->writeln(ConsoleJson::encode([
             'stats' => [
                 'registeredServices' => $stats->registeredServices,
                 'frozenServices' => $stats->frozenServices,
@@ -155,48 +150,24 @@ final class DebugContainerCommand extends Command
         }
 
         if (!class_exists($className)) {
-            $output->writeln($this->encode(['error' => sprintf('class "%s" does not exist', $className)]));
+            $output->writeln(ConsoleJson::encode(['error' => sprintf('class "%s" does not exist', $className)]));
 
             return Command::FAILURE;
         }
 
         $inspection = (new DependencyTreeInspector())->inspect($className);
 
-        $output->writeln($this->encode([
+        $output->writeln(ConsoleJson::encode([
             'class' => $inspection->className,
             // A container that was never bootstrapped is a different answer
             // from a class with no dependencies, and the text report says so.
             'containerAvailable' => $inspection->containerAvailable,
             'fullyProvided' => $inspection->isFullyProvided(),
             'total' => count($inspection->nodes),
-            'tree' => array_map($this->treeNode(...), $inspection->tree),
+            'tree' => array_map(static fn (DependencyTreeNode $node): array => $node->toArray(), $inspection->tree),
         ]));
 
         return Command::SUCCESS;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function treeNode(DependencyTreeNode $node): array
-    {
-        return [
-            'class' => $node->className,
-            'parameter' => $node->parameter,
-            'status' => $node->status->value,
-            // The graph was cut here rather than recursed into, so an empty
-            // `children` on a repeated node means "already drawn above".
-            'repeated' => $node->repeated,
-            'children' => array_map($this->treeNode(...), $node->children),
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     */
-    private function encode(array $document): string
-    {
-        return json_encode($document, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
     private function displayStats(OutputInterface $output): int

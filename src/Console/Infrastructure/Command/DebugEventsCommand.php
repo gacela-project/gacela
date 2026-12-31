@@ -15,6 +15,7 @@ use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 use Gacela\Framework\Plugins\Membership\ListenerMember;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
+use Gacela\StaticAnalysis\ShortName;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -24,19 +25,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function array_keys;
 use function array_map;
 use function count;
-use function json_encode;
 use function max;
 use function rtrim;
 use function sprintf;
 use function str_contains;
 use function str_repeat;
 use function strlen;
-use function strrpos;
-use function substr;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * Every event Gacela can dispatch, which of them anything listens to, and which
@@ -95,7 +89,7 @@ final class DebugEventsCommand extends Command
         $shown = $this->applyFilters($inspections, $filter, $listenedOnly);
 
         if ($asJson) {
-            $output->writeln($this->encode($this->asDocument($inspections, $shown)));
+            $output->writeln(ConsoleJson::encode($this->asDocument($inspections, $shown)));
 
             return Command::SUCCESS;
         }
@@ -177,14 +171,6 @@ final class DebugEventsCommand extends Command
                 $shown,
             ),
         ];
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     */
-    private function encode(array $document): string
-    {
-        return json_encode($document, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -284,11 +270,11 @@ final class DebugEventsCommand extends Command
         $note = sprintf('  %d listener%s', $count, $count === 1 ? '' : 's');
 
         foreach (array_keys($inspection->matchedTargets) as $target) {
-            $note .= sprintf(' <fg=cyan>via %s</>', $this->shortNameOf($target));
+            $note .= sprintf(' <fg=cyan>via %s</>', ShortName::of($target));
         }
 
         foreach ($inspection->attributeListeners as $listener) {
-            $note .= sprintf(' <fg=cyan>via #[AsListener] %s</>', $this->shortNameOf($listener));
+            $note .= sprintf(' <fg=cyan>via #[AsListener] %s</>', ShortName::of($listener));
         }
 
         if ($inspection->genericListenerCount > 0) {
@@ -337,7 +323,7 @@ final class DebugEventsCommand extends Command
             // which this command cannot see into.
             $output->writeln(sprintf(
                 '<comment>setEventDispatcher(%s) is in effect, so every event above also reaches it.</comment>',
-                $this->shortNameOf($customDispatcher),
+                ShortName::of($customDispatcher),
             ));
         }
 
@@ -424,13 +410,6 @@ final class DebugEventsCommand extends Command
         }
 
         return $width;
-    }
-
-    private function shortNameOf(string $className): string
-    {
-        $position = strrpos($className, '\\');
-
-        return $position === false ? $className : substr($className, $position + 1);
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Gacela\Console\Domain\AllAppModules;
 
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
+use Gacela\Console\Domain\ClassLoading\ScannedFile;
 use Gacela\Framework\AbstractFacade;
 use OuterIterator;
 use ParseError;
@@ -71,18 +72,12 @@ final class UndiscoveredFacadeFinder
 
     private function inspect(SplFileInfo $fileInfo): ?UndiscoveredFacadeFile
     {
-        $realPath = $fileInfo->getRealPath();
-
-        if ($realPath === false
-            || !$fileInfo->isFile()
-            || $fileInfo->getExtension() !== 'php'
-            || str_starts_with($fileInfo->getFilename(), '.')
-            || str_contains($realPath, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
-        ) {
+        $realPath = ScannedFile::pathOf($fileInfo);
+        if ($realPath === null) {
             return null;
         }
 
-        $className = $this->classNameOf($fileInfo);
+        $className = ScannedFile::classNameOf($fileInfo);
         if ($className === '' || !$this->looksLikeModuleFacade($className, $realPath)) {
             return null;
         }
@@ -224,14 +219,6 @@ final class UndiscoveredFacadeFinder
         }
 
         return false;
-    }
-
-    private function classNameOf(SplFileInfo $fileInfo): string
-    {
-        $filename = $fileInfo->getFilename();
-        $dotPos = strpos($filename, '.');
-
-        return $dotPos !== false ? substr($filename, 0, $dotPos) : $filename;
     }
 
     private function namespaceOf(string $realPath): string

@@ -9,6 +9,7 @@ use Gacela\Console\Domain\FileContent\PhpValue;
 use Gacela\Framework\Attribute\PublicApi;
 use Gacela\Framework\Dto\MissingDtoPropertyException;
 use Gacela\Framework\Dto\Schema\DtoType;
+use Gacela\StaticAnalysis\ShortName;
 
 use function implode;
 use function sprintf;
@@ -44,7 +45,7 @@ final class DtoClassBuilder
     public function build(string $className, array $properties): string
     {
         $namespace = $this->namespaceOf($className);
-        $shortName = $this->shortNameOf($className);
+        $shortName = ShortName::of($className);
 
         $parts = [
             '<?php',
@@ -59,7 +60,7 @@ final class DtoClassBuilder
         }
 
         foreach ([PublicApi::class, MissingDtoPropertyException::class] as $import) {
-            if ($this->referenceTo($import, $shortName) === $this->shortNameOf($import)) {
+            if ($this->referenceTo($import, $shortName) === ShortName::of($import)) {
                 $parts[] = 'use ' . $import . ';';
             }
         }
@@ -228,7 +229,7 @@ final class DtoClassBuilder
      */
     private function referenceTo(string $className, string $shapeShortName): string
     {
-        $shortName = $this->shortNameOf($className);
+        $shortName = ShortName::of($className);
 
         return strcasecmp($shortName, $shapeShortName) === 0 ? '\\' . $className : $shortName;
     }
@@ -238,13 +239,6 @@ final class DtoClassBuilder
         $position = strrpos($className, '\\');
 
         return $position === false ? '' : substr($className, 0, $position);
-    }
-
-    private function shortNameOf(string $className): string
-    {
-        $position = strrpos($className, '\\');
-
-        return $position === false ? $className : substr($className, $position + 1);
     }
 
     // A description is free text: a closing comment marker in it would end

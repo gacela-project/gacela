@@ -29,11 +29,11 @@ final class ServiceMapMigrationRunner
     }
 
     /**
-     * @return list<MigrationResult> only the files that would change
+     * @return list<MigrationResult> the files that would change, and those left alone with a problem
      */
     public function run(string $filter, bool $dryRun): array
     {
-        $changed = [];
+        $results = [];
 
         /** @var SplFileInfo $fileInfo */
         foreach ($this->fileIterator as $fileInfo) {
@@ -46,13 +46,18 @@ final class ServiceMapMigrationRunner
                 continue;
             }
 
-            $code = file_get_contents($path);
+            $code = @file_get_contents($path);
             if ($code === false) {
+                $results[] = MigrationResult::leftAlone($path, '', 'it cannot be read');
                 continue;
             }
 
             $result = $this->migrator->migrate($path, $code);
             if (!$result->hasChanges()) {
+                if ($result->problem !== null) {
+                    $results[] = $result;
+                }
+
                 continue;
             }
 
@@ -60,9 +65,9 @@ final class ServiceMapMigrationRunner
                 $this->fileContentIo->filePutContents($path, $result->migratedCode);
             }
 
-            $changed[] = $result;
+            $results[] = $result;
         }
 
-        return $changed;
+        return $results;
     }
 }

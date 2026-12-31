@@ -87,6 +87,40 @@ final class MigrateServiceMapCommandTest extends TestCase
         self::assertSame($source, file_get_contents($dependency));
     }
 
+    public function test_a_file_that_cannot_be_parsed_is_named_beside_the_migrated_one(): void
+    {
+        $this->writeUnmigratedClass();
+        $broken = $this->appRoot . DIRECTORY_SEPARATOR . 'Broken.php';
+        file_put_contents($broken, "<?php\n/** @method WalletFacade getFacade() */\nfinal class Broken {");
+
+        $display = $this->execute()->getDisplay();
+
+        self::assertStringContainsString('Not migrated, check by hand: 1 file(s)', $display);
+        self::assertStringContainsString('Broken.php: it cannot be parsed: Syntax error', $display);
+        self::assertStringContainsString('Declared 1 accessor(s) in 1 file(s)', $display);
+    }
+
+    public function test_it_does_not_say_nothing_to_migrate_when_a_file_was_left_alone(): void
+    {
+        file_put_contents(
+            $this->appRoot . DIRECTORY_SEPARATOR . 'Broken.php',
+            "<?php\n/** @method WalletFacade getFacade() */\nfinal class Broken {",
+        );
+
+        $tester = $this->execute();
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringNotContainsString('✓ Nothing to migrate', $tester->getDisplay());
+        self::assertStringContainsString('Nothing to migrate in the other files.', $tester->getDisplay());
+    }
+
+    public function test_a_broken_file_without_an_accessor_is_not_mentioned(): void
+    {
+        file_put_contents($this->appRoot . DIRECTORY_SEPARATOR . 'Broken.php', "<?php\nfinal class Broken {");
+
+        self::assertStringContainsString('✓ Nothing to migrate', $this->execute()->getDisplay());
+    }
+
     public function test_a_dry_run_reports_and_writes_nothing(): void
     {
         $file = $this->writeUnmigratedClass();

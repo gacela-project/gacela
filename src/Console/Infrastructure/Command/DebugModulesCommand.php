@@ -13,7 +13,6 @@ use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use ReflectionClass;
-use ReflectionException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -330,11 +329,7 @@ final class DebugModulesCommand extends Command
      */
     private function facadeFilename(string $className): ?string
     {
-        try {
-            $file = (new ReflectionClass($className))->getFileName();
-        } catch (ReflectionException) {
-            return null;
-        }
+        $file = (new ReflectionClass($className))->getFileName();
 
         return $file === false ? null : $file;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Testing;
 
 use RuntimeException;
+use Throwable;
 
 use function sprintf;
 
@@ -22,9 +23,9 @@ final class ModuleAssertionException extends RuntimeException
         return new self(sprintf('Cannot read the %s: "%s".', $label, $path));
     }
 
-    public static function invalidJson(string $path, string $label, string $reason): self
+    public static function invalidJson(string $path, string $label, string $reason, ?Throwable $previous = null): self
     {
-        return new self(sprintf('The %s "%s" is not valid JSON: %s', $label, $path, $reason));
+        return new self(sprintf('The %s "%s" is not valid JSON: %s', $label, $path, $reason), previous: $previous);
     }
 
     public static function notAListOfEntries(string $path, string $label): self

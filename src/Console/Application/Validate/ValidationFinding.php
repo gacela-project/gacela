@@ -20,9 +20,8 @@ use function trim;
  *
  * `symbol` and `style` live here rather than being derived from `status`
  * because the console output they reproduce is not uniform: a note has no
- * symbol, an informational line is neither a pass nor a problem, and the
- * catch-all binding error prints without a cross. Deriving them would have
- * meant changing lines this refactor exists to leave alone.
+ * symbol, and an informational line is neither a pass nor a problem. Deriving
+ * them would have meant changing lines this refactor exists to leave alone.
  */
 final class ValidationFinding
 {
@@ -76,16 +75,6 @@ final class ValidationFinding
     public static function note(string $label): self
     {
         return new self(CheckStatus::Ok, $label, '', [], '', 'fg=cyan');
-    }
-
-    /**
-     * A failure that stopped a validator rather than one it found, which is why
-     * it prints without a cross: it is not a verdict on a binding. The whole
-     * sentence is the label, so the line is coloured whole as it always was.
-     */
-    public static function failure(string $message): self
-    {
-        return new self(CheckStatus::Error, $message, '', [], '', 'error');
     }
 
     /**

@@ -168,33 +168,25 @@ final class ValidateConfigCommand extends Command
 
     private function validateBindings(Container $container): ValidationSection
     {
+        $bindings = $container->getBindings();
+
+        if ($bindings === []) {
+            return new ValidationSection(self::BINDINGS, 'Checking bindings...', '', [
+                ValidationFinding::note('No bindings configured'),
+            ]);
+        }
+
+        $summary = sprintf(
+            'Found %d binding%s',
+            count($bindings),
+            count($bindings) === 1 ? '' : 's',
+        );
+
         $findings = [];
-        $summary = '';
-
-        try {
-            $bindings = $container->getBindings();
-
-            if ($bindings === []) {
-                return new ValidationSection(self::BINDINGS, 'Checking bindings...', '', [
-                    ValidationFinding::note('No bindings configured'),
-                ]);
-            }
-
-            $summary = sprintf(
-                'Found %d binding%s',
-                count($bindings),
-                count($bindings) === 1 ? '' : 's',
-            );
-
-            $inspector = new BindingInspector();
-            foreach ($bindings as $id => $value) {
-                $key = Container::idOfKey($id);
-                $findings[] = $inspector->inspect($key, $value);
-            }
-        } catch (Throwable $throwable) {
-            $findings[] = ValidationFinding::failure(
-                sprintf('Error validating bindings: %s', $throwable->getMessage()),
-            );
+        $inspector = new BindingInspector();
+        foreach ($bindings as $id => $value) {
+            $key = Container::idOfKey($id);
+            $findings[] = $inspector->inspect($key, $value);
         }
 
         return new ValidationSection(self::BINDINGS, 'Checking bindings...', $summary, $findings);

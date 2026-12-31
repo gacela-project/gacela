@@ -73,9 +73,8 @@ final class ServiceMapMigrator
         try {
             $ast = $this->parser->parse($phpCode);
         } catch (Throwable) {
-            // A file this cannot parse is a file it must not rewrite. The run
-            // reports it as untouched rather than failing: one unparsable file
-            // in a tree is not a reason to abandon the rest.
+            // A file this cannot parse is a file it must not rewrite, and no
+            // reason to abandon the rest of the tree.
             return MigrationResult::unchanged($path, $phpCode);
         }
 

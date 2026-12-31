@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2f7d62b7aa8bd42b5cbdb25a3c0bb67e",
+    "content-hash": "aa59a78b40889c2650f934b4ed7fcd0d",
     "packages": [
         {
             "name": "gacela-project/container",

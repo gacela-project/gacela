@@ -457,6 +457,11 @@ If you were relying on one of those to stand in for a real kind, `addResolvableT
 
 ---
 
+## Deprecated in 2.12, removed in 3.0
+
+- **`Container::getStats()`**: use `stats()`, which returns the same counters as a typed `ContainerStats`.
+- **`FileCache` entries written by 2.8.0 or older**: 3.0 will not read or clear files whose name does not start with `gacela-fc-`. Call `clear()` on each `FileCache` directory once before you upgrade to 3.0, or let the entries expire. An entry stored without a TTL never expires.
+
 ## Deprecated in 2.0, removed in 3.0
 
 Not blocking this upgrade, but the notices start now.

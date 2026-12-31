@@ -6,48 +6,37 @@ namespace Gacela\Framework\ClassResolver\DocBlockService;
 
 use RuntimeException;
 
+use function sprintf;
+use function strrpos;
+use function substr;
+
 final class MissingClassDefinitionException extends RuntimeException
 {
     public static function missingDefinition(string $className, string $method, string $found): self
     {
-        $suggestions = self::getSuggestions($method);
+        $detail = $found === '' ? '' : sprintf(' (Found: `%s`)', $found);
+        $shortName = self::shortNameOf($className);
 
         return new self("
-Missing the concrete return type for the method `{$method}()` (Found: `{$found}`).
+Missing the concrete return type for the method `{$method}()`{$detail}.
 
 Class: `{$className}`
 
-Possible solutions:
-{$suggestions}
-
-Learn more: https://gacela-project.com/docs/service-resolution
-");
-    }
-
-    private static function getSuggestions(string $method): string
-    {
-        $suggestions = [];
-
-        $suggestions[] = "1. Declare it with the #[ServiceMap] attribute (recommended):
+Declare what it returns with the #[ServiceMap] attribute:
 
    use Gacela\Framework\ServiceResolver\ServiceMap;
 
-   #[ServiceMap(method: '{$method}', className: YourClass::class)]
-   final class YourClass
-   {
-       use ServiceResolverAwareTrait;
-   }";
+   #[ServiceMap(method: '{$method}', className: TheReturnedClass::class)]
+   final class {$shortName}
 
-        $suggestions[] = "2. Add a @method DocBlock (deprecated, removed in 3.0):
+Learn more: https://gacela-project.com/docs/service-map
+");
+    }
 
-   /**
-    * @method YourClass {$method}()
-    */
-   final class YourClass
-   {
-       use ServiceResolverAwareTrait;
-   }";
+    private static function shortNameOf(string $className): string
+    {
+        $position = strrpos($className, '\\');
 
-        return implode("\n\n", $suggestions);
+        return $position === false ? $className : substr($className, $position + 1);
     }
 }

@@ -12,6 +12,7 @@ use Gacela\Framework\Gacela;
 use GacelaTest\Integration\Console\Testing\ModuleBoundaryFixture\Alpha\AlphaFacade;
 use GacelaTest\Integration\Console\Testing\ModuleBoundaryFixture\Beta\BetaFacade;
 use GacelaTest\Integration\Console\Testing\ModuleBoundaryFixture\Gamma\GammaFacade;
+use JsonException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -240,6 +241,16 @@ final class ModuleAssertionsTest extends TestCase
         $this->expectExceptionMessage($missing);
 
         self::assertNoModuleCycles($missing);
+    }
+
+    public function test_an_allowed_cycles_file_that_is_not_json_keeps_the_parser_error(): void
+    {
+        try {
+            self::assertNoModuleCycles(__FILE__);
+            self::fail('A php file was read as allowed cycles.');
+        } catch (ModuleAssertionException $moduleAssertionException) {
+            self::assertInstanceOf(JsonException::class, $moduleAssertionException->getPrevious());
+        }
     }
 
     private function fixtureFile(string $name): string

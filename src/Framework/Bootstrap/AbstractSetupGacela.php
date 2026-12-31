@@ -8,10 +8,10 @@ use Gacela\Framework\ClassResolver\Cache\GacelaFileCache;
 use Gacela\Framework\Config\GacelaConfigBuilder\AppConfigBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\BindingsBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
-use Gacela\Framework\Config\Schema\ConfigType;
 
 /**
  * @psalm-import-type ExternalServicesMap from BuilderConfigurationInterface
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
  */
 abstract class AbstractSetupGacela implements SetupGacelaInterface
 {
@@ -167,7 +167,7 @@ abstract class AbstractSetupGacela implements SetupGacelaInterface
      * Declaring no schema is the default: nothing is checked until a project
      * says what its configuration is supposed to contain.
      *
-     * @return array<array-key, ConfigType>
+     * @return ConfigTypesMap
      */
     public function getConfigSchema(): array
     {

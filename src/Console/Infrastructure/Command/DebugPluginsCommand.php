@@ -14,11 +14,6 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_values;
-use function json_encode;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * Who joins each plugin stack and tag, and who listens by `#[AsListener]`,
@@ -40,7 +35,7 @@ final class DebugPluginsCommand extends Command
         $report = MembershipReport::of($setup->getPluginStacks(), $setup->getTags(), Container::attributeMembers(persist: false));
 
         if ($input->getOption('json') === true) {
-            $output->writeln(json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            $output->writeln(ConsoleJson::encode($report));
 
             return self::SUCCESS;
         }

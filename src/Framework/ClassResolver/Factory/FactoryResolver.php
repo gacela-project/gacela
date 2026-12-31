@@ -9,12 +9,13 @@ use Gacela\Framework\AbstractFactory;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
 use Gacela\Framework\ClassResolver\ClassInfo;
 use Gacela\Framework\ClassResolver\MissingPillarMethodException;
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 
 use function sprintf;
 
 final class FactoryResolver extends AbstractClassResolver
 {
-    public const TYPE = 'Factory';
+    public const TYPE = ResolvableTypes::FACTORY;
 
     /** @var object|class-string|null */
     private object|string|null $caller = null;

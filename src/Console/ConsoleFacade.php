@@ -9,6 +9,7 @@ use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFile;
 use Gacela\Console\Domain\CommandArguments\CommandArguments;
 use Gacela\Console\Domain\DtoGenerate\DtoGenerateResult;
+use Gacela\Console\Domain\FileContent\FileContentGeneratorInterface;
 use Gacela\Console\Domain\FileContent\StubPublishResult;
 use Gacela\Console\Domain\IdeMeta\IdeMetadataResult;
 use Gacela\Console\Domain\ModuleGraph\GraphDiffResult;
@@ -20,6 +21,9 @@ use Gacela\StaticAnalysis\ModuleRules\ModuleRuleSet;
 
 /**
  * @extends AbstractFacade<ConsoleFactory>
+ *
+ * @psalm-import-type ScaffoldFile from FileContentGeneratorInterface
+ * @psalm-import-type PlannedFile from FileContentGeneratorInterface
  */
 final class ConsoleFacade extends AbstractFacade
 {
@@ -55,7 +59,7 @@ final class ConsoleFacade extends AbstractFacade
      * makes no difference here, and asking would be a distinction nothing
      * could observe.
      *
-     * @param list<array{string, string}> $files [filename, subDirectory] pairs
+     * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
      * @return list<string>
      */
@@ -76,9 +80,9 @@ final class ConsoleFacade extends AbstractFacade
      * uses -- a preview that could disagree with the run it previews would be
      * worse than none.
      *
-     * @param list<array{string, string}> $files [filename, subDirectory] pairs
+     * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
-     * @return list<array{path: string, exists: bool}>
+     * @return list<PlannedFile>
      */
     public function plannedGeneratedFiles(
         CommandArguments $commandArguments,

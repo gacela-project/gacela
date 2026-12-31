@@ -308,7 +308,7 @@ trait ModuleAssertions
             /** @var mixed $decoded */
             $decoded = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $jsonException) {
-            throw ModuleAssertionException::invalidJson($path, 'allowed cycles', $jsonException->getMessage());
+            throw ModuleAssertionException::invalidJson($path, 'allowed cycles', $jsonException->getMessage(), $jsonException);
         }
 
         if (!is_array($decoded)) {

@@ -79,15 +79,12 @@ return static function (RectorConfig $rectorConfig): void {
         // on values whose type is genuinely unknown at the call site.
         RemoveUselessVarTagRector::class => [
             __DIR__ . '/src/Console/Application/Debug/ConstructorInspector.php',
-            __DIR__ . '/src/Console/Infrastructure/Command/DebugContainerCommand.php',
             __DIR__ . '/src/Framework/Attribute/CacheableTrait.php',
             __DIR__ . '/src/Framework/Bootstrap/GacelaConfig.php',
-            __DIR__ . '/src/Framework/Bootstrap/Package/PackageConfigCache.php',
             __DIR__ . '/src/Framework/Bootstrap/Package/PackageConfigFinder.php',
             __DIR__ . '/src/Framework/Container/Container.php',
             __DIR__ . '/src/Framework/Health/HealthCheckRegistry.php',
             __DIR__ . '/src/Framework/Testing/ContainerFixture.php',
-            __DIR__ . '/src/Psalm/ServiceMapPseudoMethods.php',
         ],
         // Fixtures and benchmarks are shaped on purpose: an "unused" constructor
         // parameter, an empty method or a discarded assignment is the thing under
@@ -111,10 +108,7 @@ return static function (RectorConfig $rectorConfig): void {
             __DIR__ . '/tests',
             __DIR__ . '/bridges/laravel-bridge/tests/Fixtures',
         ],
-        // `#[Before]`-attributed setup methods are invoked reflectively by PHPUnit;
-        // rector sees them as unused. Removing them silently drops test isolation.
         RemoveUnusedPrivateMethodRector::class => [
-            __DIR__ . '/tests/Unit/Framework/Testing/ContainerFixtureTest.php',
             // A private #[Inject] setter that exists to be *refused*: no code
             // path may call it, which is exactly what rector notices.
             __DIR__ . '/bridges/laravel-bridge/tests/Fixtures/PrivateSetterConsumer.php',
@@ -125,7 +119,6 @@ return static function (RectorConfig $rectorConfig): void {
             __DIR__ . '/tests/Unit/Console/Application/Doctor/Check/Fixtures/HiddenProvidesProvider.php',
         ],
         PrivatizeFinalClassMethodRector::class => [
-            __DIR__ . '/tests/Unit/Framework/Testing/ContainerFixtureTest.php',
             // Its protected method has to stay protected: the check reports the
             // visibility it found, and privatizing it leaves that branch with
             // nothing to report.

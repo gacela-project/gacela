@@ -52,7 +52,6 @@
         "symfony/console": "^7.0 || ^8.0",
         "symfony/dependency-injection": "^7.0 || ^8.0",
         "symfony/http-kernel": "^7.0 || ^8.0",
-        "symfony/var-dumper": "^7.0 || ^8.0",
         "vimeo/psalm": "^6.16"
     },
     "suggest": {
@@ -90,7 +89,6 @@
     "config": {
         "allow-plugins": {
             "bamarni/composer-bin-plugin": true,
-            "composer/package-versions-deprecated": true,
             "ergebnis/composer-normalize": true,
             "infection/extension-installer": true
         },

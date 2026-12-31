@@ -68,7 +68,7 @@ final class AnonymousGlobal
         $key = self::getGlobalKeyFromClassName($className);
 
         /** @var ?T $instance */
-        $instance = self::getByKey($key); // @phpstan-ignore-line
+        $instance = self::getByKey($key); // @phpstan-ignore varTag.nativeType
 
         return $instance;
     }

@@ -54,7 +54,7 @@ use const DIRECTORY_SEPARATOR;
 final class MembershipScanner
 {
     /** The console's module scan prunes the same directories. */
-    private const EXCLUDED_DIRECTORIES = ['vendor', 'node_modules'];
+    public const EXCLUDED_DIRECTORIES = ['vendor', 'node_modules'];
 
     /**
      * @param list<string> $directories

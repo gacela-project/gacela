@@ -29,6 +29,9 @@ final class BindingInspector
 {
     public const NO_SUCH_CLASS = 'Binding value class does not exist';
 
+    /**
+     * @param string|callable|object $value
+     */
     public function inspect(string $key, mixed $value): ValidationFinding
     {
         try {
@@ -49,6 +52,8 @@ final class BindingInspector
     /**
      * The search for modules ran the files of the project before, and one that
      * stopped halfway cannot run again: "Cannot redeclare class" ends the process.
+     *
+     * @param string|callable|object $value
      */
     private function findingFor(string $key, mixed $value): ValidationFinding
     {

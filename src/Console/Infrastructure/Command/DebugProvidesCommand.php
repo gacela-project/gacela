@@ -23,15 +23,10 @@ use function array_keys;
 use function array_map;
 use function array_values;
 use function class_exists;
-use function json_encode;
 use function ksort;
 use function sprintf;
 use function str_contains;
 use function strval;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * Which Provider declares an id, across every module.
@@ -63,10 +58,7 @@ final class DebugProvidesCommand extends Command
         $declarations = $this->declarations($modules, $needle);
 
         if ($input->getOption('json') === true) {
-            $output->writeln(json_encode(
-                $declarations,
-                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-            ));
+            $output->writeln(ConsoleJson::encode($declarations));
 
             return self::SUCCESS;
         }

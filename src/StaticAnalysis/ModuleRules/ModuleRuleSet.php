@@ -59,7 +59,7 @@ final class ModuleRuleSet
         try {
             $decoded = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $jsonException) {
-            throw MalformedModuleRulesException::invalidJson($path, $jsonException->getMessage());
+            throw MalformedModuleRulesException::invalidJson($path, $jsonException->getMessage(), $jsonException);
         }
 
         if (!is_array($decoded)) {

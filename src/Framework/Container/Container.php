@@ -58,11 +58,10 @@ use function substr;
  * Composition rather than inheritance: `Gacela\Container\Container` is `final`
  * as of 1.0. Every method here forwards to the inner container.
  *
- * Implementing the interface does *not* keep that forwarding honest, which it
- * was once assumed to: 1.x promises never to extend `ContainerInterface`, so
- * every capability added since 1.0 landed on the concrete class, where an
- * unforwarded method compiles fine and is simply unreachable. What keeps this
- * honest is {@see \GacelaTest\Integration\Architecture\ContainerForwardingCoverageTest}.
+ * Implementing the interface does *not* keep that forwarding honest: the
+ * container package adds a method to its concrete class before the interface can
+ * take it, and an unforwarded one compiles fine and is simply unreachable. What
+ * keeps this honest is {@see \GacelaTest\Integration\Architecture\ContainerForwardingCoverageTest}.
  *
  * @psalm-import-type BindingsMap from GacelaConfigFileInterface
  * @psalm-import-type Binding from \Gacela\Container\ContainerInterface
@@ -307,9 +306,7 @@ final class Container implements ContainerInterface
      * stored instance, or a singleton it has already resolved.
      *
      * Narrower than {@see has()}, which is also true of anything merely
-     * autowirable. New in container 1.3 and, like {@see stats()}, declared on
-     * the concrete class rather than ContainerInterface, so it is forwarded
-     * explicitly here.
+     * autowirable.
      */
     public function provides(string $id): bool
     {
@@ -731,7 +728,7 @@ final class Container implements ContainerInterface
     /**
      * @param list<class-string> $classNames
      *
-     * @return array<class-string, mixed>
+     * @return CompiledPlans
      */
     public function compile(array $classNames): array
     {
@@ -790,8 +787,8 @@ final class Container implements ContainerInterface
 
     /**
      * Superseded by {@see stats()}, whose shape upstream does cover with its
-     * backward compatibility promise. Kept for the whole of 1.x because the
-     * interface still declares it.
+     * backward compatibility promise. `ContainerInterface` declares it for the
+     * whole of container 2.x and drops it in container 3.0.
      *
      * @return StatsArray
      */
@@ -802,8 +799,7 @@ final class Container implements ContainerInterface
 
     /**
      * The same counters as {@see getStats()} as a typed object rather than an
-     * array. Not on ContainerInterface -- 1.x promises nothing is added to it --
-     * so it is forwarded explicitly here.
+     * array.
      */
     public function stats(): ContainerStats
     {

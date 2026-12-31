@@ -20,7 +20,8 @@ use function array_slice;
  * @internal
  *
  * @psalm-type ProvidesEntry = array{id: string, method: ReflectionMethod, needsContainer: bool}
- * @psalm-type ProvidesFrame = array{id: string, provider: class-string, method: string}
+ *
+ * @psalm-import-type ProvidesFrame from CircularProvidesException
  */
 final class ProvidesScanner
 {
@@ -76,7 +77,6 @@ final class ProvidesScanner
 
         foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             foreach ($method->getAttributes(Provides::class) as $attribute) {
-                /** @var Provides $instance */
                 $instance = $attribute->newInstance();
 
                 $entries[] = [

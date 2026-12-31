@@ -6,6 +6,7 @@ namespace GacelaTest\Unit\StaticAnalysis\ModuleRules;
 
 use Gacela\StaticAnalysis\ModuleRules\MalformedModuleRulesException;
 use Gacela\StaticAnalysis\ModuleRules\ModuleRuleSet;
+use JsonException;
 use PHPUnit\Framework\TestCase;
 
 final class ModuleRuleSetTest extends TestCase
@@ -162,6 +163,16 @@ final class ModuleRuleSetTest extends TestCase
         $this->expectException(MalformedModuleRulesException::class);
 
         ModuleRuleSet::fromDecodedJson(['whatever' => []]);
+    }
+
+    public function test_a_file_that_is_not_json_keeps_the_parser_error(): void
+    {
+        try {
+            ModuleRuleSet::fromFile(__FILE__);
+            self::fail('A php file was read as module rules.');
+        } catch (MalformedModuleRulesException $malformedModuleRulesException) {
+            self::assertInstanceOf(JsonException::class, $malformedModuleRulesException->getPrevious());
+        }
     }
 
     public function test_an_entry_that_is_not_an_object_is_malformed(): void

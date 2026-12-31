@@ -22,6 +22,9 @@ use function trigger_error;
 
 use const E_USER_DEPRECATED;
 
+/**
+ * @psalm-type PillarReference = array{class-string, string}
+ */
 final class DocBlockResolver
 {
     /** The three pillars a name can claim, and the base each one has to extend. */
@@ -55,7 +58,7 @@ final class DocBlockResolver
      */
     private static array $normalizedTypes = [];
 
-    /** @var array<class-string, array<string, array{class-string, string}|false|null>> */
+    /** @var array<class-string, array<string, PillarReference|false|null>> */
     private static array $concretePillars = [];
 
     /**
@@ -68,7 +71,7 @@ final class DocBlockResolver
     /**
      * @param class-string $callerClass
      *
-     * @return array{class-string, string}|null
+     * @return PillarReference|null
      */
     public static function concretePillarFor(string $callerClass, string $method): ?array
     {
@@ -262,7 +265,7 @@ final class DocBlockResolver
     /**
      * @param class-string $callerClass
      *
-     * @return array{class-string, string}|false|null
+     * @return PillarReference|false|null
      */
     private static function findConcretePillar(string $callerClass, string $method): array|false|null
     {

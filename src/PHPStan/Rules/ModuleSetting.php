@@ -22,15 +22,6 @@ use function sprintf;
  *
  * @internal used by phpstan-gacela.neon
  *
- * @phpstan-type Setting array{
- *     rootNamespace: ?string,
- *     modulePathSegments: int,
- *     sharedNamespaces: list<string>,
- *     ignoreReceivers: list<string>,
- *     publicApiSegments: ?list<string>,
- *     rulesFile: ?string,
- * }
- *
  * @psalm-type Setting = array{
  *     rootNamespace: ?string,
  *     modulePathSegments: int,

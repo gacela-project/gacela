@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\AllAppModules;
 
+use Gacela\Framework\Plugins\Membership\MembershipScanner;
+
 use function in_array;
 
 /**
@@ -22,11 +24,9 @@ use function in_array;
  */
 final class ExcludedDirectories
 {
-    private const EXCLUDED_NAMES = ['vendor', 'node_modules'];
-
     public function isExcluded(string $directoryName): bool
     {
         return str_starts_with($directoryName, '.')
-            || in_array($directoryName, self::EXCLUDED_NAMES, true);
+            || in_array($directoryName, MembershipScanner::EXCLUDED_DIRECTORIES, true);
     }
 }

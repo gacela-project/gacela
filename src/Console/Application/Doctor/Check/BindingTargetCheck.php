@@ -27,7 +27,7 @@ use function str_replace;
 final class BindingTargetCheck implements HealthCheck
 {
     /**
-     * @param array<array-key, mixed> $bindings
+     * @param array<array-key, string|callable|object> $bindings
      * @param list<string> $storedIds ids that a service or an alias answers, so nobody reads a binding under them
      */
     public function __construct(
@@ -47,7 +47,6 @@ final class BindingTargetCheck implements HealthCheck
         $details = [];
         $isBroken = false;
 
-        /** @var mixed $value */
         foreach ($this->bindings as $key => $value) {
             $id = Container::idOfKey($key);
             if (in_array($id, $this->storedIds, true)) {

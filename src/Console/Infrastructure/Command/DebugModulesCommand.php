@@ -13,7 +13,6 @@ use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use ReflectionClass;
-use ReflectionException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -24,16 +23,13 @@ use Throwable;
 
 use function array_map;
 use function count;
-use function json_encode;
 use function sprintf;
 use function strlen;
 
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
-
 /**
  * @method ConsoleFacade getFacade()
+ *
+ * @psalm-type InspectedModules = array{modules: list<array{name: string, pillars: list<ConstructorInspection>}>, moduleCount: int, pillarCount: int, unresolvable: int, faults: int, notInspected: int}
  */
 #[ServiceMap(method: 'getFacade', className: ConsoleFacade::class)]
 final class DebugModulesCommand extends Command
@@ -53,8 +49,7 @@ final class DebugModulesCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        /** @var string $filter */
-        $filter = $input->getArgument('filter');
+        $filter = ConsoleInput::argument($input, 'filter');
         $detail = $input->getOption('detail') === true;
         $check = $input->getOption('check') === true;
         $asJson = ConsoleInput::format($input) === 'json';
@@ -69,7 +64,7 @@ final class DebugModulesCommand extends Command
             // gets one on the run that failed too, rather than a line of prose
             // where it expected JSON.
             $output->writeln($asJson
-                ? $this->encode(['status' => 'error', 'error' => $throwable->getMessage()])
+                ? ConsoleJson::encode(['status' => 'error', 'error' => $throwable->getMessage()])
                 : sprintf('<error>Could not discover modules: %s</error>', $throwable->getMessage()));
 
             return Command::FAILURE;
@@ -82,7 +77,7 @@ final class DebugModulesCommand extends Command
         $inspected = $this->inspect($modules);
 
         if ($asJson) {
-            $output->writeln($this->encode($this->asDocument($inspected, $detail)));
+            $output->writeln(ConsoleJson::encode($this->asDocument($inspected, $detail)));
 
             return $check ? $this->checkExitCode($inspected['faults']) : Command::SUCCESS;
         }
@@ -123,7 +118,7 @@ final class DebugModulesCommand extends Command
      *
      * @param list<AppModule> $modules
      *
-     * @return array{modules: list<array{name: string, pillars: list<ConstructorInspection>}>, moduleCount: int, pillarCount: int, unresolvable: int, faults: int, notInspected: int}
+     * @return InspectedModules
      */
     private function inspect(array $modules): array
     {
@@ -173,9 +168,22 @@ final class DebugModulesCommand extends Command
      * every run, but the exit code still only changes under `--check`, so
      * adding `--json` to an existing command cannot alter what a build does.
      *
-     * @param array{modules: list<array{name: string, pillars: list<ConstructorInspection>}>, moduleCount: int, pillarCount: int, unresolvable: int, faults: int, notInspected: int} $inspected
+     * @param InspectedModules $inspected
      *
-     * @return array<string, mixed>
+     * @return array{
+     *     status: 'ok'|'error',
+     *     summary: array{modules: int, pillars: int, unresolvable: int, faults: int, notInspected: int},
+     *     modules: list<array{
+     *         name: string,
+     *         pillars: list<array{
+     *             class: string,
+     *             hasConstructor: bool,
+     *             resolvable: int,
+     *             unresolvable: int,
+     *             parameters: list<array{name: string, type: string, status: string, detail: string, resolvable: bool}>,
+     *         }>,
+     *     }>,
+     * }
      */
     private function asDocument(array $inspected, bool $detail): array
     {
@@ -193,18 +201,7 @@ final class DebugModulesCommand extends Command
                     'resolvable' => $inspection->resolvableCount(),
                     'unresolvable' => $inspection->unresolvableCount(),
                     'parameters' => array_map(
-                        static fn (ParameterInspection $parameter): array => [
-                            // The inspector stores the name with its `$`, which
-                            // is how both text reports print it. A document is
-                            // matched against reflection rather than read, so
-                            // it carries the name itself. `ltrim` stays right
-                            // if that sigil ever moves to the render site.
-                            'name' => ltrim($parameter->name, '$'),
-                            'type' => $parameter->renderedType,
-                            'status' => $parameter->status->value,
-                            'detail' => $parameter->detail,
-                            'resolvable' => $parameter->isResolvable(),
-                        ],
+                        static fn (ParameterInspection $parameter): array => $parameter->toArray(),
                         $parameters,
                     ),
                 ];
@@ -224,14 +221,6 @@ final class DebugModulesCommand extends Command
             ],
             'modules' => $modules,
         ];
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     */
-    private function encode(array $document): string
-    {
-        return json_encode($document, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -330,11 +319,7 @@ final class DebugModulesCommand extends Command
      */
     private function facadeFilename(string $className): ?string
     {
-        try {
-            $file = (new ReflectionClass($className))->getFileName();
-        } catch (ReflectionException) {
-            return null;
-        }
+        $file = (new ReflectionClass($className))->getFileName();
 
         return $file === false ? null : $file;
     }

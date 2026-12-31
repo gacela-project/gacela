@@ -95,7 +95,7 @@ final class PackageManifestChecker
 
                 $providedBy = implode(' or ', $candidates);
 
-                $findings[$providedBy] ??= new UndeclaredImport($package->name, $file, $import, $providedBy);
+                $findings[$providedBy] ??= new UndeclaredImport($package->name, $import, $providedBy);
             }
         }
 

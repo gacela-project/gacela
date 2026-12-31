@@ -59,12 +59,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 use function count;
 use function getenv;
-use function json_encode;
 use function sprintf;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * @method ConsoleFacade getFacade()
@@ -252,14 +247,14 @@ final class DoctorCommand extends Command
             ];
         }
 
-        $output->writeln(json_encode([
+        $output->writeln(ConsoleJson::encode([
             'status' => $worst->value,
             'scanned' => $this->getFacade()->scannedModulePaths(),
             'unscanned' => $this->getFacade()->unscannedModulePaths(),
             'filter' => $filter,
             'modules' => $moduleCount,
             'checks' => $reported,
-        ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        ]));
 
         return match ($worst) {
             CheckStatus::Error => Command::FAILURE,
@@ -412,10 +407,7 @@ final class DoctorCommand extends Command
             return [];
         }
 
-        /** @var list<class-string> $targets */
-        $targets = array_keys($setup->getSpecificListeners() ?? []);
-
-        return $targets;
+        return array_keys($setup->getSpecificListeners() ?? []);
     }
 
     /**

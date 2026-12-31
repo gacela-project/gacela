@@ -16,8 +16,6 @@ use Gacela\Framework\Config\GacelaConfigBuilder\AppConfigBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\BindingsBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
 use Gacela\Framework\Config\GacelaFileConfig\GacelaConfigFileInterface;
-use Gacela\Framework\Config\Schema\ConfigType;
-use Gacela\Framework\Dto\Schema\DtoType;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherProvider;
 use Gacela\Framework\Event\Dispatcher\PsrEventDispatcherAdapter;
@@ -30,8 +28,6 @@ use function sprintf;
 use function str_replace;
 
 /**
- * @psalm-suppress ArgumentTypeCoercion,MixedArgumentTypeCoercion
- *
  * @psalm-import-type BindingsMap from GacelaConfigFileInterface
  * @psalm-import-type ExternalServicesMap from BuilderConfigurationInterface
  * @psalm-import-type ServiceFactoryMap from ContainerConfigurationInterface
@@ -47,6 +43,8 @@ use function str_replace;
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type SpecificListenersMap from \Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher
  * @psalm-import-type SpecificListenerList from \Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class SetupGacela extends AbstractSetupGacela
 {
@@ -174,7 +172,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @param callable(BindingsBuilder,array<string,mixed>):void $callable
+     * @param callable(BindingsBuilder,ExternalServicesMap):void $callable
      */
     public function setBindingsFn(callable $callable): self
     {
@@ -368,7 +366,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @return array<array-key, ConfigType>
+     * @return ConfigTypesMap
      */
     #[Override]
     public function getConfigSchema(): array
@@ -400,7 +398,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @return array<string, array<string, DtoType>>
+     * @return DtoSchemaMap
      */
     public function getDtoSchema(): array
     {
@@ -408,7 +406,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @param ?array<string, array<string, DtoType>> $dtoSchema
+     * @param ?DtoSchemaMap $dtoSchema
      */
     public function setDtoSchema(?array $dtoSchema): self
     {
@@ -422,7 +420,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @param array<string, array<string, DtoType>> $schema
+     * @param DtoSchemaMap $schema
      */
     public function mergeDtoSchema(array $schema): void
     {
@@ -430,7 +428,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @param ?array<array-key, ConfigType> $configSchema
+     * @param ?ConfigTypesMap $configSchema
      */
     public function setConfigSchema(?array $configSchema): self
     {
@@ -455,7 +453,7 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * @param array<array-key, ConfigType> $schema
+     * @param ConfigTypesMap $schema
      */
     public function mergeConfigSchema(array $schema): void
     {

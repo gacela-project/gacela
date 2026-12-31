@@ -14,8 +14,8 @@ use Gacela\Framework\Config\GacelaConfigBuilder\BindingsBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
 use Gacela\Framework\Config\GacelaFileConfig\GacelaConfigFileInterface;
 use Gacela\Framework\Config\Schema\ConfigType;
+use Gacela\Framework\Dto\Schema\DtoSchema;
 use Gacela\Framework\Dto\Schema\DtoType;
-use Gacela\Framework\Dto\Schema\MalformedDtoSchemaException;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 use Gacela\Framework\Event\Dispatcher\PsrEventDispatcherAdapter;
 use Gacela\Framework\Event\GacelaEventInterface;
@@ -43,6 +43,8 @@ use function sprintf;
  * @psalm-import-type DefinitionSources from ContainerConfigurationInterface
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type SpecificListenerList from \Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class GacelaConfig
 {
@@ -75,10 +77,10 @@ final class GacelaConfig
     /** @var ConfigKeyValues */
     private ?array $configKeyValues = null;
 
-    /** @var ?array<array-key, ConfigType> */
+    /** @var ?ConfigTypesMap */
     private ?array $configSchema = null;
 
-    /** @var ?array<string, array<string, DtoType>> */
+    /** @var ?DtoSchemaMap */
     private ?array $dtoSchema = null;
 
     private ?bool $shouldValidateConfigSchemaOnBoot = null;
@@ -530,7 +532,7 @@ final class GacelaConfig
      * Called twice, or reached again through `extendGacelaConfig()`, the
      * declarations merge per key and the later one wins.
      *
-     * @param array<array-key, ConfigType> $schema
+     * @param ConfigTypesMap $schema
      */
     public function declareConfigSchema(array $schema): self
     {
@@ -570,24 +572,7 @@ final class GacelaConfig
      */
     public function declareDtoSchema(string $className, array $properties): self
     {
-        $declared = $this->dtoSchema ?? [];
-
-        foreach ($properties as $property => $type) {
-            // The same rule `PropertyMerger::mergeDtoSchema()` applies when two
-            // sources meet. Enforced here too, because the reason for it does
-            // not depend on where the second declaration sits: this accumulator
-            // used to overwrite, so one source declaring a class twice changed
-            // the generated class under everyone already reading it.
-            $existing = $declared[$className][$property] ?? null;
-
-            if ($existing instanceof DtoType && !$existing->isSameShapeAs($type)) {
-                throw MalformedDtoSchemaException::conflictingRedeclaration($className, $property);
-            }
-
-            $declared[$className][$property] = $type;
-        }
-
-        $this->dtoSchema = $declared;
+        $this->dtoSchema = DtoSchema::merge($this->dtoSchema ?? [], [$className => $properties]);
 
         return $this;
     }

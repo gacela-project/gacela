@@ -6,6 +6,7 @@ namespace Gacela\Console\Infrastructure\Command;
 
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\CommandArguments\ModulePath;
+use Gacela\Console\Domain\FileContent\FileContentGeneratorInterface;
 use Gacela\Console\Domain\FilenameSanitizer\FilenameSanitizer;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
@@ -23,6 +24,8 @@ use function sprintf;
 
 /**
  * @method ConsoleFacade getFacade()
+ *
+ * @psalm-import-type ScaffoldFile from FileContentGeneratorInterface
  */
 #[ServiceMap(method: 'getFacade', className: ConsoleFacade::class)]
 final class MakeModuleCommand extends Command
@@ -63,20 +66,14 @@ final class MakeModuleCommand extends Command
             return self::FAILURE;
         }
 
-        /** @var string $path */
-        $path = $input->getArgument('path');
+        $path = ConsoleInput::argument($input, 'path');
 
         // Before anything is written: a segment that is not a PHP label makes
         // both the namespace and the class name unparseable, and a half-written
         // module is worse than a refusal.
         $unusable = ModulePath::firstUnusableSegment($path);
         if ($unusable !== null) {
-            $output->writeln(sprintf(
-                '<error>"%s" cannot be part of a module path: "%s" is not a valid PHP name.</error>',
-                $path,
-                $unusable,
-            ));
-            $output->writeln('Every segment becomes a namespace and a class name -- use <comment>UserProfile</comment>, not <comment>user-profile</comment>; separate segments with / or \\.');
+            ConsoleSection::unusablePathSegment($output, $path, $unusable);
 
             return self::FAILURE;
         }
@@ -84,13 +81,7 @@ final class MakeModuleCommand extends Command
         $shortName = $input->getOption('short-name') === true;
         $clash = ModulePath::clashWithABaseClass($path, $shortName, ['Facade']);
         if ($clash !== null) {
-            $output->writeln(sprintf(
-                '<error>"%s" cannot be a module: its %s would extend Gacela\'s %s.</error>',
-                $path,
-                $clash,
-                $clash,
-            ));
-            $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
+            ConsoleSection::clashWithABaseClass($output, $path, $clash);
 
             return self::FAILURE;
         }
@@ -192,7 +183,7 @@ final class MakeModuleCommand extends Command
      * write: two lists would let the check and the writing disagree, which is
      * precisely the disagreement that loses a file.
      *
-     * @return list<array{string, string}>
+     * @return list<ScaffoldFile>
      */
     private function filesFor(string $template, bool $withTests): array
     {

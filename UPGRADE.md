@@ -239,7 +239,7 @@ Class constants on `AbstractSetupGacela` and `ConfigInterface` now declare types
 
 That is the point of the change. The array came straight from the container package, which explicitly excludes its shape from backward compatibility ("do not build logic on it"), so indexing it was never safe — this makes a rename fail at analysis time instead of in a user's terminal.
 
-Not to be confused with `Container::getStats()`, a different method on the container itself, which still returns the array and is unchanged for all of 1.x.
+Not to be confused with `Container::getStats()`, a different method on the container itself, which still returns the array and stays for all of `gacela-project/container` 2.x. Version 3.0 of that package removes it.
 
 ### 10. Only if you listen to `CacheWarmedEvent`
 
@@ -501,5 +501,5 @@ or develop with the file cache off. Even then you only see the accessors your ru
 
 ## Not changing
 
-- **`Container::getStats()`** — the method on the container itself — still returns its array and is unchanged for all of 1.x. Gacela's own `debug:container` moved to the typed `stats(): ContainerStats`, because upstream excludes the array's shape from its backward-compatibility promise; that is good advice for your code too, but nothing is forcing it. Do not confuse this with `ConsoleFacade::getContainerStats()`, which **did** change — see step 9 above
+- **`Container::getStats()`** — the method on the container itself — still returns its array and stays for all of `gacela-project/container` 2.x. Version 3.0 of that package removes it. Gacela's own `debug:container` moved to the typed `stats(): ContainerStats`, because upstream excludes the array's shape from its backward-compatibility promise; that is good advice for your code too, but nothing is forcing it. Do not confuse this with `ConsoleFacade::getContainerStats()`, which **did** change — see step 9 above
 - **Config, facades, factories, `#[Provides]`, contextual bindings** — untouched

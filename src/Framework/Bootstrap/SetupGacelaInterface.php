@@ -12,6 +12,8 @@ use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
  * Main configuration interface for Gacela framework setup.
  *
  * @psalm-type ConfigKeyValues = array<array-key, mixed>
+ * @psalm-type ConfigTypesMap = array<array-key, ConfigType>
+ * @psalm-type DtoSchemaMap = array<string, array<string, DtoType>>
  */
 interface SetupGacelaInterface extends BuilderConfigurationInterface, ContainerConfigurationInterface, CacheConfigurationInterface
 {
@@ -48,14 +50,14 @@ interface SetupGacelaInterface extends BuilderConfigurationInterface, ContainerC
     /**
      * What the application's configuration is declared to contain.
      *
-     * @return array<array-key, ConfigType>
+     * @return ConfigTypesMap
      */
     public function getConfigSchema(): array;
 
     /**
      * The data shapes the application declares, by the class each generates.
      *
-     * @return array<string, array<string, DtoType>>
+     * @return DtoSchemaMap
      */
     public function getDtoSchema(): array;
 

@@ -116,15 +116,12 @@ final class CrossModuleMethodCallAnalyser
      */
     private function crossings(string $callingClass, array $receiverClasses, ?string $usingClass): array
     {
-        if ($usingClass !== null && ($this->boundary->isShared($callingClass) || $this->boundary->moduleOf($callingClass) === null)) {
+        $callingModule = $this->boundary->judgedModuleOf($callingClass);
+        if ($callingModule === null && $usingClass !== null) {
             $callingClass = $usingClass;
+            $callingModule = $this->boundary->judgedModuleOf($usingClass);
         }
 
-        if ($this->boundary->isShared($callingClass)) {
-            return [];
-        }
-
-        $callingModule = $this->boundary->moduleOf($callingClass);
         if ($callingModule === null) {
             return [];
         }

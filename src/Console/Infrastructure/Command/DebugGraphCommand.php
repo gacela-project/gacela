@@ -27,6 +27,7 @@ use function count;
 use function implode;
 use function is_array;
 use function is_file;
+use function is_string;
 use function json_decode;
 
 use function sprintf;
@@ -145,8 +146,7 @@ final class DebugGraphCommand extends Command
     private function writeDiff(string $baselinePath, array $modules, string $filter, OutputInterface $output): int
     {
         $graph = $this->getFacade()->buildModuleGraph($filter, $modules);
-        /** @var array<string, list<string>>|null $base */
-        $base = $this->readJsonFile($baselinePath, 'graph to compare to', $output);
+        $base = $this->readBaseline($baselinePath, $output);
         if ($base === null) {
             return self::FAILURE;
         }
@@ -185,7 +185,7 @@ final class DebugGraphCommand extends Command
         $asked = ModuleNeighbourhood::of($filter, $modules);
         if ($filter !== '' && $asked->isEmpty()) {
             if ($format === 'json') {
-                $output->writeln(json_encode(['error' => sprintf('No modules match filter "%s"', $filter)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+                $output->writeln(ConsoleJson::encode(['error' => sprintf('No modules match filter "%s"', $filter)]));
             } else {
                 $this->writeNoModulesFound($filter, $modules, $output);
             }
@@ -262,6 +262,57 @@ final class DebugGraphCommand extends Command
     }
 
     /**
+     * @return array<string, list<string>>|null null after reporting why the file is unusable
+     */
+    private function readBaseline(string $path, OutputInterface $output): ?array
+    {
+        $decoded = $this->readJsonFile($path, 'graph to compare to', $output);
+        if ($decoded === null) {
+            return null;
+        }
+
+        $graph = [];
+
+        /** @var mixed $dependencies */
+        foreach ($decoded as $module => $dependencies) {
+            $names = $this->namesIn($dependencies);
+
+            if (!is_string($module) || $names === null) {
+                $output->writeln(sprintf('<error>"%s" is not a module graph. Write one with debug:graph --json.</error>', $path));
+
+                return null;
+            }
+
+            $graph[$module] = $names;
+        }
+
+        return $graph;
+    }
+
+    /**
+     * @return list<string>|null null for anything but a collection of strings
+     */
+    private function namesIn(mixed $dependencies): ?array
+    {
+        if (!is_array($dependencies)) {
+            return null;
+        }
+
+        $names = [];
+
+        /** @var mixed $name */
+        foreach ($dependencies as $name) {
+            if (!is_string($name)) {
+                return null;
+            }
+
+            $names[] = $name;
+        }
+
+        return $names;
+    }
+
+    /**
      * Null after reporting why the allow list is unusable; an empty list when
      * none was asked for.
      */
@@ -271,7 +322,6 @@ final class DebugGraphCommand extends Command
             return CycleAllowList::empty();
         }
 
-        /** @var list<mixed>|null $decoded */
         $decoded = $this->readJsonFile($path, 'allowed cycles', $output);
         if ($decoded === null) {
             return null;
@@ -379,16 +429,16 @@ final class DebugGraphCommand extends Command
             ];
         }
 
-        return json_encode([
+        return ConsoleJson::encode([
             'undeclaredCycles' => $cycleResult->undeclaredCycles,
             'staleAllowedCycles' => $cycleResult->staleAllowances,
             'forbiddenDependencies' => $forbidden,
             'unknownRuleNamespaces' => $ruleResult->unknownNamespaces,
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        ]);
     }
 
     /**
-     * @return array<mixed>|null null after reporting why the file is unusable
+     * @return array<array-key, mixed>|null null after reporting why the file is unusable
      */
     private function readJsonFile(string $path, string $label, OutputInterface $output): ?array
     {

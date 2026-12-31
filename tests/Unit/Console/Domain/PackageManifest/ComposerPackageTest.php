@@ -19,7 +19,7 @@ final class ComposerPackageTest extends TestCase
     #[DataProvider('unpublishableManifestProvider')]
     public function test_a_manifest_that_cannot_be_published_is_skipped(array $decoded): void
     {
-        self::assertNull(ComposerPackage::fromDecodedJson($decoded, '/repo/composer.json', '/repo'));
+        self::assertNull(ComposerPackage::fromDecodedJson($decoded, '/repo'));
     }
 
     /**
@@ -37,7 +37,6 @@ final class ComposerPackageTest extends TestCase
         $package = $this->package(['name' => 'acme/thing']);
 
         self::assertSame('acme/thing', $package->name);
-        self::assertSame('/repo/composer.json', $package->manifestPath);
         self::assertSame('/repo', $package->rootDir);
     }
 
@@ -194,7 +193,7 @@ final class ComposerPackageTest extends TestCase
      */
     private function package(array $decoded): ComposerPackage
     {
-        $package = ComposerPackage::fromDecodedJson($decoded, '/repo/composer.json', '/repo');
+        $package = ComposerPackage::fromDecodedJson($decoded, '/repo');
         self::assertInstanceOf(ComposerPackage::class, $package);
 
         return $package;

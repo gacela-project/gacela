@@ -15,17 +15,19 @@ use function is_a;
  * Only modules dispatch through it. The framework's own dispatch sites keep
  * asking the application's dispatcher, so a resolution guard costs what it
  * did, and the listeners are looked for on the first event a module asks about.
+ *
+ * @psalm-import-type SpecificListenerList from ConfigurableEventDispatcher
  */
 final class ApplicationEventDispatcher implements EventDispatcherInterface
 {
-    /** @var list<array{0: class-string, 1: callable}>|null */
+    /** @var SpecificListenerList|null */
     private ?array $listeners = null;
 
     /** @var array<class-string, list<callable>> */
     private array $applicableListeners = [];
 
     /**
-     * @param Closure(): list<array{0: class-string, 1: callable}> $source
+     * @param Closure(): SpecificListenerList $source
      */
     public function __construct(
         private readonly EventDispatcherInterface $inner,

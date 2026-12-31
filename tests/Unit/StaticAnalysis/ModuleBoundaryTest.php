@@ -37,6 +37,15 @@ final class ModuleBoundaryTest extends TestCase
         self::assertNull($boundary->moduleOf('App\\ModulesExtra\\Billing\\Invoice'));
     }
 
+    public function test_a_shared_class_and_one_outside_every_module_are_not_judged(): void
+    {
+        $boundary = new ModuleBoundary('App', 1, ['App\\Shared'], []);
+
+        self::assertSame('App\\Billing', $boundary->judgedModuleOf('App\\Billing\\Invoice'));
+        self::assertNull($boundary->judgedModuleOf('App\\Shared\\Money'));
+        self::assertNull($boundary->judgedModuleOf('Vendor\\Billing\\Invoice'));
+    }
+
     #[DataProvider('namespaceSpellings')]
     public function test_shared_namespace_spellings_exempt_the_same_classes(string $namespace): void
     {

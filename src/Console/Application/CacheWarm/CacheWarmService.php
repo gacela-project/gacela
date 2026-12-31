@@ -42,8 +42,8 @@ final class CacheWarmService
             try {
                 $resolver->resolve($facadeClass);
             } catch (Exception) {
-                // A module may legitimately lack a Factory/Config/Provider, or
-                // its dependencies may not be constructible during warm; skip.
+                // The class name is cached before the pillar is built, and its
+                // dependencies may not be constructible during warm; skip.
             }
         }
     }

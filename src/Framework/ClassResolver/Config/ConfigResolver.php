@@ -8,12 +8,13 @@ use Gacela\Framework\AbstractConfig;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
 use Gacela\Framework\ClassResolver\ClassInfo;
 use Gacela\Framework\ClassResolver\MissingPillarMethodException;
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 
 use function sprintf;
 
 final class ConfigResolver extends AbstractClassResolver
 {
-    public const TYPE = 'Config';
+    public const TYPE = ResolvableTypes::CONFIG;
 
     /** @var object|class-string|null */
     private object|string|null $caller = null;

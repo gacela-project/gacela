@@ -88,29 +88,11 @@ final class ConfigDimensions
     }
 
     /**
-     * @param list<string> $values
-     */
-    public static function fromValues(array $values): self
-    {
-        return new self($values);
-    }
-
-    public static function none(): self
-    {
-        return new self([]);
-    }
-
-    /**
      * @return list<string>
      */
     public function values(): array
     {
         return $this->values;
-    }
-
-    public function isEmpty(): bool
-    {
-        return $this->values === [];
     }
 
     /**

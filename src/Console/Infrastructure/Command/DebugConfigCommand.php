@@ -69,10 +69,7 @@ final class DebugConfigCommand extends Command
         $entries = $this->collect($filter);
 
         if ($format === 'json') {
-            $output->writeln(json_encode(
-                $entries,
-                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-            ));
+            $output->writeln(ConsoleJson::encode($entries));
 
             return Command::SUCCESS;
         }

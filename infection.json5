@@ -71,14 +71,6 @@
             // namespace separator. Identity on POSIX, so only the windows
             // matrix can see this one removed.
             '.*str_replace\\(\'\\\\\\\\\', \'/\', \\$file->getPathname\\(\\)\\).*',
-            // Same on both sides of wasBuiltFrom(): bootstrap joins the gacela.php
-            // path with DIRECTORY_SEPARATOR and the config factory joins it with
-            // "/", which only differ as strings on windows. Removing either call
-            // is the identity on POSIX and restores the double read on windows.
-            '.*str_replace\\(\'\\\\\\\\\', \'/\', \\$this->sourceFilePath\\).*',
-            // Windows-only PHP_OS/EOL handling: a no-op on POSIX where PHP_EOL is "\n".
-            '.*strcasecmp\\(substr\\(PHP_OS.*',
-            '.*str_replace\\("\\\\n", PHP_EOL.*',
             // GLOB_BRACE fallback constant is only defined on non-GNU systems.
             '.*define\\(.GLOB_BRACE., 0x10\\).*',
             // debug_backtrace flags/limit: any nearby value yields the same caller frame.
@@ -96,11 +88,6 @@
             '.*\\$seen = \\[\\$\\w+ => true\\];.*',
             // commitBatch() writes for every key of $dirty regardless of value.
             '.*\\$dirty\\[static::class\\] = true;.*',
-            // Memoization guards: rebuilding the cached instance every call is
-            // observationally identical (idempotent construction), only slower.
-            '.*!self::\\$container instanceof Container.*',
-            '.*\\$this->gacelaFileConfig instanceof GacelaConfigFileInterface.*',
-            '.*self::\\$eventDispatcher instanceof EventDispatcherInterface.*',
             // A fresh no-op dispatcher per pre-bootstrap call is identical.
             '.*preBootstrapDispatcher \\?\\?= new NullEventDispatcher.*',
             // Dedup bookkeeping: isset() treats `false` like `true`.
@@ -205,9 +192,8 @@
         // that are dead code on the POSIX machines running this suite.
         // findFacadeClass()/getNamespace(): the realPath and file_get_contents
         // false-branches need a file that vanishes or turns unreadable between the
-        // directory scan and the read, i.e. a filesystem race. buildClassName()'s
-        // `strpos() !== false` needs an extensionless file, which the .php filter
-        // above has already rejected. fullModuleName() handles a facade with no
+        // directory scan and the read, i.e. a filesystem race.
+        // fullModuleName() handles a facade with no
         // namespace separator at all, unreachable from the finder because the
         // namespace guard rejects those first (see the global-namespace test).
         // asPathFilter(): realpath() can only fail for a path is_dir() just
@@ -216,7 +202,6 @@
                 "Gacela\\Framework\\Cache\\FileCache::normalizeDirectory",
                 "Gacela\\Console\\Domain\\AllAppModules\\AllAppModulesFinder::findFacadeClass",
                 "Gacela\\Console\\Domain\\AllAppModules\\AllAppModulesFinder::getNamespace",
-                "Gacela\\Console\\Domain\\AllAppModules\\AllAppModulesFinder::buildClassName",
                 "Gacela\\Console\\Domain\\AllAppModules\\AppModuleCreator::fullModuleName",
                 "Gacela\\Console\\Domain\\ModuleGraph\\ModuleCycleDetector::stronglyConnectedComponents",
             ],
@@ -775,11 +760,6 @@
                 // listener is registered is pinned by PackageDiscoveryTest's
                 // merge-order test.
                 "Gacela\\Framework\\Config\\ConfigFactory::announceDiscoveredPackages",
-            ],
-        },
-        LogicalOrSingleSubExprNegation: {
-            ignoreSourceCodeByRegex: [
-                '.*is_object\\(\\$implementation\\) \\|\\| is_callable\\(\\$implementation\\).*',
             ],
         },
     }

@@ -64,20 +64,14 @@ final class MakeFileCommand extends Command
             return self::FAILURE;
         }
 
-        /** @var string $path */
-        $path = $input->getArgument('path');
+        $path = ConsoleInput::argument($input, 'path');
 
         // Same rule as make:module, and for the same reason: a segment that is
         // not a PHP label makes the namespace and the class name unparseable,
         // and the files are written before anyone finds out.
         $unusable = ModulePath::firstUnusableSegment($path);
         if ($unusable !== null) {
-            $output->writeln(sprintf(
-                '<error>"%s" cannot be part of a module path: "%s" is not a valid PHP name.</error>',
-                $path,
-                $unusable,
-            ));
-            $output->writeln('Every segment becomes a namespace and a class name -- use <comment>UserProfile</comment>, not <comment>user-profile</comment>; separate segments with / or \\.');
+            ConsoleSection::unusablePathSegment($output, $path, $unusable);
 
             return self::FAILURE;
         }
@@ -85,13 +79,7 @@ final class MakeFileCommand extends Command
         $shortName = $input->getOption('short-name') === true;
         $clash = ModulePath::clashWithABaseClass($path, $shortName, $filenames);
         if ($clash !== null) {
-            $output->writeln(sprintf(
-                '<error>"%s" cannot be a module: its %s would extend Gacela\'s %s.</error>',
-                $path,
-                $clash,
-                $clash,
-            ));
-            $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
+            ConsoleSection::clashWithABaseClass($output, $path, $clash);
 
             return self::FAILURE;
         }

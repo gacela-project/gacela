@@ -9,6 +9,7 @@ use Gacela\Console\Application\Doctor\CheckResult;
 use Gacela\Console\Application\Doctor\HealthCheck;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
+use Gacela\StaticAnalysis\ShortName;
 use ReflectionClass;
 
 use function array_unique;
@@ -315,7 +316,7 @@ final class FilenameMismatchCheck implements HealthCheck
             return null;
         }
 
-        $expected = $this->shortName($pillarClass);
+        $expected = ShortName::of($pillarClass);
         $actual = $this->basename($file);
 
         if ($actual === $expected) {
@@ -323,13 +324,6 @@ final class FilenameMismatchCheck implements HealthCheck
         }
 
         return sprintf('%s is declared in %s.php, expected %s.php', $pillarClass, $actual, $expected);
-    }
-
-    private function shortName(string $className): string
-    {
-        $parts = explode('\\', $className);
-
-        return $parts[count($parts) - 1];
     }
 
     private function basename(string $file): string

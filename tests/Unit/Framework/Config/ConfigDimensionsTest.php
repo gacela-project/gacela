@@ -21,7 +21,6 @@ final class ConfigDimensionsTest extends TestCase
     {
         $dimensions = ConfigDimensions::fromEnvironment([]);
 
-        self::assertTrue($dimensions->isEmpty());
         self::assertSame([], $dimensions->values());
     }
 
@@ -92,14 +91,17 @@ final class ConfigDimensionsTest extends TestCase
 
     public function test_the_chain_starts_at_the_environment_and_grows_one_link_per_value(): void
     {
-        $dimensions = ConfigDimensions::fromValues(['eu', 'acme']);
+        putenv('APP_REGION=eu');
+        putenv('APP_TENANT=acme');
+
+        $dimensions = ConfigDimensions::fromEnvironment(['APP_REGION', 'APP_TENANT']);
 
         self::assertSame(['prod', 'prod-eu', 'prod-eu-acme'], $dimensions->suffixChain('prod'));
     }
 
     public function test_without_dimensions_the_chain_is_the_environment_alone(): void
     {
-        self::assertSame(['prod'], ConfigDimensions::none()->suffixChain('prod'));
+        self::assertSame(['prod'], ConfigDimensions::fromEnvironment([])->suffixChain('prod'));
     }
 
     /**
@@ -108,6 +110,8 @@ final class ConfigDimensionsTest extends TestCase
      */
     public function test_without_an_environment_there_is_no_chain_at_all(): void
     {
-        self::assertSame([], ConfigDimensions::fromValues(['eu'])->suffixChain(''));
+        putenv('APP_REGION=eu');
+
+        self::assertSame([], ConfigDimensions::fromEnvironment(['APP_REGION'])->suffixChain(''));
     }
 }

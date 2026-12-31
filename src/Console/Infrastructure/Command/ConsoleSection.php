@@ -6,6 +6,7 @@ namespace Gacela\Console\Infrastructure\Command;
 
 use Composer\Autoload\ClassLoader;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFile;
+use Gacela\Console\Domain\FileContent\FileContentGeneratorInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
@@ -21,6 +22,8 @@ use const PATHINFO_FILENAME;
 /**
  * Renders the shared "section" banner used across the Gacela console commands,
  * keeping the width and styling defined in a single place.
+ *
+ * @psalm-import-type PlannedFile from FileContentGeneratorInterface
  */
 final class ConsoleSection
 {
@@ -142,7 +145,7 @@ final class ConsoleSection
      * preview that called both "would write" would hide exactly the case
      * somebody runs a preview to check.
      *
-     * @param list<array{path: string, exists: bool}> $planned
+     * @param list<PlannedFile> $planned
      */
     public static function plannedFiles(OutputInterface $output, array $planned): void
     {
@@ -157,6 +160,27 @@ final class ConsoleSection
             count($planned),
             count($planned) === 1 ? '' : 's',
         ));
+    }
+
+    public static function unusablePathSegment(OutputInterface $output, string $path, string $segment): void
+    {
+        $output->writeln(sprintf(
+            '<error>"%s" cannot be part of a module path: "%s" is not a valid PHP name.</error>',
+            $path,
+            $segment,
+        ));
+        $output->writeln('Every segment becomes a namespace and a class name -- use <comment>UserProfile</comment>, not <comment>user-profile</comment>; separate segments with / or \\.');
+    }
+
+    public static function clashWithABaseClass(OutputInterface $output, string $path, string $baseClass): void
+    {
+        $output->writeln(sprintf(
+            '<error>"%s" cannot be a module: its %s would extend Gacela\'s %s.</error>',
+            $path,
+            $baseClass,
+            $baseClass,
+        ));
+        $output->writeln('Choose another name, or add <comment>--short-name</comment>.');
     }
 
     /**

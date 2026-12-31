@@ -9,9 +9,7 @@ use Gacela\Framework\Bootstrap\ContainerConfigurationInterface;
 use Gacela\Framework\Bootstrap\SetupGacela;
 use Gacela\Framework\Bootstrap\SetupGacelaInterface;
 use Gacela\Framework\Config\GacelaFileConfig\GacelaConfigFileInterface;
-use Gacela\Framework\Config\Schema\ConfigType;
-use Gacela\Framework\Dto\Schema\DtoType;
-use Gacela\Framework\Dto\Schema\MalformedDtoSchemaException;
+use Gacela\Framework\Dto\Schema\DtoSchema;
 
 use function array_merge;
 use function array_replace;
@@ -34,6 +32,8 @@ use function in_array;
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type ConfigKeyValues from SetupGacelaInterface
  * @psalm-import-type SpecificListenerList from \Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class PropertyMerger
 {
@@ -107,7 +107,7 @@ final class PropertyMerger
      * Per key, later wins: an extended config refining one key's declaration
      * says nothing about the keys it did not mention.
      *
-     * @param array<array-key, ConfigType> $schema
+     * @param ConfigTypesMap $schema
      */
     public function mergeConfigSchema(array $schema): void
     {
@@ -125,25 +125,11 @@ final class PropertyMerger
      * project extends a packaged shape without owning its file. Redefining one
      * is refused where it is declared.
      *
-     * @param array<string, array<string, DtoType>> $schema
+     * @param DtoSchemaMap $schema
      */
     public function mergeDtoSchema(array $schema): void
     {
-        $merged = $this->setup->getDtoSchema();
-
-        foreach ($schema as $className => $properties) {
-            foreach ($properties as $property => $type) {
-                $existing = $merged[$className][$property] ?? null;
-
-                if ($existing instanceof DtoType && !$existing->isSameShapeAs($type)) {
-                    throw MalformedDtoSchemaException::conflictingRedeclaration($className, $property);
-                }
-
-                $merged[$className][$property] = $type;
-            }
-        }
-
-        $this->setup->setDtoSchema($merged);
+        $this->setup->setDtoSchema(DtoSchema::merge($this->setup->getDtoSchema(), $schema));
     }
 
     /**

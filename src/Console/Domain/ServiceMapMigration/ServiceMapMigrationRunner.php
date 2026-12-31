@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\ServiceMapMigration;
 
+use Gacela\Console\Domain\ClassLoading\ScannedFile;
 use Gacela\Console\Domain\FileContent\FileContentIoInterface;
 use OuterIterator;
 use SplFileInfo;
 
 use function file_get_contents;
 use function str_contains;
-use function str_starts_with;
-
-use const DIRECTORY_SEPARATOR;
 
 /**
  * Runs {@see ServiceMapMigrator} over the files a project actually scans.
@@ -45,7 +43,7 @@ final class ServiceMapMigrationRunner
 
         /** @var SplFileInfo $fileInfo */
         foreach ($this->fileIterator as $fileInfo) {
-            $path = $this->readablePhpFile($fileInfo);
+            $path = ScannedFile::pathOf($fileInfo);
             if ($path === null) {
                 continue;
             }
@@ -72,21 +70,5 @@ final class ServiceMapMigrationRunner
         }
 
         return $changed;
-    }
-
-    private function readablePhpFile(SplFileInfo $fileInfo): ?string
-    {
-        $realPath = $fileInfo->getRealPath();
-
-        if ($realPath === false
-            || !$fileInfo->isFile()
-            || $fileInfo->getExtension() !== 'php'
-            || str_starts_with($fileInfo->getFilename(), '.')
-            || str_contains($realPath, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
-        ) {
-            return null;
-        }
-
-        return $realPath;
     }
 }

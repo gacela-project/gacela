@@ -26,12 +26,7 @@ use function file_exists;
 use function implode;
 use function is_callable;
 use function is_string;
-use function json_encode;
 use function sprintf;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 final class ValidateConfigCommand extends Command
 {
@@ -66,10 +61,7 @@ final class ValidateConfigCommand extends Command
         $report = $this->buildReport();
 
         if ($format === 'json') {
-            $output->writeln(json_encode(
-                $report->toArray(),
-                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-            ));
+            $output->writeln(ConsoleJson::encode($report->toArray()));
         } else {
             $this->renderText($output, $report);
         }
@@ -168,33 +160,25 @@ final class ValidateConfigCommand extends Command
 
     private function validateBindings(Container $container): ValidationSection
     {
+        $bindings = $container->getBindings();
+
+        if ($bindings === []) {
+            return new ValidationSection(self::BINDINGS, 'Checking bindings...', '', [
+                ValidationFinding::note('No bindings configured'),
+            ]);
+        }
+
+        $summary = sprintf(
+            'Found %d binding%s',
+            count($bindings),
+            count($bindings) === 1 ? '' : 's',
+        );
+
         $findings = [];
-        $summary = '';
-
-        try {
-            $bindings = $container->getBindings();
-
-            if ($bindings === []) {
-                return new ValidationSection(self::BINDINGS, 'Checking bindings...', '', [
-                    ValidationFinding::note('No bindings configured'),
-                ]);
-            }
-
-            $summary = sprintf(
-                'Found %d binding%s',
-                count($bindings),
-                count($bindings) === 1 ? '' : 's',
-            );
-
-            $inspector = new BindingInspector();
-            foreach ($bindings as $id => $value) {
-                $key = Container::idOfKey($id);
-                $findings[] = $inspector->inspect($key, $value);
-            }
-        } catch (Throwable $throwable) {
-            $findings[] = ValidationFinding::failure(
-                sprintf('Error validating bindings: %s', $throwable->getMessage()),
-            );
+        $inspector = new BindingInspector();
+        foreach ($bindings as $id => $value) {
+            $key = Container::idOfKey($id);
+            $findings[] = $inspector->inspect($key, $value);
         }
 
         return new ValidationSection(self::BINDINGS, 'Checking bindings...', $summary, $findings);

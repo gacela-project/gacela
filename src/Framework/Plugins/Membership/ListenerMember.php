@@ -6,6 +6,8 @@ namespace Gacela\Framework\Plugins\Membership;
 
 /**
  * One `#[AsListener]` declaration: a method that listens to an event.
+ *
+ * @psalm-type ListenerMemberRow = array{0: class-string, 1: class-string, 2: string}
  */
 final class ListenerMember
 {
@@ -21,7 +23,7 @@ final class ListenerMember
     }
 
     /**
-     * @param array{0: class-string, 1: class-string, 2: string} $row
+     * @param ListenerMemberRow $row
      */
     public static function fromRow(array $row): self
     {
@@ -29,7 +31,7 @@ final class ListenerMember
     }
 
     /**
-     * @return array{0: class-string, 1: class-string, 2: string}
+     * @return ListenerMemberRow
      */
     public function toRow(): array
     {

@@ -16,7 +16,7 @@ use function array_key_exists;
  */
 trait ServiceResolverAwareTrait
 {
-    /** @var array<string,mixed> */
+    /** @var array<string,object> */
     private array $customServices = [];
 
     /** @var array<class-string,DocBlockResolver> */

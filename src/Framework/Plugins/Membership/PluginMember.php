@@ -6,6 +6,8 @@ namespace Gacela\Framework\Plugins\Membership;
 
 /**
  * One `#[Plugin]` declaration: a class that joins the stack of a contract.
+ *
+ * @psalm-type PluginMemberRow = array{0: class-string, 1: class-string, 2: int}
  */
 final class PluginMember
 {
@@ -21,7 +23,7 @@ final class PluginMember
     }
 
     /**
-     * @param array{0: class-string, 1: class-string, 2: int} $row
+     * @param PluginMemberRow $row
      */
     public static function fromRow(array $row): self
     {
@@ -29,7 +31,7 @@ final class PluginMember
     }
 
     /**
-     * @return array{0: class-string, 1: class-string, 2: int}
+     * @return PluginMemberRow
      */
     public function toRow(): array
     {

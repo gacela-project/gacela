@@ -17,12 +17,6 @@ use Symfony\Component\Console\Output\ConsoleOutput;
 
 use Symfony\Component\Console\Output\OutputInterface;
 
-use function json_encode;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
-
 /**
  * @method ConsoleFacade getFacade()
  */
@@ -54,10 +48,7 @@ final class ListModulesCommand extends Command
         $modules = $this->getFacade()->findAllAppModules($filter);
 
         if (ConsoleInput::format($input) === 'json') {
-            $output->writeln(json_encode(
-                $this->describe($modules),
-                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-            ));
+            $output->writeln(ConsoleJson::encode($this->describe($modules)));
 
             return self::SUCCESS;
         }

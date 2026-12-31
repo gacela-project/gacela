@@ -53,7 +53,7 @@ final class DependencyTreeInspector
      * The root itself is dropped: it is what was asked about, not something it
      * depends on -- the same reason `flatten()` leaves it out.
      *
-     * @param array<string, mixed> $bindings
+     * @param array<string, class-string|callable|object> $bindings
      * @param list<ContainerDependencyNode> $children
      *
      * @return list<DependencyTreeNode>
@@ -80,7 +80,7 @@ final class DependencyTreeInspector
      * merges every parent container's map on each call, so building it per node
      * would make inspecting a scope scale with the size of its parent.
      *
-     * @param array<string, mixed> $bindings
+     * @param array<string, class-string|callable|object> $bindings
      */
     private function classify(Container $container, array $bindings, string $id): ProvisionStatus
     {

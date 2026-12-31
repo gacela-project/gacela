@@ -21,7 +21,6 @@ final class MigrationResult
      */
     public function __construct(
         public readonly string $path,
-        public readonly string $originalCode,
         public readonly string $migratedCode,
         public readonly array $declared,
     ) {
@@ -29,7 +28,7 @@ final class MigrationResult
 
     public static function unchanged(string $path, string $code): self
     {
-        return new self($path, $code, $code, []);
+        return new self($path, $code, []);
     }
 
     public function hasChanges(): bool

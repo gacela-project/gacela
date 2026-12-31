@@ -29,7 +29,6 @@ final class ComposerPackage
      */
     private function __construct(
         public readonly string $name,
-        public readonly string $manifestPath,
         public readonly string $rootDir,
         public readonly array $autoloadPrefixes,
         public readonly array $required,
@@ -41,7 +40,7 @@ final class ComposerPackage
     /**
      * @param array<array-key, mixed> $decoded
      */
-    public static function fromDecodedJson(array $decoded, string $manifestPath, string $rootDir): ?self
+    public static function fromDecodedJson(array $decoded, string $rootDir): ?self
     {
         $name = $decoded['name'] ?? null;
 
@@ -53,7 +52,6 @@ final class ComposerPackage
 
         return new self(
             name: $name,
-            manifestPath: $manifestPath,
             rootDir: $rootDir,
             autoloadPrefixes: self::prefixesOf($decoded['autoload'] ?? null),
             required: self::keysOf($decoded['require'] ?? null),

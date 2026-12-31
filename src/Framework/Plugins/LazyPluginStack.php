@@ -93,7 +93,6 @@ final class LazyPluginStack implements PluginStack
             throw PluginStackException::classDoesNotExist($className, $this->contract);
         }
 
-        /** @var object $instance */
         $instance = $this->container->get($className);
 
         // Checked on first resolve rather than at registration, because a class
@@ -106,7 +105,6 @@ final class LazyPluginStack implements PluginStack
             throw PluginStackException::doesNotImplementContract($className, $this->contract);
         }
 
-        /** @var TPlugin $instance */
         return $this->resolved[$position] = $instance;
     }
 }

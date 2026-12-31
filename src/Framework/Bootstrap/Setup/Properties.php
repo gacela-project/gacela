@@ -11,8 +11,6 @@ use Gacela\Framework\Config\GacelaConfigBuilder\AppConfigBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\BindingsBuilder;
 use Gacela\Framework\Config\GacelaConfigBuilder\SuffixTypesBuilder;
 use Gacela\Framework\Config\GacelaFileConfig\GacelaConfigFileInterface;
-use Gacela\Framework\Config\Schema\ConfigType;
-use Gacela\Framework\Dto\Schema\DtoType;
 use Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher;
 use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
 
@@ -33,13 +31,15 @@ use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type ConfigKeyValues from SetupGacelaInterface
  * @psalm-import-type SpecificListenerList from ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class Properties
 {
     /** @var callable(AppConfigBuilder):void */
     public $appConfigFn;
 
-    /** @var callable(BindingsBuilder,array<string,mixed>):void */
+    /** @var callable(BindingsBuilder,ExternalServicesMap):void */
     public $bindingsFn;
 
     /** @var callable(SuffixTypesBuilder):void */
@@ -75,10 +75,10 @@ final class Properties
     /** @var ?ConfigKeyValues */
     public ?array $configKeyValues = null;
 
-    /** @var ?array<array-key, ConfigType> */
+    /** @var ?ConfigTypesMap */
     public ?array $configSchema = null;
 
-    /** @var ?array<string, array<string, DtoType>> */
+    /** @var ?DtoSchemaMap */
     public ?array $dtoSchema = null;
 
     public ?bool $shouldValidateConfigSchemaOnBoot = null;

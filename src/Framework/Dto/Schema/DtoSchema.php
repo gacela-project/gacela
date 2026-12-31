@@ -77,6 +77,36 @@ final class DtoSchema
         return new self($checked);
     }
 
+    /**
+     * A property has one shape, whichever source declares it again: the code
+     * of the first declarer reads the same generated class.
+     *
+     * @internal
+     *
+     * @param array<string, array<string, DtoType>> $declared
+     * @param array<string, array<string, DtoType>> $added
+     *
+     * @throws MalformedDtoSchemaException
+     *
+     * @return array<string, array<string, DtoType>>
+     */
+    public static function merge(array $declared, array $added): array
+    {
+        foreach ($added as $className => $properties) {
+            foreach ($properties as $property => $type) {
+                $existing = $declared[$className][$property] ?? null;
+
+                if ($existing instanceof DtoType && !$existing->isSameShapeAs($type)) {
+                    throw MalformedDtoSchemaException::conflictingRedeclaration($className, $property);
+                }
+
+                $declared[$className][$property] = $type;
+            }
+        }
+
+        return $declared;
+    }
+
     public function isEmpty(): bool
     {
         return $this->shapes === [];

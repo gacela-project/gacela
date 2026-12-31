@@ -6,6 +6,7 @@ namespace Gacela\Console\Domain\AllAppModules;
 
 use Gacela\Console\Domain\ClassLoading\ClassLoadFailures;
 use Gacela\Console\Domain\ClassLoading\ScannedClass;
+use Gacela\Console\Domain\ClassLoading\ScannedFile;
 use Gacela\Framework\AbstractFacade;
 use Gacela\Framework\ClassResolver\ClassNameFinder\ClassValidator;
 use OuterIterator;
@@ -63,14 +64,8 @@ final class AllAppModulesFinder
      */
     private function findFacadeClass(SplFileInfo $fileInfo, string $filter): ?string
     {
-        $realPath = $fileInfo->getRealPath();
-
-        if ($realPath === false
-            || !$fileInfo->isFile()
-            || $fileInfo->getExtension() !== 'php'
-            || str_starts_with($fileInfo->getFilename(), '.')
-            || str_contains($realPath, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
-        ) {
+        $realPath = ScannedFile::pathOf($fileInfo);
+        if ($realPath === null) {
             return null;
         }
 
@@ -84,7 +79,7 @@ final class AllAppModulesFinder
         }
 
         $namespace = $this->getNamespace($fileContent);
-        $className = $this->buildClassName($fileInfo);
+        $className = ScannedFile::classNameOf($fileInfo);
 
         if ($className === '' || $namespace === '') {
             return null;
@@ -167,16 +162,6 @@ final class AllAppModulesFinder
     private function getNamespace(string $fileContent): string
     {
         return DeclaredNamespace::of($fileContent);
-    }
-
-    private function buildClassName(SplFileInfo $fileInfo): string
-    {
-        $pieces = explode(DIRECTORY_SEPARATOR, $fileInfo->getFilename());
-        $filename = end($pieces);
-
-        $dotPos = strpos($filename, '.');
-
-        return $dotPos !== false ? substr($filename, 0, $dotPos) : $filename;
     }
 
     /**

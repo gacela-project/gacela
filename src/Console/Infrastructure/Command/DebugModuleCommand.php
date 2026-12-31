@@ -23,14 +23,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function array_filter;
 use function array_values;
 use function class_exists;
-use function json_encode;
 use function ltrim;
 
 use function sprintf;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
 
 /**
  * @method ConsoleFacade getFacade()
@@ -59,7 +54,7 @@ final class DebugModuleCommand extends Command
         if ($modules === []) {
             $message = sprintf('No module matches "%s".', $moduleName);
             $output->writeln($input->getOption('json') === true
-                ? json_encode(['error' => $message], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+                ? ConsoleJson::encode(['error' => $message])
                 : sprintf('<comment>%s</comment>', $message));
 
             if ($input->getOption('json') !== true) {
@@ -120,10 +115,7 @@ final class DebugModuleCommand extends Command
             ];
         }
 
-        $output->writeln(json_encode(
-            $payload,
-            JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-        ));
+        $output->writeln(ConsoleJson::encode($payload));
 
         return Command::SUCCESS;
     }

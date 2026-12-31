@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gacela\StaticAnalysis\ModuleRules;
 
 use RuntimeException;
+use Throwable;
 
 use function sprintf;
 
@@ -67,8 +68,8 @@ final class MalformedModuleRulesException extends RuntimeException
         return new self(sprintf('Cannot read the module rules file: "%s".', $path));
     }
 
-    public static function invalidJson(string $path, string $error): self
+    public static function invalidJson(string $path, string $error, ?Throwable $previous = null): self
     {
-        return new self(sprintf('"%s" is not valid JSON: %s', $path, $error));
+        return new self(sprintf('"%s" is not valid JSON: %s', $path, $error), previous: $previous);
     }
 }

@@ -12,7 +12,6 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use SplFileInfo;
-use Throwable;
 
 use function dirname;
 use function is_string;
@@ -112,11 +111,7 @@ final class ModulePublicApiScanner
 
     private function directoryOf(AppModule $module): ?string
     {
-        try {
-            $facadeFile = (new ReflectionClass($module->facadeClass()))->getFileName();
-        } catch (Throwable) {
-            return null;
-        }
+        $facadeFile = (new ReflectionClass($module->facadeClass()))->getFileName();
 
         return is_string($facadeFile) ? dirname($facadeFile) : null;
     }

@@ -6,7 +6,7 @@ namespace Gacela\Console\Domain\IdeMeta;
 
 /**
  * What `getProvidedDependency()` answers for each string id an application
- * registers -- and which ids have no single answer.
+ * registers, and which ids have no single answer.
  */
 final class ProvidedDependencyMap
 {
@@ -29,14 +29,9 @@ final class ProvidedDependencyMap
     }
 
     /**
-     * Ids two providers register with different types.
-     *
-     * They are reported rather than emitted because the editor map is keyed on
-     * the argument value across the whole application, while
-     * `getProvidedDependency()` reads the calling module's own container. One
-     * entry would therefore be right in one module and wrong in the other, and
-     * a wrong type is worse than an absent one: it type-checks a call that
-     * fails.
+     * Ids two providers register with different types. They are reported and not
+     * emitted: the editor map covers the whole application, while each module reads
+     * its own container, so one entry would be wrong in one of the modules.
      *
      * @return array<string, list<class-string>>
      */

@@ -18,21 +18,11 @@ use function strpos;
 use function strspn;
 
 /**
- * The one reader of `vendor/composer/installed.json`.
+ * The one reader of `vendor/composer/installed.json`, for package discovery and
+ * for `doctor`. That file says what is installed; `composer.lock` also lists
+ * what `--no-dev` left out.
  *
- * Two things read that file -- package discovery at bootstrap, and the `doctor`
- * check that reports on what packages declared -- and a second parser of the
- * same file is how the two drift apart. It lives below the console because
- * discovery runs during `Gacela::bootstrap()`, where nothing of the console is
- * loaded.
- *
- * Absent, unreadable and malformed all collapse to null on purpose: this is a
- * manifest nobody here owns, and for every caller the three are the same
- * outcome -- there is nothing to read, so nothing is discovered.
- *
- * `installed.json` rather than `composer.lock`: the lock file says what should
- * be installed, and this one says what is, which is what `--no-dev` leaves
- * behind and what the running application actually has on disk.
+ * An absent, unreadable or malformed file gives null: there is nothing to read.
  */
 final class InstalledPackagesReader
 {
@@ -65,11 +55,9 @@ final class InstalledPackagesReader
     }
 
     /**
-     * The same, or an empty list when no package has the key anywhere.
-     *
-     * To decode the manifest of a real project takes over a millisecond, and
-     * without a file cache every bootstrap asks. To look for the key first
-     * takes a tenth of that, and most projects install no package with it.
+     * The same, or an empty list when no package has the key anywhere. Searching
+     * the text for the key is about ten times faster than decoding the file, which
+     * every bootstrap without a file cache would do.
      *
      * @param string $key made of the letters a to z: JSON can spell others in
      *                    ways that the search does not know
@@ -87,18 +75,8 @@ final class InstalledPackagesReader
     }
 
     /**
-     * What the file is right now, cheap enough to ask on every boot.
-     *
-     * Size and modification time, not a hash of the contents: hashing means
-     * reading the whole file, and not reading it is the entire purpose of the
-     * cache this keys. A `composer install` rewrites the file, so both halves
-     * move together in practice -- but a reinstall of the same package set
-     * leaves the size alone, and swapping one package for another of the same
-     * name length leaves nothing but the size to notice.
-     *
-     * Null when there is no file, which is the same answer `read()` gives: a
-     * caller that gets null here has nothing to key a cache on and nothing to
-     * discover either.
+     * Size and modification time of the file, or null when there is none. Not a
+     * hash, which would mean reading the whole file on every boot.
      */
     public function fingerprint(): ?string
     {
@@ -159,9 +137,8 @@ final class InstalledPackagesReader
         /** @var mixed $packages */
         $packages = $decoded['packages'] ?? $decoded;
 
-        // Keys dropped rather than preserved: every caller iterates, and
-        // Composer 1 wrote the list at the top level where Composer 2 writes it
-        // under `packages`.
+        // Composer 1 wrote the list at the top level, Composer 2 writes it under
+        // `packages`.
         return is_array($packages) ? array_values($packages) : null;
     }
 }

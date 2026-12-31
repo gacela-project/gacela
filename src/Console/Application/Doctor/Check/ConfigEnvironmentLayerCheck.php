@@ -14,26 +14,16 @@ use function implode;
 use function sprintf;
 
 /**
- * Which files a base config path matched and the base layer does not read.
+ * Lists the files a base config path matched and the base layer does not read,
+ * because their name says they belong to an environment; see
+ * {@see EnvironmentLayer} for the rule.
  *
- * `addAppConfig('config/*.php')` globs literally, so it also matches the
- * environment files the framework names itself -- `app-prod.php`,
- * `app-prod-eu.php` -- and used to read every one of them into the base layer,
- * on every run, before the chain that selects one was applied. The loader now
- * excludes them by name; see {@see EnvironmentLayer} for the rule.
+ * A file like `config/app-extra.php` may not be meant that way. Every excluded
+ * file is named with its base file and the values that load it, so the project
+ * can rename it.
  *
- * The rule reads filenames, and a filename does not carry intent. A project with
- * `config/app.php` and a genuinely unrelated `config/app-extra.php` has the
- * second one excluded too, and read only where the chain resolves to `extra`.
- * That is what this check is for: an exclusion nobody is told about would trade
- * one silent wrong value for a silent missing one, which is no better. Every
- * excluded file is named here, with the base file it is taken to refine and the
- * values that put it in play, so a project whose file is not an environment
- * layer can see it and rename it.
- *
- * Reported as a pass, not a warning: the arrangement is the correct one for
- * every project that uses `APP_ENV` or a dimension at all, and warning on it
- * would fail `doctor --strict` on all of them.
+ * A pass, not a warning: every project that uses `APP_ENV` has such files, and a
+ * warning would fail `doctor --strict`.
  */
 final class ConfigEnvironmentLayerCheck implements HealthCheck
 {
@@ -77,15 +67,11 @@ final class ConfigEnvironmentLayerCheck implements HealthCheck
     }
 
     /**
-     * The values that put one layer in play.
+     * The values that load one layer: `APP_ENV`, then each declared dimension in
+     * declaration order.
      *
-     * The suffix is the whole chain, and the chain is `APP_ENV` followed by each
-     * declared dimension in declaration order, so naming the variables is a
-     * matter of pairing them off. More segments than the chain has links means
-     * the split cannot be named: with no dimension declared, `app-prod-eu.php`
-     * is `APP_ENV=prod-eu` -- a hyphen is legal in an environment name -- and
-     * printing a variable this project never declared would be worse than
-     * printing the suffix as it stands.
+     * With more segments than variables the split is unknown, because a hyphen is
+     * legal in an environment name, so the suffix is printed as it stands.
      */
     private function whenLoaded(string $suffix): string
     {

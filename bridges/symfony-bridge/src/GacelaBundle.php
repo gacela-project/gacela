@@ -9,11 +9,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
 /**
- * Gacela inside a Symfony application.
- *
- * Register it and the four things every Symfony/Gacela project wires by hand
- * are done: the `#[Inject]` compiler pass, bootstrapping from the kernel, the
- * console commands, and warming the caches with Symfony's own `cache:warmup`.
+ * Gacela inside a Symfony application. It bootstraps Gacela from the kernel, and
+ * registers the `#[Inject]` compiler pass, the console commands, and a cache
+ * warmer for Symfony's own `cache:warmup`.
  *
  * ```php
  * // config/bundles.php
@@ -32,9 +30,7 @@ final class GacelaBundle extends Bundle
     }
 
     /**
-     * Every boot bootstraps again, on purpose: a kernel can boot more than once
-     * in one process, and the second boot's configuration is the one that
-     * should be in force -- not whatever the first one left behind.
+     * Every boot bootstraps again, so the latest kernel's configuration applies.
      */
     public function boot(): void
     {

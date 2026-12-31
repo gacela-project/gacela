@@ -11,15 +11,9 @@ use function sprintf;
 /**
  * An installed package's declared Gacela config was read and merged.
  *
- * One per discovered package, dispatched in merge order, which is the order
- * `position()` counts. Dispatched *after* the whole configuration is assembled
- * rather than as each package is merged: the dispatcher is built from the merged
- * listeners, so firing during the merge would fire before the project's own
- * listeners exist, and a listener in `gacela.php` -- the natural place to log
- * what a boot picked up -- would never see it.
- *
- * `configFile()` is the absolute path of the file that ran, so a boot that picked
- * up something unexpected names it rather than describing it.
+ * One per package, in merge order, dispatched after the whole configuration is
+ * assembled, so that a listener in `gacela.php` receives it. `configFile()` is
+ * the absolute path of the file that ran.
  */
 final class PackageConfigMergedEvent implements GacelaEventInterface
 {

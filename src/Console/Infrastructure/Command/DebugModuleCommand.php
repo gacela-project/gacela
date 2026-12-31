@@ -145,16 +145,9 @@ final class DebugModuleCommand extends Command
     }
 
     /**
-     * The ids this module's own Provider declares, which is the question
-     * `getProvidedDependency('...')` asks and the one nothing here answered:
-     * the Provider was listed as a pillar and its whole purpose left blank,
-     * while `Bindings` below reports the *application's* container, identical
-     * for every module printed.
-     *
-     * Attribute-declared ids only, and labelled as such. A Provider may also
-     * `set()` ids imperatively inside `provideModuleDependencies()`, and
-     * finding those means running it against a container -- which resolves the
-     * services, for a command whose job is to describe rather than to build.
+     * The ids this module's own Provider declares by attribute, and labelled as such.
+     * Finding the ones it `set()`s in `provideModuleDependencies()` would mean
+     * running it, and this command does not build services.
      */
     private function renderProvides(OutputInterface $output, AppModule $module): void
     {
@@ -193,15 +186,8 @@ final class DebugModuleCommand extends Command
     }
 
     /**
-     * The classes this module lets other modules touch without going through
-     * its Facade -- the ones carrying `#[PublicApi]`, and the ones sitting in a
-     * sub-namespace it publishes by convention.
-     *
-     * The surface is declared where each class lives, which is the right place
-     * to write it and the wrong place to read it from: answering "what does
-     * Billing export" used to mean opening every file in Billing. The same
-     * boundary the analysers use decides, so this section and what PHPStan and
-     * Psalm let through cannot disagree.
+     * The classes other modules may use without going through the Facade: those with
+     * `#[PublicApi]`, and those in a sub-namespace the module publishes by convention.
      */
     private function renderPublicApi(OutputInterface $output, AppModule $module): void
     {
@@ -228,15 +214,8 @@ final class DebugModuleCommand extends Command
     }
 
     /**
-     * The application's container, which is why this takes no module: bindings
-     * are registered on one container for the whole project, so there is no
-     * module-scoped answer to give here.
-     *
-     * It used to say `Bindings` under a heading naming the module, next to four
-     * sections that really are about that module -- so an id another module's
-     * Provider declares read as this one depending on it, and an id missing
-     * from the list read as this one not binding it. `Provides` above is the
-     * module-scoped section; this one is labelled for what it is.
+     * The bindings of the application's container, which are the same for every module.
+     * `Provides` above is the module's own section.
      */
     private function renderBindings(OutputInterface $output): void
     {

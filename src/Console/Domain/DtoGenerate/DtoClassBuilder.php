@@ -19,21 +19,11 @@ use function substr;
 use function ucfirst;
 
 /**
- * Writes one declared shape as php source.
+ * Writes one declared shape as php source. Not a scaffolder stub, because those
+ * cannot loop over properties.
  *
- * A dedicated builder rather than a scaffolder stub: `FileContentGenerator`
- * substitutes three placeholders and cannot loop over properties. The output is
- * derived, not scaffolded -- nobody edits it afterwards, which is why the
- * command sits beside `cache:warm` rather than beside `make:file`.
- *
- * Byte-deterministic for one schema: properties arrive sorted, so regenerating
- * an unchanged declaration produces an identical file and leaves version
- * control quiet.
- *
- * The output carries `#[PublicApi]`. A declared shape is data crossing a
- * boundary by definition -- that is what it was declared for -- so the module
- * that owns it would otherwise have to publish it by hand, once per analyser,
- * for a file whose header says not to edit it.
+ * Properties are sorted, so an unchanged declaration produces an identical file.
+ * The class carries `#[PublicApi]`, because other modules are meant to use it.
  */
 final class DtoClassBuilder
 {
@@ -72,9 +62,8 @@ final class DtoClassBuilder
         $parts[] = ' * Declared with `declareDtoSchema()`; every declarer of this shape contributes';
         $parts[] = ' * to it, so the properties below may come from more than one package.';
         $parts[] = ' */';
-        // Below the docblock, never above it: an attribute in front of a doc
-        // comment leaves the comment attached to nothing, and the header saying
-        // not to edit the file is the first thing a reader needs.
+        // Below the docblock: an attribute in front of a doc comment leaves the
+        // comment attached to nothing.
         $parts[] = '#[' . $this->referenceTo(PublicApi::class, $shortName) . ']';
         $parts[] = 'final class ' . $shortName;
         $parts[] = '{';
@@ -105,10 +94,9 @@ final class DtoClassBuilder
         $params = [];
 
         foreach ($properties as $property => $type) {
-            // Every property is nullable on the way in, including the required
-            // ones: `fromArray()` accepts a partial payload and the getter is
-            // what refuses to answer. Rejecting at construction would make the
-            // error name the array rather than the property nobody set.
+            // Every property is nullable here, the required ones too:
+            // `fromArray()` accepts a partial payload, and the getter names the
+            // property that nobody set.
             $params[] = sprintf('        private readonly ?%s $%s = null,', $type->phpType(), $property);
         }
 
@@ -158,10 +146,7 @@ final class DtoClassBuilder
             );
         }
 
-        // A required getter is non-nullable, which is the whole point of
-        // declaring it required: the consumer writes no null check, and reading
-        // one nothing set names the property rather than failing later on a
-        // null somewhere else.
+        // A required getter is non-nullable, and throws when nothing set it.
         return $doc . sprintf(
             "    public function %s(): %s\n    {\n        if (\$this->%s === null) {\n"
             . "            throw %s::forProperty(self::class, '%s');\n"

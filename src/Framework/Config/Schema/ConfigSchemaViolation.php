@@ -8,10 +8,6 @@ use function sprintf;
 
 /**
  * One configuration key that does not match what was declared for it.
- *
- * The message is built where the declaration is known, so whoever reports it --
- * `validate:config`, `doctor`, a boot-time check -- does not have to rebuild the
- * same sentence three times.
  */
 final class ConfigSchemaViolation
 {

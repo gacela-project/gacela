@@ -17,12 +17,9 @@ final class CacheableConfig
     private static ?CacheStorageInterface $storage = null;
 
     /**
-     * Whether the storage above came from the application rather than from
-     * getStorage()'s lazy default. `Gacela::resetCache()` is an in-memory
-     * reset: it clears the default, and must leave a registered backend alone.
-     * That one is typically APCu or Redis, shared with the rest of the
-     * application, where `clear()` removes everything and not just Gacela's
-     * entries.
+     * Whether the application registered the storage above. `Gacela::resetCache()`
+     * must not clear such a backend: it is typically APCu or Redis, shared with the
+     * rest of the application.
      */
     private static bool $storageIsUserSupplied = false;
 
@@ -36,9 +33,8 @@ final class CacheableConfig
     }
 
     /**
-     * Clear the method cache only when the framework owns the backend, i.e. it
-     * is the in-memory one `getStorage()` creates lazily. Call
-     * `CacheableTrait::clearMethodCache()` to clear whoever owns it.
+     * Clear the method cache only when it is the in-memory default. Call
+     * `CacheableTrait::clearMethodCache()` to clear any backend.
      */
     public static function clearFrameworkOwnedStorage(): void
     {
@@ -55,13 +51,9 @@ final class CacheableConfig
     }
 
     /**
-     * Whether the application registered a backend, or is running on the
-     * in-memory default.
-     *
-     * Asked by `doctor`: the default dies with the process, so a `#[Cacheable]`
-     * method behind it caches nothing across requests. Reading it rather than
-     * `getStorage()` on purpose -- calling that would *create* the default and
-     * make the answer true for anyone who asked afterwards.
+     * Whether the application registered a backend. `doctor` asks, because the
+     * default dies with the process. Unlike `getStorage()`, this does not create the
+     * default.
      */
     public static function hasUserSuppliedStorage(): bool
     {

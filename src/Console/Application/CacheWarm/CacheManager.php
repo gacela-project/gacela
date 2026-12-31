@@ -67,9 +67,8 @@ final class CacheManager
     }
 
     /**
-     * Absolute path of the primary warm cache (the class-resolution cache
-     * written by cache:warm) -- the current bootstrap's file, fingerprint
-     * included, or the report would name a path nothing writes (#681).
+     * Absolute path of the class-resolution cache that cache:warm writes for the
+     * current bootstrap, fingerprint included.
      */
     public function getCacheFilePath(): string
     {
@@ -137,11 +136,9 @@ final class CacheManager
         $cacheDir = $this->cacheDir();
         $appRoot = Config::getInstance()->getAppRootDir();
 
-        // Every spelling: the app-scoped name `put()` writes, the unscoped one
-        // written before the caches were scoped, and every bootstrap
-        // fingerprint of the class-name and plugin membership caches (#681) -- `cache:clear` that
-        // left one entrypoint's file behind would leave the stale answers it
-        // holds reachable.
+        // Every name a cache file can have: scoped to the app, the older unscoped
+        // one, and one per bootstrap fingerprint. `cache:clear` must not leave
+        // one behind that still answers.
         return array_merge(
             array_map(
                 static fn (string $filename): string => AbstractPhpFileCache::absoluteFilename($cacheDir, $filename, $appRoot),

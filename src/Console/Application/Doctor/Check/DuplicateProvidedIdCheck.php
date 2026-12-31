@@ -16,18 +16,11 @@ use function implode;
 use function sprintf;
 
 /**
- * One `#[Provides]` id declared twice on the same Provider.
+ * One `#[Provides]` id declared twice on the same Provider: the last method wins
+ * and the others never run.
  *
- * `ProvidesScanner::scan()` walks the methods in order and `set()`s each id, so
- * the last one wins and every method before it is dead. Nothing says so: both
- * methods read as live, the container answers with one of them, and the only
- * symptom is a value that is not the one the method you were looking at
- * returns.
- *
- * Reported per Provider rather than across the application, because that is
- * where it is unambiguous. Each module resolves through its own container, so
- * two modules declaring the same id is not a collision -- it is two modules
- * each answering for themselves.
+ * Checked per Provider, because each module resolves through its own container,
+ * so two modules may declare the same id.
  */
 final class DuplicateProvidedIdCheck implements HealthCheck
 {

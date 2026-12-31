@@ -38,17 +38,10 @@ final class ClassNameFinder implements ClassNameFinderInterface
     {
         $cacheKey = $classInfo->getCacheKey();
 
-        // A persisted entry outlives the class it names: rename or delete a
-        // Factory and deploy without clearing the cache dir, and the hit still
-        // resolves to a class that is gone. Nothing downstream catches it --
-        // the container answers `null` for a class it cannot find, and
-        // `AbstractClassResolver::createInstance()` is typed to return an
-        // object -- so the run dies on a TypeError naming neither the class,
-        // the cache, nor `cache:clear`.
-        //
-        // Checking costs nothing on the warm path: ClassValidator memoizes
-        // class_exists, and a name that survives this is about to be autoloaded
-        // anyway to be instantiated.
+        // A persisted entry outlives the class it names, for example after a
+        // deploy that does not clear the cache. Without this check the run fails
+        // with a TypeError that names neither the class nor the cache.
+        // ClassValidator memoizes the answer, so a warm path pays nothing.
         if ($this->cache->has($cacheKey)) {
             $cached = $this->cache->get($cacheKey);
 

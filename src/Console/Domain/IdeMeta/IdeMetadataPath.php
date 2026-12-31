@@ -5,15 +5,9 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\IdeMeta;
 
 /**
- * Where the generated metadata lives, asked once by everything that reads or
- * writes it.
- *
- * The directory form of `.phpstorm.meta.php` rather than the file form: a
- * project that keeps its own hand-written root meta file must not have it
- * overwritten, and PhpStorm reads every file in the directory.
- *
- * It belongs in the project tree because that is the only place an editor
- * looks. The cache directory is not an option because PhpStorm does not scan it.
+ * Where the generated metadata lives. PhpStorm only looks in the project tree,
+ * and reads every file in a `.phpstorm.meta.php` directory. The directory form
+ * keeps a hand-written root meta file from being overwritten.
  */
 final class IdeMetadataPath
 {

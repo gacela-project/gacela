@@ -35,11 +35,8 @@ final class ConstructorInspection
     }
 
     /**
-     * Parameters the container cannot satisfy, having looked.
-     *
-     * Narrower than {@see unresolvableCount()}, which also counts the ones the
-     * inspector declined to read: a union-typed parameter is not walked, and
-     * failing a build over it would blame a project for a gap in this tool.
+     * Parameters the container cannot satisfy. {@see unresolvableCount()} also
+     * counts the ones the inspector does not read, such as union types.
      */
     public function faultCount(): int
     {
@@ -55,8 +52,8 @@ final class ConstructorInspection
     }
 
     /**
-     * Parameters nothing here has an opinion about, reported so a clean run
-     * does not read as "everything was checked".
+     * Parameters the inspector does not read, reported so a clean run does not look
+     * as if everything was checked.
      */
     public function notInspectedCount(): int
     {

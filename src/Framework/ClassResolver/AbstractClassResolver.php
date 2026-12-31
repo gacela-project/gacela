@@ -63,18 +63,10 @@ abstract class AbstractClassResolver
     abstract public function resolve(object|string $caller): ?object;
 
     /**
-     * The container the four pillars are constructed from.
+     * The container the four pillars are constructed from. A tool that reports on
+     * pillar construction must ask this one, not `Gacela::container()`.
      *
-     * Exposed so a tool that reports on pillar construction can ask the
-     * container that performs it rather than `Gacela::container()`, which is
-     * configured from the same declarations but is not the one doing the
-     * building -- so any disagreement between the two is invisible to it.
-     * {@see \Gacela\Console\Application\Debug\ConstructorInspector}
-     *
-     * Built on first pillar resolution rather than at bootstrap: a process that
-     * resolves no pillar -- a console command reading config, say -- should not
-     * pay to assemble it, which is also why {@see \Gacela\Framework\AbstractFactory}
-     * defers the application container.
+     * Built on first use, so a process that resolves no pillar does not pay for it.
      *
      * @internal
      */
@@ -308,23 +300,9 @@ abstract class AbstractClassResolver
     }
 
     /**
-     * Asked of the ConfigFactory every time rather than memoized here.
-     *
-     * A resolver instance can outlive the bootstrap that built it -- the ones
-     * held by `ServiceResolverAwareTrait::$docBlockServiceResolvers` are a trait
-     * static, which no reset can reach -- and a memo on this object was then a
-     * copy of the *previous* application's merged configuration, from which
-     * it built the shared container. A second bootstrap in one
-     * process therefore resolved its pillars against the first application's
-     * bindings: silently, and only for whoever had used a `#[ServiceMap]`
-     * accessor before.
-     *
-     * Nothing is re-derived by removing it. `ConfigFactory::createGacelaFileConfig()`
-     * memoizes the assembled file config itself, keyed by the app root and the
-     * setup identity -- which is exactly the pair that changes across a
-     * bootstrap, and exactly what this memo could not see. This is also the
-     * cold path: the callers are the class-name finder on a cache miss, and the
-     * one-time container build.
+     * Not memoized here: a resolver can outlive its bootstrap, for example in the
+     * static of `ServiceResolverAwareTrait`, and would keep the previous
+     * application's bindings. `ConfigFactory` memoizes the file itself.
      */
     private function getGacelaConfigFile(): GacelaConfigFileInterface
     {

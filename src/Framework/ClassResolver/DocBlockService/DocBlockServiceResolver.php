@@ -41,9 +41,8 @@ final class DocBlockServiceResolver extends AbstractClassResolver
     }
 
     /**
-     * Unlike the fixed resolvers, this resolver's type is set dynamically at
-     * construction, so the default must be keyed on that value rather than
-     * on the resolver's own class identity.
+     * The type is set at construction, so the default depends on that value and not
+     * on the resolver's class.
      */
     protected function createDefaultGacelaClass(): ?object
     {

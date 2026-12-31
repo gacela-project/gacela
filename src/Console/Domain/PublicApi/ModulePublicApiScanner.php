@@ -22,14 +22,8 @@ use function strrpos;
 use function substr;
 
 /**
- * What a module exports, listed rather than looked for.
- *
- * The surface is spread across a `#[PublicApi]` here and a `Shared\` namespace
- * there, which is the right place to *declare* it and the wrong place to read it
- * from: answering "what does Billing publish" meant opening every file in it.
- *
- * The same {@see ModuleBoundary} the analysers use decides, so what this prints
- * and what PHPStan and Psalm let through cannot be two different answers.
+ * Lists what a module exports. The same {@see ModuleBoundary} the analysers use
+ * decides, so this and PHPStan and Psalm agree.
  */
 final class ModulePublicApiScanner
 {
@@ -42,8 +36,7 @@ final class ModulePublicApiScanner
     }
 
     /**
-     * Every class the module publishes, sorted -- a section that reordered
-     * itself between runs would be unreadable in a diff.
+     * Every class the module publishes, sorted so that two runs can be compared.
      *
      * @return list<string>
      */
@@ -53,9 +46,8 @@ final class ModulePublicApiScanner
         $rootNamespace = $this->parentNamespaceOf($moduleNamespace);
         $directory = $this->directoryOf($module);
 
-        // A module sitting directly in the root namespace has no segment above
-        // it to be a module *of*, which is the one case the boundary cannot
-        // describe. It also cannot happen for a resolved facade.
+        // A module directly in the root namespace has no namespace above it, which
+        // the boundary cannot describe. It does not happen for a resolved facade.
         if ($rootNamespace === null || $directory === null) {
             return [];
         }
@@ -75,12 +67,9 @@ final class ModulePublicApiScanner
     }
 
     /**
-     * The class name each php file under the module would have, psr-4 style.
-     *
-     * Names rather than loaded classes: a file that holds no class, or holds one
-     * under a different name, simply fails to be published -- the boundary
-     * answers false for anything it cannot load, and a command that describes a
-     * module must not be the thing that crashes on a stray script in it.
+     * The class name each php file under the module would have, psr-4 style. A file
+     * without that class is not published, because the boundary answers false for
+     * what it cannot load.
      *
      * @return iterable<string>
      */

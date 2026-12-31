@@ -50,9 +50,8 @@ final class ValidationReport
     }
 
     /**
-     * The statuses are the values `CheckStatus` already carries -- `ok`, `warn`,
-     * `error` -- rather than a second vocabulary invented for this report, so a
-     * job reading `doctor --format=json` and this one reads the same words.
+     * The statuses are the values of `CheckStatus`, the same as in
+     * `doctor --format=json`.
      *
      * @return array{status: string, configFile: string, checks: list<array{
      *     name: string,

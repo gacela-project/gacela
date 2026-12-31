@@ -19,23 +19,11 @@ use function in_array;
 use function sprintf;
 
 /**
- * Reports a `#[Cacheable]` method that never reaches `$this->cached()`.
+ * Reports a `#[Cacheable]` method that never reaches `$this->cached()`, and so is not
+ * cached: the attribute only holds the settings that `cached()` reads.
  *
- * The attribute is metadata and nothing else: the caching happens inside
- * `cached()`, which reads it. A method carrying the attribute and not calling
- * it is not cached, is not reported by anything at runtime, and looks cached to
- * every reader -- the method says `#[Cacheable(ttl: 3600)]` right above its own
- * body. The first sign is a bill or a latency graph.
- *
- * Delegation is allowed, because the documentation describes it: `cached()` can
- * be called from a private helper, which then has to be passed `$method` and
- * `$args` explicitly, since the backtrace would otherwise land on the helper
- * and find no attribute there. So a method that reaches `cached()` through
- * siblings, however many hops away, is silent here.
- *
- * That is why this judges the class rather than the method: from a method alone
- * the helper is invisible, and a rule that could not see it would report the
- * documented pattern as a mistake.
+ * `cached()` may be called from a private helper, however many calls away, so this
+ * judges the class and not the method.
  */
 final class CacheableWithoutCachedCallAnalyser implements ClassAnalyserInterface
 {
@@ -77,9 +65,8 @@ final class CacheableWithoutCachedCallAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * The methods that call `$this->cached()`, then every method that calls one
-     * of those, until a pass adds nothing. The set only grows, so a helper cycle
-     * ends the search instead of looping.
+     * The methods that call `$this->cached()`, then every method that calls one of
+     * those, until a pass adds nothing.
      *
      * @return list<string>
      */

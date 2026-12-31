@@ -11,11 +11,8 @@ use function implode;
 use function in_array;
 
 /**
- * The `#[Plugin]`, `#[Tag]` and `#[AsListener]` members, loaded once per process.
- *
- * Asked only when a declared stack is first resolved, a tag first read or an
- * application event first dispatched, so an application that does none of
- * these never loads them.
+ * The `#[Plugin]`, `#[Tag]` and `#[AsListener]` members, loaded once per process,
+ * the first time a declared stack, a tag or an application event needs them.
  *
  * @internal
  */
@@ -112,8 +109,7 @@ final class AttributeMembership
         }
 
         // Assigned only once the load returned, so a scan that throws is
-        // thrown again on the next ask instead of leaving every stack with
-        // its declared members only.
+        // thrown again on the next ask.
         $members = $load();
 
         $byContract = [];

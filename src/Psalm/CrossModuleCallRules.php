@@ -24,11 +24,9 @@ use Psalm\Type\Union;
 use function array_push;
 
 /**
- * The half of the cross-module check that resolves the receiver of a method call
- * or a property access by type, for the boundary a call site never names.
- *
- * An expression handler rather than a class one: only the type known at the call
- * site says what the receiver is.
+ * The half of the cross-module check that resolves the receiver of a method call or
+ * a property access by type. An expression handler, because only the call site
+ * knows that type.
  *
  * @see CrossModuleRules for the half that matches written names
  */
@@ -37,8 +35,7 @@ final class CrossModuleCallRules implements AfterExpressionAnalysisInterface
     private static ?CrossModuleMethodCallAnalyser $analyser = null;
 
     /**
-     * Null turns the rule back off, so invoking the plugin twice leaves the
-     * state its latest config asked for rather than whatever a previous one set.
+     * Null turns the rule off, so no state from an earlier config is left.
      */
     public static function configure(?CrossModuleSettings $settings): void
     {

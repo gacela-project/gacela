@@ -28,22 +28,18 @@ use function strpos;
 use function substr_replace;
 
 /**
- * Points the project's `AGENTS.md` at the guide Gacela ships for coding agents.
- *
- * A pointer rather than a copy: the guide lives in the installed package, so it
- * always describes the version the project runs, and upgrading Gacela updates
- * it with nothing to regenerate. The block sits between markers, so running
- * the command again rewrites only that block and nothing the project wrote.
+ * Points the project's `AGENTS.md` at the guide Gacela ships for coding agents. A
+ * pointer and not a copy, so it always describes the installed version. The block
+ * sits between markers, and running the command again rewrites only that block.
  */
 final class AgentsInstallCommand extends Command
 {
     private const FILENAME = 'AGENTS.md';
 
     /**
-     * An agent that has a file of its own reads that one and not the shared
-     * one, so a project with such a file needs the block there too. Each may
-     * belong to somebody else, a template or a link: none of them stops the
-     * command.
+     * An agent that has a file of its own does not read the shared one, so such a
+     * file needs the block too. Each may be a template or a link that belongs to
+     * somebody else, and none of them stops the command.
      */
     private const READ_INSTEAD = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md'];
 
@@ -129,9 +125,8 @@ final class AgentsInstallCommand extends Command
     }
 
     /**
-     * An import is a path after an `@`, seen from the file that holds it, and
-     * `.claude/AGENTS.md` or the one of a monorepo root is another file. Inside
-     * code it is only text.
+     * An import is a path after an `@`, relative to the file that holds it, so
+     * `.claude/AGENTS.md` is another file. Inside code it is only text.
      */
     private function importsTheSharedFile(string $contents, string $directory): bool
     {

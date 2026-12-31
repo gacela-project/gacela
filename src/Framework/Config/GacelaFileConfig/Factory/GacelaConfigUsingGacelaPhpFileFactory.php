@@ -17,15 +17,12 @@ use function is_callable;
 use function sprintf;
 
 /**
- * The one reader of a file that returns a `callable(GacelaConfig)`.
+ * The one reader of a file that returns a `callable(GacelaConfig)`: a project's
+ * `gacela.php`, its `gacela-{APP_ENV}.php`, and the config an installed package
+ * declares.
  *
- * Three kinds of file have that shape -- a project's `gacela.php`, its
- * `gacela-{APP_ENV}.php`, and the config an installed package declares in
- * `extra.gacela.config` -- and they are read here, once each, so the shape has
- * one definition.
- *
- * `createGacelaFileConfig()` merges into the bootstrap setup, so it is called
- * once per instance. One instance per file.
+ * `createGacelaFileConfig()` merges into the bootstrap setup, so use one
+ * instance per file and call it once.
  */
 final class GacelaConfigUsingGacelaPhpFileFactory implements GacelaConfigFileFactoryInterface
 {
@@ -33,10 +30,7 @@ final class GacelaConfigUsingGacelaPhpFileFactory implements GacelaConfigFileFac
 
     private ?SetupGacela $setup = null;
 
-    /**
-     * What the file returned, when it was not a callable -- kept only to name it
-     * in the message below.
-     */
+    /** What the file returned when it was not a callable, for the message below. */
     private mixed $returned = null;
 
     public function __construct(
@@ -50,19 +44,9 @@ final class GacelaConfigUsingGacelaPhpFileFactory implements GacelaConfigFileFac
      * The setup this file declares, or null when the file does not return a
      * `callable(GacelaConfig)`.
      *
-     * Separate from `createGacelaFileConfig()`, and memoized, because package
-     * discovery has to know what the project opted out of before it runs any
-     * package's code -- and `dontDiscover()` is written in the very file this
-     * reads. Answering that by reading the file a second time would run a
-     * project's configuration twice, which is the fault this whole layer already
-     * documents at length.
-     *
-     * Null rather than an exception, because the two callers want opposite
-     * things from a file that returns nothing usable. For a project's own file
-     * it is fatal -- nothing works without it, and `createGacelaFileConfig()`
-     * below says so. For a package's it is not: installing a package must never
-     * be able to stop an application from booting, so discovery records the
-     * broken declaration and `doctor` reports it.
+     * Memoized, because package discovery reads `dontDiscover()` from it first and
+     * the file must not run twice. Null is fatal for a project's own file, but not
+     * for a package's: that must not stop the application from booting.
      */
     public function createSetup(): ?SetupGacela
     {
@@ -84,11 +68,8 @@ final class GacelaConfigUsingGacelaPhpFileFactory implements GacelaConfigFileFac
         $projectSetupGacela = $this->createSetup();
 
         if (!$projectSetupGacela instanceof SetupGacela) {
-            // Named, because this factory reads `gacela-{APP_ENV}.php` as well:
-            // saying "gacela.php" sent you to the file that was fine, in the one
-            // environment where the other one was read. What came back instead
-            // is named too -- `include` yields 1 for a file that returns
-            // nothing, which is unrecognisable otherwise.
+            // Name the file, which may be `gacela-{APP_ENV}.php`, and what it
+            // returned: `include` yields 1 for a file without a return.
             throw new RuntimeException(sprintf(
                 'The file "%s" must return a `callable(GacelaConfig)`, it returned %s.',
                 $this->gacelaPhpPath,

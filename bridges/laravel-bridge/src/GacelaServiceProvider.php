@@ -15,13 +15,10 @@ use Override;
 use Symfony\Component\Console\Command\Command;
 
 /**
- * Gacela inside a Laravel application.
- *
- * Register it and the four things every Laravel/Gacela project wires by hand
- * are done: bootstrapping when the application boots, mapping Laravel services
- * into Gacela, the artisan commands, and warming the caches with Laravel's own
- * `artisan optimize`. `#[Inject]` on Laravel-resolved services is honored
- * through {@see GacelaInjectListener} and {@see Attribute\Inject}.
+ * Gacela inside a Laravel application. It bootstraps Gacela when the application
+ * boots, maps Laravel services into it, registers the artisan commands, and warms
+ * the caches with `artisan optimize`. `#[Inject]` on Laravel-resolved services is
+ * honored through {@see GacelaInjectListener} and {@see Attribute\Inject}.
  *
  * ```php
  * // bootstrap/providers.php
@@ -47,10 +44,7 @@ final class GacelaServiceProvider extends ServiceProvider
     }
 
     /**
-     * Every boot bootstraps again, on purpose: package tests build fresh
-     * applications constantly, and the latest application's configuration is
-     * the one that should be in force -- not whatever an earlier one left
-     * behind.
+     * Every boot bootstraps again, so the latest application's configuration applies.
      */
     public function boot(): void
     {
@@ -82,20 +76,19 @@ final class GacelaServiceProvider extends ServiceProvider
         GacelaInjectListener::register($this->app);
         $this->resetRequestStateAfterEachOctaneRequest();
 
-        // Also gated on the console: names() constructs all fifteen commands
-        // to read their names, a price no web request should pay.
+        // Also gated on the console: names() constructs every command to read
+        // its name, a price no web request should pay.
         if ($config['register_commands'] && $this->app->runningInConsole()) {
             $this->registerGacelaCommands($config['command_prefix'], $appRootDir);
         }
     }
 
     /**
-     * Octane keeps the application, and Gacela with it, between requests:
-     * this drops what one request built and keeps the warm caches.
+     * Octane keeps the application, and Gacela with it, between requests: this drops
+     * what one request built and keeps the warm caches.
      *
-     * At both ends: Octane skips `RequestTerminated` when a request throws out
-     * of its gateway, so the next request's `RequestReceived` drops what that
-     * one left. A second reset of nothing costs nothing.
+     * At both ends, because Octane skips `RequestTerminated` when a request throws out
+     * of its gateway. A second reset costs nothing.
      */
     private function resetRequestStateAfterEachOctaneRequest(): void
     {
@@ -124,14 +117,11 @@ final class GacelaServiceProvider extends ServiceProvider
     }
 
     /**
-     * The names carry a prefix, because artisan owns `make:*` -- the same
-     * collision MakerBundle forces on the Symfony bundle. Each class is bound
-     * as a singleton building the renamed command, so artisan's own
-     * resolution hands back the prefixed one.
+     * The names carry a prefix, because artisan owns `make:*`. Each class is bound as
+     * a singleton that builds the renamed command.
      *
-     * `optimize` is hooked inside this guard: hooking it while the commands
-     * are not registered would point `artisan optimize` at a command that
-     * does not exist.
+     * `optimize` is hooked in here, or it would call a command that is not
+     * registered.
      */
     private function registerGacelaCommands(string $prefix, string $appRootDir): void
     {

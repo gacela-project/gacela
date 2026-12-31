@@ -97,9 +97,8 @@ final class DoctorCommand extends Command
             return Command::FAILURE;
         }
 
-        // Discovered once, here rather than inside buildChecks(), because the
-        // report says how many modules the run actually inspected and a second
-        // call would walk the project again to answer it.
+        // Discovered once here, because the report also says how many modules were
+        // inspected.
         $modules = $this->getFacade()->findAllAppModules($filter);
 
         if ($format === 'json') {
@@ -117,17 +116,14 @@ final class DoctorCommand extends Command
 
         $this->reportMissingConfig($output);
 
-        // Every check below works from the modules discovery returned, so the
-        // paths it walked bound all of them at once. `appModulePaths` narrowing
-        // the scan is invisible in a report of twenty ticks otherwise.
+        // Names the scanned paths, because `appModulePaths` may narrow every check
+        // below.
         $output->writeln(sprintf(
             'Scanned: %s',
             implode(', ', $this->getFacade()->scannedModulePaths()),
         ));
 
-        // Dropping these silently is the same failure as calling them scanned,
-        // one report further along: every check below ran without them, and a
-        // screen of ticks is exactly what makes that look fine.
+        // Every check below ran without these paths, so they are reported.
         $unscanned = $this->getFacade()->unscannedModulePaths();
         if ($unscanned !== []) {
             $output->writeln(sprintf(
@@ -136,11 +132,8 @@ final class DoctorCommand extends Command
             ));
         }
 
-        // The filter narrows which modules get inspected, not which checks run,
-        // so one matching nothing leaves every module-scoped check reporting
-        // "no modules discovered" and the run ending in "All checks passed".
-        // `Scanned:` cannot answer this: the paths were walked, and the filter
-        // excluded what they found afterwards.
+        // With a filter that matches nothing, every module check has nothing to
+        // inspect and the run would end in "All checks passed".
         if ($filter !== '') {
             $output->writeln($modules === []
                 ? sprintf('<comment>Filter: %s — matched no modules</comment>', $filter)
@@ -163,9 +156,7 @@ final class DoctorCommand extends Command
         foreach ($checks as $check) {
             $result = $check->run();
 
-            // A passing check is the bulk of the output and none of the news.
-            // The summary below still reports, so a clean run says so rather
-            // than printing nothing and leaving "did it run?" open.
+            // The summary below still reports, so a clean run is not silent.
             if (!$onlyProblems || $result->status !== CheckStatus::Ok) {
                 $this->renderResult($result, $output);
                 $rendered = true;
@@ -174,9 +165,8 @@ final class DoctorCommand extends Command
             $worst = $this->worseOf($worst, $result->status);
         }
 
-        // renderResult() already ends each block with a blank line, so this one
-        // only separates the summary from *something*. With --only-problems and
-        // nothing to report there is nothing to separate it from.
+        // Each result ends with a blank line; without any there is nothing to
+        // separate the summary from.
         if ($rendered) {
             $output->writeln('');
         }
@@ -208,15 +198,8 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * The deploy gate's other half. `--strict` already answers "did anything
-     * go wrong" with an exit code; a job that wants to say *which* check, and
-     * repeat its remediation into a review comment, had to parse the prose.
-     * `debug:graph --check --format=json` is here for the same reason.
-     *
-     * Every check is reported, including the passing ones, unless
-     * `--only-problems` narrows it -- the flag means the same thing in both
-     * formats. `status` is the string the enum already carries, so the values
-     * are `ok`, `warn` and `error` rather than a second vocabulary.
+     * The same report as a document. Every check is included, the passing ones too,
+     * unless `--only-problems` narrows it.
      *
      * @param list<HealthCheck> $checks
      */
@@ -287,16 +270,14 @@ final class DoctorCommand extends Command
                 $configLoader->sourceFiles(),
                 ClassResolverCache::bootstrapFingerprint(),
             ),
-            // Ahead of the staleness check on purpose: with nowhere to write,
-            // there are no cache files to be stale and that check reports
-            // "nothing to check" -- which is the symptom, not the cause.
+            // Before the staleness check: with nowhere to write there are no cache
+            // files, and that check has nothing to say.
             new CacheWritabilityCheck(
                 $config->getSetupGacela()->isFileCacheEnabled(),
                 $config->getCacheDir(),
             ),
-            // Ahead of every module-scoped check below, because it is about
-            // the input all of them share: a path that scanned nothing makes
-            // each of them pass over less than the reader thinks it did.
+            // Before every module check below, because a path that scanned nothing
+            // makes them pass over less than expected.
             new ModulePathCheck(
                 $this->getFacade()->scannedModulePaths(),
                 $this->getFacade()->unscannedModulePaths(),
@@ -341,9 +322,6 @@ final class DoctorCommand extends Command
                 $configLoader->patternsMatchingNothing(),
                 count($configLoader->declaredPatterns()),
             ),
-            // Beside the check above because both are about what a declared
-            // config path resolved to: that one reports a path loading nothing,
-            // this one the files it matched and the base layer does not read.
             new ConfigEnvironmentLayerCheck(
                 $configLoader->excludedEnvironmentLayers(),
                 $config->getSetupGacela()->getConfigDimensions(),
@@ -368,15 +346,10 @@ final class DoctorCommand extends Command
                 $config->getSetupGacela()->getTags(),
                 Gacela::container()->getRegisteredServices(),
             ),
-            // Regenerated unfiltered, and lazily: the metadata file describes
-            // the whole application, so comparing it against the modules a
-            // namespace filter left behind would report every scoped run as
-            // stale.
+            // Unfiltered, because the metadata file describes the whole application,
+            // and lazy.
             new PackageManifestCheck($config->getAppRootDir()),
-            // One capture, taken through the facade `debug:container` uses, so
-            // the verdict here and the description there cannot disagree about
-            // the same boot -- and there is one place that reads the opt-out
-            // list off the concrete setup instead of two.
+            // Through the facade that `debug:container` uses too, so both agree.
             new DiscoveredPackagesCheck($this->getFacade()->getPackageDiscoveryReport()),
             new IdeMetadataStalenessCheck(
                 $config->getAppRootDir(),
@@ -392,10 +365,8 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * Read off the concrete setup: the listener map is not part of
-     * SetupGacelaInterface, and widening a public contract to reach a
-     * diagnostic would be the tail wagging the dog. An implementation that is
-     * not Gacela's own simply reports nothing here.
+     * Read from the concrete setup, because the listener map is not part of
+     * SetupGacelaInterface. Another implementation reports nothing here.
      *
      * @return list<class-string>
      */
@@ -411,13 +382,9 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * The events a listener target can be judged against: the framework's
-     * catalog and the ones this project declares.
-     *
-     * Skipped entirely when no target is registered. The project half is a walk
-     * of the application's files, and `doctor` should not pay for it to answer a
-     * question nobody asked -- the check returns early on an empty target list
-     * anyway.
+     * The events a listener target can be judged against: the framework's and the
+     * project's. Skipped when no target is registered, because finding the project's
+     * walks the application's files.
      *
      * @return list<class-string>
      */
@@ -434,9 +401,9 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * How many `registerGenericListener()` callables there are. They carry no
-     * target, so a project whose only listeners are generic has an empty target
-     * list and would otherwise look like one that registered nothing.
+     * How many `registerGenericListener()` callables there are. They carry no target,
+     * so without this a project that only has generic ones would look like one without
+     * listeners.
      */
     private function genericListenerCount(): int
     {
@@ -450,14 +417,8 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * False when `disableEventListeners()` was called, so nothing registered can
-     * run.
-     *
-     * Read through `canCreateEventDispatcher()`, which is already public,
-     * rather than widening the setup to expose the flag for a diagnostic. It
-     * also answers false when nothing is registered, which is why the check is
-     * told how much *is* registered and only concludes "disabled" when both are
-     * true.
+     * False when `disableEventListeners()` was called, but also when nothing is
+     * registered, so the check is also told how much is registered.
      */
     private function eventDispatcherCanBeBuilt(): bool
     {
@@ -471,11 +432,8 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * Ids passed to `extendProviderService()`, grouped by the Provider each
-     * names.
-     *
-     * Read off the concrete setup for the same reason as the listener map
-     * above: it is not part of SetupGacelaInterface.
+     * Ids passed to `extendProviderService()`, grouped by the Provider each names.
+     * Read from the concrete setup, like the listener map above.
      *
      * @return array<class-string, list<string>>
      */
@@ -538,10 +496,7 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * Deliberately free of a check list or a count: both would go stale the
-     * next time one is added, and a run already names every check it made.
-     * What is not visible from a run is the verdict model, which is what this
-     * explains.
+     * Has no list or count of the checks, which would go stale. A run names them.
      */
     private function getHelpText(): string
     {

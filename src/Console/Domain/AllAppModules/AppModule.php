@@ -88,9 +88,8 @@ final class AppModule
     }
 
     /**
-     * What was thrown while resolving this kind, or null when nothing was: a
-     * kind that resolved, and a kind the module simply does not have, both
-     * answer null.
+     * What was thrown while resolving this kind. Null when it resolved, and also when
+     * the module does not have it.
      */
     public function resolutionFailure(string $kind): ?PillarResolutionFailure
     {

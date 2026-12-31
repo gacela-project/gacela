@@ -26,16 +26,10 @@ final class SetupMerger
 
         $this->whenChanged($other, SetupGacela::externalServices, fn () => $this->original->mergeExternalServices($other->externalServices()));
         $this->whenChanged($other, SetupGacela::projectNamespaces, fn () => $this->original->mergeProjectNamespaces($other->getProjectNamespaces()));
-        // Replaced rather than merged, unlike the namespaces above: this is the
-        // list of directories to scan, and a source that names it is naming all
-        // of them. Missing entirely until now, so `setAppModulePaths()` written
-        // in `gacela.php` -- where a project naturally writes it, beside
-        // `setProjectNamespaces()` -- was silently ignored and every command
-        // walked the whole application root.
+        // Replaced rather than merged: a source that names the directories to scan
+        // names all of them.
         $this->whenChanged($other, SetupGacela::appModulePaths, fn (): SetupGacela => $this->original->setAppModulePaths($other->getAppModulePaths()));
-        // Accumulated rather than replaced: a bootstrap closure and a
-        // `gacela.php` that each refuse a package are refusing both, and the
-        // one that ran second is not overruling the other.
+        // Accumulated: every source that refuses a package is respected.
         $this->whenChanged($other, SetupGacela::dontDiscover, fn () => $this->original->mergeDontDiscover($other->getDontDiscover()));
         $this->whenChanged($other, SetupGacela::configDimensions, fn () => $this->original->mergeConfigDimensions($other->getConfigDimensions()));
         $this->whenChanged($other, SetupGacela::configKeyValues, fn () => $this->original->mergeConfigKeyValues($other->getConfigKeyValues()));
@@ -77,23 +71,12 @@ final class SetupMerger
     }
 
     /**
-     * The listeners are carried onto the merged setup the way every other
-     * property here is, and the dispatcher is *derived* from it afterwards --
-     * one source of truth, and the one `doctor` and `debug:events` read.
+     * The listeners are only recorded on the merged setup, and the dispatcher is
+     * derived from it. Registering them on a dispatcher here too would make each
+     * one fire twice.
      *
-     * They used to be registered straight onto the dispatcher instead. The
-     * listener ran and nothing recorded it, so both commands answered "nothing
-     * is listening" about a listener that was firing (#887). Registering as we
-     * go *and* recording is the trap: the dispatcher is rebuilt from the setup,
-     * so anything registered by hand as well arrives twice.
-     *
-     * The handover is carried separately from the listeners, because it answers
-     * a different question -- what delivers the events, rather than what runs.
-     * A setup that brought listeners used to have a fresh
-     * `ConfigurableEventDispatcher` installed to hold them, and since that class
-     * is `final` an application's own dispatcher could never be the one kept:
-     * `setEventDispatcher()` plus one listener in `gacela.php` dropped the
-     * application's bus (#888).
+     * A dispatcher the application supplied is carried separately, so listeners
+     * from another setup do not replace it.
      */
     private function mergeEventDispatcher(SetupGacela $other): void
     {

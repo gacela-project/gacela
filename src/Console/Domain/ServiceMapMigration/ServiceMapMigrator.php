@@ -33,23 +33,11 @@ use function trim;
 
 /**
  * Writes the `#[ServiceMap]` attribute that {@see ServiceMapMissingAnalyser}
- * reports as missing.
+ * reports as missing. The analyser also decides which accessors need one.
  *
- * The migration ladder for the 3.0 removal was deprecate, detect, suggest --
- * and then stop. The suggestion is literally the line to paste, so every user
- * was hand-applying an edit the tooling had already computed, one class at a
- * time, finding the classes only as cold resolves happened to reach them.
- *
- * Which accessors need an attribute is asked of the analyser rather than
- * decided again here. A codemod that migrated a different set than the analysis
- * reported would leave a build failing on the classes it just rewrote.
- *
- * The edit is textual and line-based, never a pretty-print of the parsed tree:
- * this rewrites code somebody else wrote, and reformatting a file to add one
- * line is not a migration anyone would run twice. The type is written exactly
- * as the docblock spells it, so `Foo::class` resolves through that file's own
- * imports -- group imports, aliases and all -- without this having to
- * understand them.
+ * The edit adds lines and does not print the parsed tree, so the rest of the file
+ * keeps its format. The type is written as the docblock spells it, so the file's
+ * own imports resolve it.
  */
 final class ServiceMapMigrator
 {
@@ -73,8 +61,8 @@ final class ServiceMapMigrator
         try {
             $ast = $this->parser->parse($phpCode);
         } catch (Throwable) {
-            // A file this cannot parse is a file it must not rewrite, and no
-            // reason to abandon the rest of the tree.
+            // A file that cannot be parsed is reported as unchanged, so it does not
+            // stop the rest.
             return MigrationResult::unchanged($path, $phpCode);
         }
 
@@ -82,11 +70,8 @@ final class ServiceMapMigrator
             return MigrationResult::unchanged($path, $phpCode);
         }
 
-        // The analyser asks whether a trait is `ServiceResolverAwareTrait` by
-        // its resolved name. Parsed without a name resolver, an imported trait
-        // is only its short name and no class ever matches -- the migration
-        // would report every file as clean. Line numbers survive the rewrite,
-        // which is what the edit is keyed on.
+        // The analyser looks for `ServiceResolverAwareTrait` by its resolved
+        // name. Without the resolver no class would match.
         $ast = (new NodeTraverser(new NameResolver()))->traverse($ast);
 
         /** @var list<ClassLike> $classes */
@@ -104,9 +89,8 @@ final class ServiceMapMigrator
                 continue;
             }
 
-            // Edits go in as whole lines above the class, so code in front of
-            // it on the same line -- a one-line file -- would end up below
-            // them, and above `<?php`. Such a file is left as it is.
+            // Edits are whole lines above the class, so in a one-line file they
+            // would end up above `<?php`. Such a file is left as it is.
             if (!$this->startsItsLine($phpCode, $class->getStartFilePos())) {
                 return MigrationResult::unchanged($path, $phpCode);
             }
@@ -194,9 +178,9 @@ final class ServiceMapMigrator
     }
 
     /**
-     * Where the import goes so an `ordered_imports` formatter has nothing left
-     * to move: among the class imports in alphabetical order, and above any
-     * function or const import, since classes come first.
+     * Where the import goes so an `ordered_imports` formatter has nothing to move:
+     * among the class imports in alphabetical order, above any function or const
+     * import.
      *
      * @param array<array-key, Node> $ast
      * @param list<Use_|GroupUse> $imports
@@ -229,9 +213,9 @@ final class ServiceMapMigrator
 
         $namespace = $this->nodeFinder->findFirstInstanceOf($ast, Namespace_::class);
         if ($namespace instanceof Namespace_) {
-            // The first statement, not the line below `namespace`: in the braced
-            // form that line can be the brace itself. A statement beside the
-            // brace leaves no line to write the import on.
+            // The first statement, not the line below `namespace`: in the braced form
+            // that line can be the brace itself. A statement beside the brace leaves
+            // no line to write the import on.
             $first = $namespace->stmts[0] ?? null;
             if ($namespace->getAttribute('kind') === Namespace_::KIND_BRACED && $first instanceof Node) {
                 return $this->startsItsLine($phpCode, $first->getStartFilePos())
@@ -246,13 +230,13 @@ final class ServiceMapMigrator
     }
 
     /**
-     * The short name needs an import, and the import needs the name to be free
-     * and a place to go. Without them the attribute is written in full: another
-     * `ServiceMap` in the file makes the import a fatal error, and a file with
-     * no namespace and no imports would keep an attribute that names a global
-     * class nobody reads. A `ServiceMap` of the same namespace needs no import,
-     * so its short name anywhere in the file, or as the type of an accessor,
-     * takes the name as well.
+     * The short name needs an import, and the import needs the name to be free and a
+     * place to go. Otherwise the attribute is written in full: another `ServiceMap`
+     * in the file makes the import a fatal error, and in a file with no namespace and
+     * no imports the short name would mean a global class.
+     *
+     * A `ServiceMap` of the same namespace needs no import, so its short name
+     * anywhere in the file, or as the type of an accessor, takes the name as well.
      *
      * @param array<array-key, Node> $ast
      * @param list<ClassLike> $classes
@@ -316,10 +300,9 @@ final class ServiceMapMigrator
     }
 
     /**
-     * The key php-cs-fixer's `ordered_imports` sorts by, the imported name and
-     * its alias with separators read as spaces. The fixer's key runs on past
-     * the first item of a group, which can never change how it compares with
-     * the one import this adds.
+     * The key php-cs-fixer's `ordered_imports` sorts by: the imported name and its
+     * alias with separators read as spaces. For a group, its first item is enough to
+     * compare with the one import this adds.
      */
     private function sortKey(Use_|GroupUse $import): string
     {
@@ -392,9 +375,9 @@ final class ServiceMapMigrator
     }
 
     /**
-     * Imported under another alias, `#[ServiceMap]` would still not resolve,
-     * so only an import that binds the short name counts. Class names are
-     * case-insensitive, and a second import of the same name is a fatal error.
+     * Imported under another alias, `#[ServiceMap]` would still not resolve, so only
+     * an import that binds the short name counts. Class names are case-insensitive,
+     * and a second import of the same name is a fatal error.
      *
      * @param list<Use_|GroupUse> $imports
      */

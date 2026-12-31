@@ -12,16 +12,12 @@ use function is_array;
 use function is_string;
 
 /**
- * Which packages declare a Gacela config, remembered between boots.
+ * Which packages declare a Gacela config, remembered between boots, because
+ * decoding `installed.json` is slow. The key is that file's fingerprint, so a
+ * `composer install` invalidates it.
  *
- * `installed.json` is a few hundred kilobytes of JSON in a real application, and
- * decoding it to find out that no package declares anything is the cost this
- * cache exists to stop paying. The key is the file's own fingerprint, so a
- * `composer install` invalidates it and nothing else has to.
- *
- * What is cached is the *declarations*, before any opt-out is applied. A project
- * editing `dontDiscover()` must not have to clear a cache for the edit to take
- * effect, and filtering a list of a handful of entries costs nothing.
+ * The declarations are cached before any opt-out is applied, so editing
+ * `dontDiscover()` does not require clearing the cache.
  */
 final class PackageConfigCache
 {
@@ -39,12 +35,8 @@ final class PackageConfigCache
     }
 
     /**
-     * The declarations this fingerprint was cached with, or null when there is
-     * no usable entry for it.
-     *
-     * A cache written for a different fingerprint is not stale data to be
-     * repaired -- it is an answer to a different question, and it is discarded
-     * without a word.
+     * The declarations this fingerprint was cached with, or null when there is no
+     * usable entry for it.
      *
      * @return list<PackageConfigDeclaration>|null
      */
@@ -77,9 +69,8 @@ final class PackageConfigCache
 
             $declaration = PackageConfigDeclaration::fromArray($row);
 
-            // One unreadable row makes the whole entry untrustworthy: a
-            // partially-read cache would boot an application with some of its
-            // packages, which is worse than reading `installed.json` again.
+            // One unreadable row makes the whole entry unusable, or the
+            // application would boot with only some of its packages.
             if (!$declaration instanceof PackageConfigDeclaration) {
                 return null;
             }

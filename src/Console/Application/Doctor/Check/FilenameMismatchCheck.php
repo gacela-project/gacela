@@ -21,17 +21,11 @@ use function is_array;
 use function sprintf;
 
 /**
- * Reports classes whose file is named differently from the class.
+ * Reports classes whose file is named differently from the class. Gacela
+ * resolves by filename suffix, so a class renamed without its file stops
+ * resolving without an error.
  *
- * Gacela resolves by *filename* suffix, so a class renamed without its file
- * stops resolving with nothing pointing at the cause. That is the step people
- * miss migrating `AbstractDependencyProvider` -> `AbstractProvider`:
- * `DependencyProvider.php` has to become `Provider.php` too.
- *
- * Which names are worth reporting is a question of what this project resolves,
- * not of the four pillars: a kind the project declared is found by filename the
- * same way, and fails the same silent way. So the suffixes come from the
- * configured map, read on top of the four rather than instead of them.
+ * The suffixes include the kinds the project declared.
  *
  * @psalm-import-type SuffixTypes from SuffixTypesBuilder
  */
@@ -123,9 +117,8 @@ final class FilenameMismatchCheck implements HealthCheck
     }
 
     /**
-     * The short name of the class a file declares, without loading it — loading
-     * is the one thing that cannot work here, since a mismatched file does not
-     * autoload.
+     * The short name of the class a file declares, without loading it: a mismatched
+     * file does not autoload.
      */
     private function readDeclaredClass(string $file): ?string
     {
@@ -202,15 +195,9 @@ final class FilenameMismatchCheck implements HealthCheck
     }
 
     /**
-     * The pass that sees the case this check exists for.
-     *
-     * A pillar whose file does not match its class cannot autoload under PSR-4,
-     * so it resolves to null, `pillarsOf()` drops it, and the pass above reports
-     * nothing on exactly the module whose provider silently never runs. Reading
-     * the directory instead finds it precisely when the class does not resolve.
-     *
-     * The module directory is taken from the facade, which is what made the
-     * module discoverable in the first place.
+     * A pillar whose file does not match its class resolves to null, so
+     * `pillarsOf()` drops it and the pass above misses it. Reading the module
+     * directory finds it.
      *
      * @return list<string>
      */
@@ -262,11 +249,8 @@ final class FilenameMismatchCheck implements HealthCheck
     }
 
     /**
-     * Every suffix any configured kind answers to, the four pillars included.
-     *
-     * The pillars are the floor and not the ceiling: `SuffixTypesBuilder` seeds
-     * them and can only widen, so a configured map that names one kind still
-     * has to be read as naming the other four too.
+     * Every suffix any configured kind answers to. The four pillars are always
+     * included, also when the configured map does not name them.
      *
      * @param SuffixTypes $suffixTypes
      *

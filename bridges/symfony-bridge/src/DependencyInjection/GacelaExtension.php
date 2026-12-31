@@ -69,10 +69,8 @@ final class GacelaExtension extends Extension
     }
 
     /**
-     * Neither `getConfiguration()` nor `getAlias()` is overridden: Symfony finds
-     * `Configuration` in this namespace and derives the `gacela` alias from this
-     * class's own name, and a second answer to either would be one more place to
-     * keep in step.
+     * Neither `getConfiguration()` nor `getAlias()` is overridden: Symfony derives
+     * both from the class names.
      *
      * @param GacelaBundleConfig $config
      */
@@ -111,9 +109,8 @@ final class GacelaExtension extends Extension
     }
 
     /**
-     * A factory rather than an instance: Gacela is bootstrapped in the bundle's
-     * boot(), after compilation, so the container can only be fetched once a
-     * service asks for it.
+     * A factory, because Gacela is only bootstrapped in the bundle's boot(), after
+     * compilation.
      */
     private function registerGacelaContainer(ContainerBuilder $container): void
     {

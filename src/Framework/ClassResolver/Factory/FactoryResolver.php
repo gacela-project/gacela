@@ -25,9 +25,8 @@ final class FactoryResolver extends AbstractClassResolver
      */
     public function resolve(object|string $caller): AbstractFactory
     {
-        // Kept so the stand-in below can name the module. doResolve() does not
-        // hand it on, and widening that protected signature would break every
-        // resolver a project has subclassed.
+        // Kept so the stand-in below can name the module. Passing it through the
+        // protected doResolve() would break subclassed resolvers.
         $this->caller = $caller;
 
         /** @var AbstractFactory $resolved */

@@ -13,9 +13,8 @@ use function str_contains;
 use function str_replace;
 
 /**
- * The part of a graph that a filter asks about: the modules it matches, what
- * they depend on, and who depends on them. Cut from the graph of every module,
- * because an edge needs both of its ends to be known.
+ * The part of a graph that a filter asks about: the modules it matches, what they
+ * depend on, and who depends on them.
  */
 final class ModuleNeighbourhood
 {
@@ -97,9 +96,8 @@ final class ModuleNeighbourhood
     }
 
     /**
-     * A module comes and goes in such a graph with its edges to the matched
-     * ones, which does not make it new or removed. A removed one has no Facade
-     * any more to ask, only its name.
+     * In such a graph a module comes and goes with its edges, which does not make it
+     * new or removed. A removed one has no Facade any more, only its name.
      */
     public function diff(GraphDiffResult $diff, string $filter): GraphDiffResult
     {

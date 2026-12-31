@@ -5,21 +5,15 @@ declare(strict_types=1);
 namespace Gacela\StaticAnalysis;
 
 /**
- * The class under analysis, as much of it as the rules need, expressed in the
- * only terms both PHPStan and Psalm can answer.
- *
- * This is the entire seam between a rule and its host analyser. Everything else
- * a rule looks at comes from the php-parser AST, which both hosts build from the
- * same library -- so the rules themselves are host-agnostic and exist once.
- *
- * Every method is about the analysed class itself; there is no lookup by name,
- * because an implementation only ever holds the one class the host handed it.
+ * The class under analysis, as much of it as the rules need, in terms both PHPStan
+ * and Psalm can answer. Everything else a rule reads comes from the php-parser AST,
+ * so each rule exists once.
  */
 interface AnalysedClassInterface
 {
     /**
-     * The fully qualified name, as the host resolved it -- not the short name
-     * the AST node carries, which says nothing about the module a class is in.
+     * The fully qualified name. The short name the AST node carries does not say which
+     * module a class is in.
      */
     public function name(): string;
 

@@ -14,18 +14,13 @@ use function is_string;
 /**
  * Dependency-aware decorator over {@see FileCache}.
  *
- * Each entry may declare other entries it depends on via {@see dependsOn()}.
- * Invalidating a parent cascades through every transitive dependent;
- * {@see invalidateLeaf()} invalidates a single entry without cascading.
+ * Each entry may declare other entries it depends on via {@see dependsOn()},
+ * which rejects cycles. Invalidating a parent invalidates every transitive
+ * dependent; {@see invalidateLeaf()} invalidates a single entry. The
+ * dependency graph is persisted in the {@see FileCache} directory.
  *
- * The dependency graph is persisted next to the underlying {@see FileCache}
- * directory, so the relationships survive process restarts. Cycles are
- * rejected eagerly at {@see dependsOn()} time.
- *
- * Concurrency: this decorator assumes a single writer at a time. Multiple
- * concurrent writers may lose edges added between the in-memory load and
- * the on-disk persist. The value store behind it ({@see FileCache}) remains
- * read-safe under concurrency regardless.
+ * Assumes a single writer at a time: concurrent writers may lose edges added
+ * between the load and the persist. Reading values stays safe.
  *
  * @template T
  */
@@ -127,9 +122,8 @@ final class ScopedCache
     }
 
     /**
-     * Invalidate `$key` without cascading to its dependents. Useful when the
-     * caller knows dependents are still valid (e.g. a file changed but the
-     * namespace it participates in did not).
+     * Invalidate `$key` without its dependents, when the caller knows they are
+     * still valid.
      */
     public function invalidateLeaf(string $key): void
     {
@@ -224,9 +218,7 @@ final class ScopedCache
     }
 
     /**
-     * Walks the forward (child => parents) graph. Returns true when `$target`
-     * is reachable from `$start` — i.e. when `$start` already depends on
-     * `$target`, directly or transitively.
+     * Whether `$start` already depends on `$target`, directly or transitively.
      */
     private function reachableViaDependencies(string $start, string $target): bool
     {
@@ -253,18 +245,8 @@ final class ScopedCache
     }
 
     /**
-     * Null when the underlying cache has nowhere to write.
-     *
-     * {@see FileCache::normalizeDirectory()} reduces `''`, `'/'` and whitespace
-     * to an empty string, and concatenating onto that gave
-     * `'/.gacela-scoped-cache-graph.php'` -- the filesystem root. The graph is
-     * written on every `dependsOn()` and deleted by `clear()`, so a cache with
-     * no usable directory wrote and unlinked at the root while holding nothing
-     * on disk of its own.
-     *
-     * The same rule {@see FileCache} reads, through the same helper, rather
-     * than a second path builder that has to be remembered separately -- which
-     * is exactly how this one was missed when the other was fixed.
+     * Null when the underlying cache has nowhere to write. Its directory is then an
+     * empty string, and appending to that would point at the filesystem root.
      */
     private function graphPath(): ?string
     {
@@ -272,9 +254,8 @@ final class ScopedCache
     }
 
     /**
-     * Load the forward graph from disk and derive the reverse adjacency
-     * in memory. Storing only one direction keeps the two views
-     * automatically consistent across restarts.
+     * Only the forward graph is stored; the reverse one is derived, so the two
+     * cannot disagree.
      */
     private function loadGraph(): void
     {

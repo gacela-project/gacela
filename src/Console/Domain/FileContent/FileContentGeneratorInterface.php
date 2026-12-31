@@ -25,11 +25,8 @@ interface FileContentGeneratorInterface
     public function targetPath(CommandArguments $commandArguments, string $filename, bool $withShortName, string $subDirectory): string;
 
     /**
-     * Which of the given targets already exist on disk.
-     *
-     * Asked of every file a command is about to write before it writes any of
-     * them: a module half replaced is worse than one refused, the same reason
-     * an unusable path is rejected before generation rather than during it.
+     * Which of the given targets already exist on disk. Asked before anything is
+     * written, so that no module is left half replaced.
      *
      * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
@@ -38,11 +35,8 @@ interface FileContentGeneratorInterface
     public function existingTargets(CommandArguments $commandArguments, array $files, bool $withShortName): array;
 
     /**
-     * Every target a run would write, and whether each one is already there.
-     *
-     * What `--dry-run` reports. It resolves the paths through the same method
-     * generation does, so a preview cannot disagree with the run it previews --
-     * which is the only property that makes a preview worth reading.
+     * Every target a run would write, and whether each one is already there, for
+     * `--dry-run`. The paths are resolved as in generation.
      *
      * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
@@ -51,8 +45,8 @@ interface FileContentGeneratorInterface
     public function plannedTargets(CommandArguments $commandArguments, array $files, bool $withShortName): array;
 
     /**
-     * Why each filename without a template has none, before anything is
-     * written: found mid-run, the files generated first stayed behind.
+     * Why each filename without a template has none. Asked before anything is written,
+     * so no files are left behind by a run that fails.
      *
      * @param list<string> $filenames
      *

@@ -14,26 +14,12 @@ use function is_a;
 use function sprintf;
 
 /**
- * Every `registerSpecificListener()` target, checked against something an event
- * can actually be.
+ * Checks every `registerSpecificListener()` target: a name that is no type, or a
+ * type no event can be, is accepted at bootstrap and never runs. A typical case
+ * is a project event without `implements GacelaEventInterface`.
  *
- * The dispatcher matches by inheritance, so a parent class or an interface is a
- * legitimate target: it covers the whole family below it. What is left is the
- * name that is not a type at all -- a typo, or a class that moved -- and the
- * name that is a type no event can ever be. Both are accepted at bootstrap and
- * simply never run.
- *
- * The second case is what a project's own events made worth reporting. An event
- * of Gacela's is a `GacelaEventInterface` by construction; an event of yours is
- * one because you wrote `implements GacelaEventInterface`, and forgetting it
- * leaves a class that looks exactly like an event, a registration that is
- * accepted, and a listener that never fires. That is why the check is given the
- * catalog -- the framework's events *and* the project's: a target neither an
- * event type itself nor a supertype of any known event cannot match a dispatch.
- *
- * A type that exists and *can* match is left alone whether or not it is ever
- * dispatched: a listener for an event this deployment happens not to raise is
- * waiting, not broken.
+ * A parent class or an interface is a legitimate target. So is an event nothing
+ * dispatches, which is not reported.
  */
 final class EventListenerTargetCheck implements HealthCheck
 {
@@ -73,10 +59,7 @@ final class EventListenerTargetCheck implements HealthCheck
 
         $warnings = [];
 
-        // The kill switch builds no dispatcher, so everything registered
-        // silently does not run -- which `docs/events.md` calls the first thing
-        // to check when a listener appears dead. Said before the target
-        // problems below, because it applies to all of them at once.
+        // Before the target problems below, because it applies to all of them.
         if (!$this->dispatcherEnabled) {
             $warnings[] = sprintf(
                 '%d listener(s) registered, but event listeners are disabled -- none of them runs',
@@ -122,9 +105,7 @@ final class EventListenerTargetCheck implements HealthCheck
         }
 
         if (is_a($target, GacelaEventInterface::class, true)) {
-            // An event type. Whether anything dispatches it is another
-            // question, and not one a health check should answer: a listener
-            // for an event this deployment does not raise is waiting.
+            // An event nothing dispatches is not a problem: the listener waits.
             return null;
         }
 

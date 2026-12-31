@@ -47,11 +47,8 @@ final class CacheFilePath
     }
 
     /**
-     * Where a named file in the cache directory lives, or null when there is
-     * no directory to hold it.
-     *
-     * A directory that merely does not exist is not this case: the path is
-     * well-formed and the filesystem answers for it.
+     * Where a named file in the cache directory lives, or null when no directory is
+     * set. A directory that does not exist yet still gives a path.
      */
     public static function inDirectory(string $directory, string $filename): ?string
     {

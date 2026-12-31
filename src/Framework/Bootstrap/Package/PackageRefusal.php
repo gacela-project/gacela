@@ -25,10 +25,7 @@ enum PackageRefusal: string
     case NotCallable = 'does not return a callable';
 
     /**
-     * Whether this is a broken declaration rather than a decision.
-     *
-     * An opt-out is the project getting what it asked for; the other two are a
-     * package that cannot contribute and does not know it.
+     * Whether the declaration is broken, as opposed to refused by the project.
      */
     public function isBroken(): bool
     {

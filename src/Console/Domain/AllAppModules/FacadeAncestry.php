@@ -12,15 +12,12 @@ use function count;
 use function sprintf;
 
 /**
- * Proves from source, without loading anything, that a class cannot descend
- * from `AbstractFacade`: its `extends` chain is read file by file, each file
- * found through Composer's `findFile()`, until it ends at a class with no
- * parent.
+ * Proves from source, without loading anything, that a class cannot descend from
+ * `AbstractFacade`, by reading its `extends` chain file by file.
  *
- * Only the "no" answer is trusted. Anything the parse cannot be sure of (a file
- * Composer cannot locate, a `{` before the declaration, a second mention of the
- * name, a cycle) is "unknown", and the caller loads the class as before. A
- * wrong "no" loses a module silently; a wrong "unknown" costs one load.
+ * Only the "no" answer is trusted. Anything the parse cannot be sure of is
+ * "unknown", and the caller loads the class: a wrong "no" loses a module
+ * silently, a wrong "unknown" costs one load.
  */
 final class FacadeAncestry
 {

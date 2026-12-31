@@ -19,9 +19,9 @@ final class ClassValidator implements ClassValidatorInterface
     }
 
     /**
-     * The file named after the class ran, and declares other classes. Another
-     * question would run it again, and PHP cannot recover from "Cannot redeclare
-     * class". That holds until the process ends, so {@see resetCache()} keeps it.
+     * The file named after the class ran, and declares other classes. Asking again
+     * would run it again and end in "Cannot redeclare class", which PHP cannot
+     * recover from, so {@see resetCache()} keeps this.
      *
      * @internal for the console, whose searches run such files
      */
@@ -31,15 +31,9 @@ final class ClassValidator implements ClassValidatorInterface
     }
 
     /**
-     * Drops the memoized "this class does not exist" answers.
-     *
-     * A class that exists cannot stop existing within a process, so a positive
-     * answer never goes stale and is kept. Clearing it too would re-run the
-     * autoloader for every class on the next cold resolution: measured at
-     * +20.07% on `FileCacheBench::bench_without_cache`, for no correctness gain.
-     *
-     * Only the negative answers can become wrong, which happens when a class
-     * becomes loadable after it was first asked about.
+     * Drops the memoized "this class does not exist" answers, which can become
+     * wrong. The positive ones cannot, and clearing them would run the autoloader
+     * again for every class.
      */
     public static function resetCache(): void
     {

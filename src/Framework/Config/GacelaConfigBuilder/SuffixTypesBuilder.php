@@ -14,12 +14,8 @@ use function in_array;
 use function interface_exists;
 
 /**
- * The kinds this project resolves by suffix.
- *
- * The four pillars are seeded from {@see ResolvableTypes::BUILT_IN} rather than
- * spelled out again, so there is one definition of what they are. A project
- * declares further kinds with {@see declareType()}, and from then on they are
- * ordinary keys in the same map.
+ * The kinds this project resolves by suffix: the four pillars, and those
+ * declared with {@see declareType()}.
  *
  * @psalm-type SuffixTypes = array<string, list<string>>
  */
@@ -59,18 +55,11 @@ final class SuffixTypesBuilder
     }
 
     /**
-     * Declare a kind, or widen one that already exists.
+     * Declare a kind, or add suffixes to one that already exists. A suffix claimed
+     * by another kind is refused here, or declaration order would decide which one
+     * wins.
      *
-     * Re-declaring is how `addSuffixTypeFacade()` works, so a repeated kind
-     * merges its suffixes rather than failing. A suffix already claimed by
-     * *another* kind does fail, here at bootstrap rather than at the first
-     * resolution that goes the wrong way: which kind won would otherwise depend
-     * on declaration order, which is not something a project can reason about.
-     *
-     * The abstract is checked and not kept: a kind whose base is a typo is
-     * worth refusing at bootstrap, and nothing in this part reads the class
-     * back. The pair that does read it (a Reader and a Writer resolved by
-     * suffix) carries it when it ships.
+     * The abstract class is only checked, so a typo fails at bootstrap.
      *
      * @param class-string|null $abstractClass
      * @param list<string> $suffixes
@@ -100,8 +89,7 @@ final class SuffixTypesBuilder
     }
 
     /**
-     * `declareType()` is the only way in, and it stores a deduplicated list,
-     * so there is nothing left to normalize here.
+     * `declareType()` already stores a deduplicated list.
      *
      * @return SuffixTypes
      */
@@ -111,16 +99,8 @@ final class SuffixTypesBuilder
     }
 
     /**
-     * A suffix two kinds share cannot answer "which kind is this name?", and
-     * {@see ResolvableTypes::matchOrder()} drops it for exactly that reason.
-     *
-     * Sharing one between *pillars* stays legal, because it predates this and
-     * means something there: the per-kind list generates candidates for a
-     * resolver that already knows which kind it wants, so `FooExtra` being
-     * both a Facade and a Factory suffix costs nothing. A declared kind has no
-     * such history, and a project that gives one an ambiguous suffix has
-     * written a name nothing can resolve back -- so it is refused here, at
-     * bootstrap, rather than at the first lookup that goes the wrong way.
+     * {@see ResolvableTypes::matchOrder()} drops a suffix two kinds share, so a
+     * class with it could not be resolved back to its kind. Pillars may share one.
      */
     private function assertSuffixIsFree(string $kind, string $suffix): void
     {

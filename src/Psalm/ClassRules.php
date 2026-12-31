@@ -23,21 +23,14 @@ use Psalm\Plugin\EventHandler\AfterClassLikeAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeAnalysisEvent;
 
 /**
- * Runs the Gacela architecture rules under Psalm.
+ * Runs the Gacela architecture rules of `Gacela\StaticAnalysis` under Psalm, the
+ * same ones `phpstan-gacela.neon` registers.
  *
- * The rules themselves live in `Gacela\StaticAnalysis` and are the same objects
- * `phpstan-gacela.neon` registers; this is the adapting, and nothing else. Two
- * implementations of "what counts as a delegation" would drift, which is the
- * failure `FacadeInterfaceInSyncAnalyser` exists to catch.
+ * The facade-method rule runs from here too: an `AfterFunctionLikeAnalysis` handler
+ * does not get the class storage it needs, except through `@internal` Psalm code.
  *
- * The facade-method rule runs from here rather than from an
- * `AfterFunctionLikeAnalysis` handler of its own: Psalm hands a function-like
- * over without the class storage the rule needs, and the only routes back to it
- * are `@internal` to Psalm. Walking the methods of a class already in hand costs
- * nothing and keeps the plugin off Psalm's internals entirely.
- *
- * `CrossModuleViaFacadeAnalyser` is absent on purpose: it needs the consumer's
- * root namespace, so it is registered from plugin config rather than by default.
+ * `CrossModuleViaFacadeAnalyser` is not here, because it needs the consumer's root
+ * namespace and is registered from plugin config.
  */
 final class ClassRules implements AfterClassLikeAnalysisInterface
 {
@@ -62,13 +55,9 @@ final class ClassRules implements AfterClassLikeAnalysisInterface
     }
 
     /**
-     * Everything the class-level rules find, each pinned to the node it belongs
-     * to -- a facade method's finding belongs on the method, not on the class.
-     *
-     * Kept apart from the reporting so it can be driven directly: reporting goes
-     * through Psalm's IssueBuffer, which needs a live ProjectAnalyzer that a unit
-     * test has no way to supply. Without the split, the only proof these rules
-     * are wired up at all was a subprocess that coverage cannot see.
+     * Everything the class-level rules find, each pinned to the node it belongs to.
+     * Kept apart from the reporting, because Psalm's IssueBuffer needs a live
+     * ProjectAnalyzer that a unit test cannot supply.
      *
      * @return list<Violation>
      */
@@ -94,8 +83,7 @@ final class ClassRules implements AfterClassLikeAnalysisInterface
     }
 
     /**
-     * The method-level rules, listed the way the class-level ones are. Naming
-     * them one at a time meant a property, a `??=` and a loop per rule.
+     * The method-level rules, listed the way the class-level ones are.
      *
      * @return list<MethodAnalyserInterface>
      */

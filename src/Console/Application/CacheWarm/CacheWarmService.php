@@ -25,10 +25,8 @@ final class CacheWarmService
     private ?array $classResolvers = null;
 
     /**
-     * Eagerly resolve a module's Factory, Config, and Provider through Gacela's
-     * class resolvers so the on-disk ClassNamePhpCache is populated at warm time
-     * rather than paying the namespaces x rules x types x class_exists lookup
-     * on the first request to each module.
+     * Resolve a module's Factory, Config, and Provider, so the class-name cache is
+     * filled before the first request.
      *
      * @param class-string $facadeClass
      */
@@ -99,22 +97,9 @@ final class CacheWarmService
     /**
      * Pre-resolve the pillar accessors this class declares with `#[ServiceMap]`.
      *
-     * The entries are keyed by caller-and-method and read from exactly one
-     * place: `ServiceResolverAwareTrait::__call()`, which PHP invokes only for
-     * a method the class **does not have**. So the set worth warming is the
-     * accessors the attribute declares, minus any the class really declares --
-     * an entry under a real method's name is one nothing can ever look up.
-     *
-     * It used to walk `getMethods(IS_PUBLIC)` instead, resolving whichever
-     * started with get/create/find/build. Every one of those is a real method by
-     * definition, so the whole pass wrote unreachable entries -- and, on any
-     * class extending `AbstractFacade`, resolved the inherited real
-     * `getFactory()` through the docblock fallback and raised the 3.0
-     * deprecation for it. That accessor resolves through `FactoryResolver` and
-     * the module's naming convention, so the notice named a call that does not
-     * take that path and suggested an attribute that would not change it: one
-     * per facade in the project, on the command `UPGRADE.md` recommends for
-     * surfacing genuine ones.
+     * An accessor the class really declares as a method is skipped: the entries are
+     * only read from `ServiceResolverAwareTrait::__call()`, which PHP does not call
+     * for an existing method.
      *
      * @param class-string $className
      */
@@ -137,9 +122,8 @@ final class CacheWarmService
                 $docBlockResolver->getDocBlockResolvable($methodName);
             }
         } catch (Exception) {
-            // Skip classes whose attributes/doc-blocks cannot be resolved during
-            // warm (user code may be un-constructible here). Errors (i.e. actual
-            // programming bugs) intentionally propagate so they are not hidden.
+            // User code may not be constructible while warming. An Error is a
+            // programming bug and is not caught.
         }
     }
 

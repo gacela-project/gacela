@@ -12,19 +12,13 @@ use function register_shutdown_function;
 /**
  * One constructor-plan cache for every container Gacela builds.
  *
- * Module containers no longer need it: {@see \Gacela\Framework\AbstractFactory}
- * takes a scope of the app container per Factory class, and a scope inherits its
- * parent's plan registry. What this still covers is the roots that are unrelated
- * to that tree and to each other -- {@see \Gacela\Framework\ClassResolver\AbstractClassResolver},
- * {@see Locator}, {@see \Gacela\Framework\Bootstrap\Setup\GacelaConfigExtender}
- * and {@see \Gacela\Framework\Gacela}'s own. Without it each would reflect the
- * classes they have in common, and they have plenty in common, because the
- * bindings from `gacela.php` reach all of them.
+ * A module container inherits the plans of its parent. This covers the
+ * containers that have no common parent, such as those of
+ * {@see \Gacela\Framework\ClassResolver\AbstractClassResolver} and
+ * {@see Locator}, which would each reflect the same classes.
  *
- * Only reflection output travels through it: constructor parameters,
- * instantiability, `#[Inject]` properties. Bindings, contextual bindings,
- * aliases, tags, singletons and stored instances stay private to each
- * container, so sharing this cannot make one module resolve like another.
+ * Only reflection output is shared. Bindings, tags and instances stay private
+ * to each container.
  *
  * @internal
  */
@@ -46,14 +40,12 @@ final class SharedPlanCache
     }
 
     /**
-     * Start this process from the plans earlier ones saved in $file, and save
-     * them back when it ends if it planned anything new. Under PHP-FPM every
-     * request starts empty and reflects the same classes again; with this, the
-     * first requests after a deploy plan them and the rest read them.
+     * Start this process from the plans saved in $file, and save them back when it
+     * ends if it planned anything new. Under PHP-FPM every request would otherwise
+     * reflect the same classes again.
      *
-     * The write happens once, at shutdown, and only when the count grew: a warm
-     * application never writes. Entries whose class file changed are dropped
-     * when read, so a deploy that forgets cache:clear plans those by reflection.
+     * Entries whose class file changed are dropped when read, so a deploy that
+     * forgets cache:clear is safe.
      */
     public static function persistIn(string $file): void
     {
@@ -94,11 +86,8 @@ final class SharedPlanCache
     }
 
     /**
-     * Not a correctness crutch: a plan is keyed on a class name and a class's
-     * shape cannot change within a process, so nothing here can go stale.
-     * `Gacela::resetCache()` calls it to hold up its own contract -- reset means
-     * reset -- and to hand the memory back in a process that resets for a
-     * living: a worker re-bootstrapping between jobs, or a warm command.
+     * Frees memory only: a plan is keyed on a class name, so it cannot go stale
+     * within a process.
      */
     public static function resetCache(): void
     {

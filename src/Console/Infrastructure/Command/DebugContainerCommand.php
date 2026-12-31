@@ -92,12 +92,8 @@ final class DebugContainerCommand extends Command
                 // compared and charted, and a formatted string is neither.
                 'processMemoryBytes' => $stats->processMemoryBytes,
             ],
-            // An object keyed by abstract, which is how the text reads it out
-            // and how a consumer looks one up. Empty stays `{}` rather than
-            // becoming `[]`, so the shape does not change with the contents.
+            // An object keyed by abstract, so an empty one is `{}` and not `[]`.
             'bindings' => (object)$this->getFacade()->getContainerBindings(),
-            // Additive: a consumer reading `stats` or `bindings` is unaffected,
-            // and one asking what an install put in the container has an answer.
             'packages' => $this->packagesDocument(),
         ]));
 
@@ -122,12 +118,8 @@ final class DebugContainerCommand extends Command
             'installedJson' => $report->hasInstalledJson,
             'discoveryDisabled' => $report->discoveryDisabled,
             'declared' => $report->declaredNames(),
-            // The input, next to the outcomes: `dontDiscover()` is what decided
-            // which of the declared configs below ran, and it is the one part of
-            // that decision the human-readable section cannot show -- an entry
-            // naming a package nobody installed refuses nothing, so it appears
-            // in neither `discovered` nor `refused`. `doctor` judges those; this
-            // document is what an operator reads them out of.
+            // Includes an entry that names a package nobody installed, which
+            // appears in neither `discovered` nor `refused`.
             'optedOut' => $report->optedOut,
             'discovered' => array_map(
                 static fn (DiscoveredPackage $package): array => [
@@ -187,16 +179,12 @@ final class DebugContainerCommand extends Command
         $output->writeln(sprintf('<fg=cyan>Factory Services:</> %d', $stats->factoryServices));
         $output->writeln(sprintf('<fg=cyan>User Bindings:</> %d', $stats->bindings));
         $output->writeln(sprintf('<fg=cyan>Cached Dependencies:</> %d', $stats->cachedDependencies));
-        // Whole-process memory, not this container's footprint -- the 2.0 rename
-        // says so, where `memoryUsage` invited the wrong reading.
+        // The memory of the whole process, not of this container.
         $output->writeln(sprintf('<fg=cyan>Process Memory:</> %s', $stats->processMemoryFormatted()));
         $output->writeln('');
 
         $bindings = $this->getFacade()->getContainerBindings();
 
-        // What a binding resolves to is the thing being debugged, and a count
-        // does not say it. `debug:module` prints the same map, from the same
-        // facade method, for one module's worth of it.
         if ($bindings !== []) {
             $output->writeln('<fg=cyan>Bindings:</>');
             foreach ($bindings as $abstract => $concrete) {
@@ -208,10 +196,8 @@ final class DebugContainerCommand extends Command
 
         $this->displayDiscoveredPackages($output);
 
-        // Every counter, not just the services: a binding registers none, so
-        // keying the hint on that one printed "Container is empty" directly
-        // under "User Bindings: 1" -- and checking that a binding landed is the
-        // likeliest reason to run this at all.
+        // Every counter, because a binding registers no service and the container
+        // is then not empty.
         if ($this->holdsNothing($stats, $bindings)) {
             $output->writeln('<comment>Container is empty - nothing registered yet</comment>');
             $output->writeln('');
@@ -225,16 +211,9 @@ final class DebugContainerCommand extends Command
     }
 
     /**
-     * Who put what in here that this application never wrote down.
-     *
-     * A binding is printed above with no hint of where it came from, and a
-     * discovered package is the one source a reader cannot find by searching the
-     * project: nothing in it names the package. So this names the package, the
-     * file that ran, and what that file declared.
-     *
-     * Silent when no package declares a config, which is every application that
-     * has not installed one -- a section saying "none" on every project is a
-     * section people stop reading.
+     * A binding from a discovered package cannot be found by searching the project,
+     * so this names the package, the file that ran, and what it declared. Prints
+     * nothing when no package declares a config.
      */
     private function displayDiscoveredPackages(OutputInterface $output): void
     {
@@ -274,9 +253,8 @@ final class DebugContainerCommand extends Command
     }
 
     /**
-     * Cached dependencies are left out on purpose: they are a resolution
-     * artefact rather than something a project registered, so a container that
-     * only ever resolved something is still one holding nothing of its own.
+     * Cached dependencies are left out: they come from resolving, not from what a
+     * project registered.
      *
      * @param array<string, string> $bindings
      */

@@ -7,13 +7,9 @@ namespace Gacela\Console\Application\Debug;
 use function array_map;
 
 /**
- * One class in the dependency tree, keeping the shape the flat
- * {@see DependencyNode} list throws away.
- *
- * The flat list answers "what does this touch, and can the container provide
- * it". This answers "how" -- which constructor parameter pulled the class in,
- * how deep it sits, and where a cycle closes. Both are wanted at once: a
- * missing dependency is only actionable once you know who asked for it.
+ * One class in the dependency tree: which constructor parameter asked for it,
+ * how deep it sits, and where a cycle closes. {@see DependencyNode} is the flat
+ * form.
  */
 final class DependencyTreeNode
 {

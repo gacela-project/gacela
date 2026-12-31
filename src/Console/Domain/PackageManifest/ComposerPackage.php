@@ -12,12 +12,8 @@ use function is_array;
 use function is_string;
 
 /**
- * One `composer.json` the repository owns, reduced to what the check reads.
- *
- * `suggest` sits beside `require` here rather than being ignored, because the
- * two together are what a package promises: `require` is "you get this",
- * `suggest` is "install it yourself if you want that part". An import covered
- * by either is declared.
+ * One `composer.json` the repository owns, reduced to what the check reads. An
+ * import covered by `require` or by `suggest` is declared.
  */
 final class ComposerPackage
 {
@@ -45,7 +41,7 @@ final class ComposerPackage
         $name = $decoded['name'] ?? null;
 
         // A manifest without a name cannot be published, so it has no standalone
-        // install to break -- there is nothing for this check to be about.
+        // install to check.
         if (!is_string($name) || $name === '') {
             return null;
         }
@@ -61,19 +57,12 @@ final class ComposerPackage
     }
 
     /**
-     * Whether the manifest accounts for the given package at all.
+     * Whether any section of the manifest names the given package, `require-dev`
+     * included.
      *
-     * Every section counts, `require-dev` included. That is deliberately weaker
-     * than "would a consumer receive it", and it is the strongest claim this
-     * check can make honestly: a package distributed as a phar declares no
-     * autoload prefix -- phpstan/phpstan is the example in this repository --
-     * so its classes get attributed to whichever sibling happens to publish the
-     * namespace. Demanding a *specific* section would then tell a reader to add
-     * a requirement on the wrong package.
-     *
-     * Total absence is unambiguous, and it is the failure this check exists
-     * for: an import mentioned in no section is the one that fatals the day the
-     * package is installed on its own.
+     * Not a specific section: a package distributed as a phar, such as
+     * phpstan/phpstan, declares no autoload prefix, so its classes may be attributed
+     * to another package that publishes the namespace.
      */
     public function declares(string $packageName): bool
     {
@@ -123,9 +112,8 @@ final class ComposerPackage
     }
 
     /**
-     * An import is held against `autoload` alone: `autoload-dev` is not installed
-     * for a consumer, so what is reachable only from it cannot break a standalone
-     * install.
+     * Only `autoload`: `autoload-dev` is not installed for a consumer, so what is
+     * reachable only from it cannot break a standalone install.
      *
      * @return array<string, string>
      */

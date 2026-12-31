@@ -31,9 +31,8 @@ final class MakeFileCommand extends Command
 
     protected function configure(): void
     {
-        // The declarations are read here, not through the facade: `configure()`
-        // runs from the constructor, and the provider that constructs this
-        // command is itself being resolved at that moment.
+        // Not through the facade: `configure()` runs from the constructor, while
+        // the provider that constructs this command is itself being resolved.
         $filenames = FilenameSanitizer::expectedFilenamesAsText(ResolvableTypes::declaredKinds());
 
         $this->setName('make:file')
@@ -50,9 +49,8 @@ final class MakeFileCommand extends Command
         /** @var list<string> $inputFileNames */
         $inputFileNames = $input->getArgument('filenames');
 
-        // A word naming no kind is the user's input, not a fault in the
-        // framework -- rendered as an error rather than left to surface as an
-        // uncaught exception attributed to a file inside Gacela.
+        // A word naming no kind is wrong input, so it is shown as an error and not
+        // as an uncaught exception.
         try {
             $filenames = array_map(
                 fn (string $raw): string => $this->getFacade()->sanitizeFilename($raw),
@@ -66,9 +64,8 @@ final class MakeFileCommand extends Command
 
         $path = ConsoleInput::argument($input, 'path');
 
-        // Same rule as make:module, and for the same reason: a segment that is
-        // not a PHP label makes the namespace and the class name unparseable,
-        // and the files are written before anyone finds out.
+        // A segment that is not a PHP label would generate files that cannot be
+        // parsed.
         $unusable = ModulePath::firstUnusableSegment($path);
         if ($unusable !== null) {
             ConsoleSection::unusablePathSegment($output, $path, $unusable);
@@ -99,8 +96,8 @@ final class MakeFileCommand extends Command
             return self::FAILURE;
         }
 
-        // Same rule as make:module: check every target before writing any of
-        // them, so a run that would replace hand-written code refuses instead.
+        // Check every target before writing any of them, so a run that would
+        // replace hand-written code refuses instead.
         if ($input->getOption('force') !== true) {
             $existing = $this->getFacade()->existingGeneratedFiles($commandArguments, $files, $shortName);
 
@@ -111,8 +108,7 @@ final class MakeFileCommand extends Command
             }
         }
 
-        // After the refusal above, for the same reason make:module does it
-        // there: a preview is worth reading only if it predicts the real run.
+        // After the refusal above, so the preview matches what a run would do.
         if ($input->getOption('dry-run') === true) {
             ConsoleSection::plannedFiles(
                 $output,

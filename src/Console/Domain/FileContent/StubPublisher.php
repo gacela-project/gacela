@@ -9,11 +9,8 @@ use function in_array;
 use function is_file;
 
 /**
- * Copies the built-in stubs into the project, where they can be edited.
- *
- * Refusing to overwrite is the default because a published stub is a file
- * somebody changed on purpose: the one thing this must never do is quietly
- * throw that away.
+ * Copies the built-in stubs into the project, where they can be edited. It does
+ * not overwrite by default, because a published stub may hold the project's edits.
  */
 final class StubPublisher
 {

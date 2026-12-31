@@ -15,9 +15,8 @@ use Psalm\Plugin\EventHandler\Event\AfterClassLikeAnalysisEvent;
 /**
  * The dependencies a project declared it would not have, checked per class.
  *
- * Registered only when the consumer supplies a rules file, so the analyser lives
- * in a static: Psalm registers handlers by class-string and calls them
- * statically, leaving nowhere else to put configuration.
+ * Registered only when the consumer supplies a rules file. The analyser lives in a
+ * static, because Psalm calls handlers statically.
  *
  * @see DeclaredModuleDependencyAnalyser for what is checked and why
  */
@@ -26,8 +25,7 @@ final class DeclaredModuleDependencyRules implements AfterClassLikeAnalysisInter
     private static ?DeclaredModuleDependencyAnalyser $analyser = null;
 
     /**
-     * Null turns the rule back off, so invoking the plugin twice leaves the
-     * state its latest config asked for rather than whatever a previous one set.
+     * Null turns the rule off, so no state from an earlier config is left.
      */
     public static function configure(?ModuleRulesSettings $settings): void
     {
@@ -64,8 +62,8 @@ final class DeclaredModuleDependencyRules implements AfterClassLikeAnalysisInter
     }
 
     /**
-     * What the rule finds, apart from the reporting -- see
-     * {@see ClassRules::violationsIn()} for why the two are split.
+     * What the rule finds, apart from the reporting: see
+     * {@see ClassRules::violationsIn()}.
      *
      * @return list<Violation>
      */

@@ -11,12 +11,9 @@ use function class_exists;
 use function is_subclass_of;
 
 /**
- * Whether a class is a Gacela Facade, read the same way for every host.
- *
- * Asked of the class, not of its name: libraries name their entry points
- * `*Facade` too, and a module's internal `HelperFacade` is no entry point. Plain
- * reflection, as {@see PublicApiSurface} reads attributes, so PHPStan and Psalm
- * agree by construction.
+ * Whether a class is a Gacela Facade. Asked of the class and not of its name,
+ * because libraries use `*Facade` too. Read by reflection, so PHPStan and Psalm
+ * agree.
  */
 final class FacadeSurface
 {

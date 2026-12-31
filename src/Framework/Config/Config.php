@@ -49,8 +49,7 @@ final class Config implements ConfigInterface
     /** @var array<array-key,mixed> */
     private array $config = [];
 
-    // A separate flag, because a legitimately empty merged config is still "initialized";
-    // keying off $config === [] re-ran the full init() on every access in that case.
+    // A separate flag, because an empty merged config is still initialized.
     private bool $initialized = false;
 
     private ?string $cacheDir = null;
@@ -296,17 +295,12 @@ final class Config implements ConfigInterface
     {
         $this->configFactory = null;
 
-        // Assemble the config file now rather than at the first resolution:
-        // assembling is what declares the project's resolvable kinds, and code
-        // that runs before any resolution -- a test installing a double -- must
-        // already see them. On the warm merged-config-cache path nothing else
-        // assembles during bootstrap at all, so this is the only thing that
-        // makes a declared kind exist there. Memoized, so the resolver that
-        // would have triggered it later pays nothing.
+        // Assembling the config file declares the project's resolvable kinds,
+        // which must exist before the first resolution. With a warm merged
+        // cache nothing else assembles it. Memoized, so it is not done twice.
         $this->getFactory()->createGacelaFileConfig();
 
-        // Declared defaults come first: a key a source provides is that
-        // source's, and a key nobody provides is the declaration's.
+        // Declared defaults come first, so any source overrides them.
         // Replaced, not spread: a spread renumbers an int key such as '404'.
         $this->config = array_replace(
             $this->configSchema()->defaults(),
@@ -327,9 +321,6 @@ final class Config implements ConfigInterface
 
     /**
      * What the application declared its configuration should contain.
-     *
-     * Built once and kept: `validate:config`, `doctor` and `debug:config` all
-     * ask the same question of the same declaration.
      */
     public function configSchema(): ConfigSchema
     {
@@ -370,9 +361,9 @@ final class Config implements ConfigInterface
 
         [$merged, $sources] = $this->loadWithSourceStamps($loader);
         if (ConfigSourceStamps::couldMissAChange($sources, time())) {
-            // A file touched this second could change again unseen. Nothing is
-            // left, not even an older trusted file, so the next bootstrap writes
-            // it. This file only: the other regions' caches are still good.
+            // A file touched this second could change again unseen, so no cache is
+            // left, not even an older one, and the next bootstrap writes it. Only
+            // this file: the caches of other regions are still good.
             FileCache::discardForWrite($cache->filename());
         } else {
             $cache->writeVerified($merged, ConfigLoader::declarationSignatureOf($gacelaConfigFile), $sources);
@@ -422,10 +413,7 @@ final class Config implements ConfigInterface
             return $this->cacheDir;
         }
 
-        // Trimmed before it is stored, not on the way out: the memoized field is
-        // what every call after the first returns, so trimming the return value
-        // normalized the path for exactly one caller and left the rest with the
-        // raw one -- which they then concatenated onto, producing `dir//file`.
+        // Trimmed before it is stored, because later calls return the field.
         $this->cacheDir = rtrim(
             getenv('GACELA_CACHE_DIR') ?: $this->getDefaultCacheDir(),
             '/\\',
@@ -443,9 +431,8 @@ final class Config implements ConfigInterface
             $this->configFactory = new ConfigFactory(
                 $this->getAppRootDir(),
                 $this->setup,
-                // A closure, so asking is what materializes it: an application
-                // with nothing to discover must not end up with a cache
-                // directory it never writes to.
+                // A closure, because asking creates the cache directory, and an
+                // application with nothing to discover must not get one.
                 fn (): string => $this->getCacheDir(),
             );
         }
@@ -464,13 +451,8 @@ final class Config implements ConfigInterface
     }
 
     /**
-     * The merged-config cache this configuration reads and writes.
-     *
-     * Public because `doctor` reports on that file and used to build its own
-     * from the same three ingredients. Two places deciding a cache identity is
-     * how a checker ends up reporting on a file nothing writes -- and the
-     * identity is about to grow (#675), which is exactly when a second
-     * spelling starts to drift.
+     * The merged-config cache this configuration reads and writes. `doctor` uses it
+     * too, so that it reports on the same file.
      *
      * @internal
      */
@@ -480,15 +462,8 @@ final class Config implements ConfigInterface
     }
 
     /**
-     * Every "key not found" carries the keys that do exist, so a typo can be
-     * answered with the name that was meant.
-     *
-     * Routed through one method because the six typed getters each raise this
-     * independently, and the suggestion was previously absent from all of them:
-     * `ConfigException::keyNotFound()` has always taken the available keys and
-     * has always been handed none, leaving `Did you mean?` unreachable for
-     * config while the identical machinery worked for services. A seventh
-     * getter cannot now forget them.
+     * Passes the keys that do exist, so the message can suggest the one that was
+     * meant.
      */
     private function keyNotFound(string $key): ConfigException
     {
@@ -496,9 +471,9 @@ final class Config implements ConfigInterface
     }
 
     /**
-     * The class that asked, read from the stack so that a read that finds its
-     * key pays nothing for it. A module Config forwards each getter to the one
-     * of the same name here; anything else read the project config directly.
+     * The class that asked, read from the stack so that a read that finds its key
+     * pays nothing for it. A module Config forwards each getter to the one of the
+     * same name here; anything else read the project config directly.
      */
     private function readerClass(): string
     {
@@ -554,10 +529,9 @@ final class Config implements ConfigInterface
             return $cached;
         }
 
-        // Auto-warm on a miss, or when a source changed, so later bootstraps
-        // skip re-globbing config files; best-effort, and an empty merged
-        // config is not worth caching. Not while a source was touched this
-        // second: its stamp could not tell a further change in the same second.
+        // Written on a miss or when a source changed, so later bootstraps skip
+        // globbing. Not while a source was touched this second: its stamp could
+        // not tell a further change in the same second.
         [$merged, $sources] = $this->loadWithSourceStamps($this->getFactory()->createConfigLoader());
         if ($merged !== [] && !ConfigSourceStamps::couldMissAChange($sources, time())) {
             $cache->writeVerified($merged, $signature(), $sources);
@@ -569,13 +543,9 @@ final class Config implements ConfigInterface
     /**
      * The merged values, and stamps of what they were read from.
      *
-     * Stamped before reading, so a file written between the two is newer than
-     * its stamp and rebuilds the cache next time, rather than old values being
-     * stored under new stamps. For the same reason nothing remembered may
-     * answer for the files: the glob memo is dropped, and OPcache, which with
-     * `validate_timestamps` can serve a config file compiled before the edit
-     * for `revalidate_freq` seconds, is told to recompile them. Only a miss
-     * pays for this.
+     * Stamped before reading, so a file written between the two rebuilds the cache
+     * next time. The glob memo is dropped, and OPcache is told to recompile the
+     * files, because it can serve an old version for `revalidate_freq` seconds.
      *
      * @return array{0: array<string,mixed>, 1: array<string,string>}
      */
@@ -589,8 +559,7 @@ final class Config implements ConfigInterface
     }
 
     /**
-     * Untested here on purpose: OPcache is off in the CLI the suite runs in,
-     * so `opcache_invalidate()` has nothing to drop there.
+     * Has no test: OPcache is off in the CLI the suite runs in.
      *
      * @infection-ignore-all
      *
@@ -615,8 +584,8 @@ final class Config implements ConfigInterface
             $this->getCacheDir(),
             AppEnv::current(),
             $this->getAppRootDir(),
-            // The tuple names the file. Without it two regions of one
-            // application share a cache and silently serve each other.
+            // Named by its dimensions, or two regions of one application would share
+            // a cache.
             $this->getFactory()->dimensions()->values(),
         );
     }

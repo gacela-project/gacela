@@ -5,13 +5,9 @@ declare(strict_types=1);
 namespace Gacela\Framework\Testing;
 
 /**
- * Immutable value object capturing a snapshot of Gacela container-related
- * singletons and caches so tests can restore state between methods.
- *
- * The snapshot is intentionally restricted to data that is safe to serialize
- * (scalars, arrays, and cache-dir roots). It does not attempt to capture
- * object instances from the container because those may hold non-serializable
- * resources (closures, file handles, PDO connections, etc.).
+ * Snapshot of Gacela's singletons and caches, so tests can restore state between
+ * methods. It only holds data that is safe to serialize, so no object instances
+ * from the container.
  *
  * @psalm-type InMemoryCacheSnapshot = array<string, array<string, string>>
  */

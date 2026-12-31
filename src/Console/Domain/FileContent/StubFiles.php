@@ -12,17 +12,12 @@ use function preg_replace;
 use function strtolower;
 
 /**
- * Which file on disk holds the stub for which generated class.
+ * Which file on disk holds the stub for which generated class, built-in or
+ * published by the project.
  *
- * The scaffolder's templates ship as `.txt` files, and publishing them is
- * copying those files somewhere a project can edit them. The names have to
- * match in both directions -- a published stub is found by the same name it was
- * written under -- so the mapping is stated once, here.
- *
- * A kind the project declared is named by the same rule the shipped files
- * follow, `Exporter` => `exporter-maker.txt`. Nothing ships under that name:
- * the stub a project writes there is the only template such a kind can have,
- * which is why a declared kind is generatable exactly when it is published.
+ * A kind the project declared follows the same rule, `Exporter` =>
+ * `exporter-maker.txt`. Nothing ships under that name, so it can only be
+ * generated once the project writes that stub.
  */
 final class StubFiles
 {

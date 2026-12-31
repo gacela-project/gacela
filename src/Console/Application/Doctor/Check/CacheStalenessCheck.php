@@ -90,9 +90,8 @@ final class CacheStalenessCheck implements HealthCheck
         $stale = [];
         $missing = [];
 
-        // The class-name file carries the current bootstrap's fingerprint
-        // (#681), injected by the composition root; the custom-services file
-        // is bootstrap-independent and does not.
+        // The class-name file carries the current bootstrap's fingerprint; the
+        // custom-services file does not depend on the bootstrap.
         $files = [
             ClassNamePhpCache::FILENAME => $this->classNameFingerprint,
             CustomServicesPhpCache::FILENAME => '',
@@ -130,14 +129,8 @@ final class CacheStalenessCheck implements HealthCheck
     }
 
     /**
-     * The merged configuration cache keeps serving values after a source config
-     * file changes, so it can be stale while every class-name entry above is
-     * fresh — which is how doctor came to report "all cache entries are fresh"
-     * on a stale configuration.
-     *
-     * The sources are the ones `ConfigLoader` itself would read, so the base
-     * patterns, the environment patterns and the local overrides are all
-     * covered without this check re-deriving any paths of its own.
+     * The merged configuration cache can be stale while every class-name entry is
+     * fresh. The sources are the files `ConfigLoader` itself would read.
      *
      * @return array{0: list<string>, 1: list<string>}
      */

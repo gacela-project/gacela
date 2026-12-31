@@ -16,10 +16,7 @@ final class ResolvableTypeException extends RuntimeException
     }
 
     /**
-     * A name that resolves to nothing is usually a namespace typo or an
-     * autoloader that has not seen the file yet, so this carries the tips for
-     * that -- the same ones every other "does not exist" in the framework
-     * offers, and which nothing reached until now.
+     * Usually a namespace typo, or an autoloader that has not seen the file yet.
      */
     public static function unknownAbstractClass(string $kind, string $abstractClass): self
     {

@@ -35,13 +35,9 @@ use function strtolower;
 use const PREG_SET_ORDER;
 
 /**
- * A pillar accessor documented with `@method` and not declared with
- * `#[ServiceMap]`.
- *
- * `ServiceResolverAwareTrait::__call()` resolves the accessor by reading the
- * class's own source at runtime -- the `@method` tag, then the file's `use`
- * statements. Both are deprecated in 2.0 and removed in 3.0, and the class goes
- * on working until it stops.
+ * A pillar accessor documented with `@method` and not declared with `#[ServiceMap]`.
+ * Resolving it from the docblock or the `use` statements is deprecated and removed in
+ * 3.0.
  *
  * ```php
  *
@@ -49,26 +45,16 @@ use const PREG_SET_ORDER;
  * final class WalletCommand { use ServiceResolverAwareTrait; }
  * ```
  *
- * The runtime says so too, but only for accessors a run actually reaches, and
- * only on a **cold** resolve -- the answer is memoized per caller-and-method,
- * so a warm cache is silent. A migration driven by notices is therefore a
- * migration over the code paths the test suite happens to execute. This is the
- * same fact, read from the source, for every class at once.
+ * The runtime notice only covers accessors a run reaches with a cold cache. This
+ * covers every class.
  *
- * `UPGRADE.md` states the gap this closes: PHPStan reads `@method` natively, so
- * a class carrying one is a class it considers correct, with or without the
- * attribute. A green analysis run otherwise says nothing about 3.0 readiness.
+ * It runs in a consumer's build, so it only reports:
  *
- * Deliberately narrow, because it runs inside a consumer's build:
- *
- * - Only classes using {@see ServiceResolverAwareTrait} **directly**. A parent
- *   using it is invisible in one file's AST, and guessing would report classes
- *   that are not Gacela's at all.
- * - Only a `@method` naming a method the class does not declare. A real method
- *   never reaches `__call()`, so its docblock is documentation, not resolution.
- * - Not `@extends AbstractFacade<X>`. That form is read by `FactoryResolver`
- *   through the module's naming convention, which is not going anywhere; the
- *   docblock only types it.
+ * - classes using {@see ServiceResolverAwareTrait} directly, because a parent's use
+ *   is not visible in one file;
+ * - a `@method` naming a method the class does not declare, because a real one never
+ *   reaches `__call()`;
+ * - not `@extends AbstractFacade<X>`, which only adds a type.
  */
 final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
 {
@@ -85,12 +71,9 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     ];
 
     /**
-     * `@method [static] <type> <name>`. A tag written without a return type
-     * does not match, and is left alone: nothing can be suggested for it.
-     *
-     * The parameter list is not required, because the resolver does not require
-     * it either -- `DocBlockParser` matches the name at a word boundary, so a
-     * tag written without one still resolves and so must still be reported.
+     * `@method [static] <type> <name>`. A tag without a return type does not match,
+     * because nothing can be suggested for it. The parameter list is optional, as in
+     * `DocBlockParser`.
      */
     private const METHOD_TAG = '#^[ \t]*(?:/?\*+[ \t]*)?@method\s+(?:static\s+)?(?P<type>[^\s(]+)\s+(?P<name>\w+)#m';
 
@@ -121,13 +104,8 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * The accessors this class resolves from its docblock, each with the type
-     * to declare it as.
-     *
-     * Public because `migrate:service-map` writes the attribute this reports,
-     * and the two must not be able to disagree about which accessors need one:
-     * a codemod that migrated a different set than the analysis reported would
-     * leave a build failing on the classes it just rewrote.
+     * The accessors this class resolves from its docblock, each with the type to declare
+     * it as. Public because `migrate:service-map` writes the attribute for them.
      *
      * @return array<string, string> method name => type as written
      */
@@ -137,8 +115,6 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
             return [];
         }
 
-        // No early return for a class without a docblock: there is nothing to
-        // match in an empty string, so the loop below is already the answer.
         $docBlock = $node->getDocComment()?->getText() ?? '';
 
         $documented = $this->accessorsDocumented($docBlock);
@@ -154,10 +130,8 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
                 continue;
             }
 
-            // A type that cannot be written as `X::class` cannot be declared.
-            // `A|B::class` even parses -- as a bitwise or of a constant and a
-            // string -- so it fails when the attribute is read rather than
-            // when it is written, which is the worst place to find out.
+            // `A|B::class` is valid PHP, so it would only fail when the
+            // attribute is read.
             if (!$this->isDeclarableType($type)) {
                 continue;
             }
@@ -169,10 +143,8 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * A single class name, qualified or not. Never a union, an intersection, a
-     * nullable, a generic, a scalar, or `self`/`static`/`parent`: `::class` on
-     * any of those is either meaningless or resolves relative to a class that
-     * is not the one the accessor returns.
+     * A single class name, qualified or not. `::class` on a union, a nullable, a scalar
+     * or `self` is meaningless or names another class.
      */
     private function isDeclarableType(string $type): bool
     {
@@ -201,9 +173,8 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * The type is reported as the docblock spells it, unqualified or not: the
-     * suggested attribute goes into that same file, where the import that makes
-     * the short name resolve is already the reason the fallback worked.
+     * The type is reported as the docblock spells it, because the suggested attribute goes
+     * into the same file, with the same imports.
      *
      * @return array<string, string> method name => type as written
      */
@@ -221,8 +192,7 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * Attributes are read off this class only, never its parents -- which is
-     * what the runtime does, because PHP does not inherit attributes.
+     * Attributes are read off this class only, because PHP does not inherit them.
      *
      * @param array<string, string> $documented method name => type as written
      *
@@ -256,10 +226,9 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * An attribute can write the name in a way this does not read, such as a
-     * constant of an interface. It then declares one of the accessors that
-     * return its class, or any of them when none does: declaring one twice is
-     * worse than not reporting it.
+     * An attribute can write the name in a way this does not read, such as a constant of
+     * an interface. It then declares one of the accessors that return its class, or any of
+     * them when none does. Declaring one twice is worse than not reporting it.
      *
      * @param list<Arg>             $args
      * @param array<string, string> $documented method name => type as written
@@ -291,8 +260,7 @@ final class ServiceMapMissingAnalyser implements ClassAnalyserInterface
     private function argument(array $args, string $name, int $index): ?Expr
     {
         foreach ($args as $position => $arg) {
-            // Named, it is whichever argument says so -- which need not be
-            // written in order. Unnamed, only its position tells.
+            // Named, any argument may say so. Unnamed, only its position tells.
             $isWanted = $arg->name instanceof Identifier
                 ? $arg->name->toString() === $name
                 : $position === $index;

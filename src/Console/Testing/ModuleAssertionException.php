@@ -10,11 +10,8 @@ use Throwable;
 use function sprintf;
 
 /**
- * The test's own setup being wrong, rather than a boundary being broken.
- *
- * Kept apart from an assertion failure on purpose: a missing rules file
- * reported as a violation sends the reader to look at the application, which is
- * the one place the problem is not.
+ * The test's own setup is wrong, for example a missing rules file. Kept apart from
+ * an assertion failure, which means the application broke a boundary.
  */
 final class ModuleAssertionException extends RuntimeException
 {

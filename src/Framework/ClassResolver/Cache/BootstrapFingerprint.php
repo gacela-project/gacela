@@ -10,14 +10,9 @@ use function sha1;
 use function substr;
 
 /**
- * The part of a bootstrap that decides what a class-name cache key resolves
- * to, reduced to a filename-sized hash.
- *
- * Exactly two inputs qualify: the project namespaces (ordered -- order is
- * priority, so it stays significant) and the suffix-types map (sorted --
- * declaration order changes nothing, so it must not change the hash).
- * Bindings pick constructor arguments, config values have their own cache,
- * and the environment only matters through these two, so none of them belong.
+ * The part of a bootstrap that decides what a class-name cache key resolves to,
+ * as a hash for a filename: the project namespaces, whose order is significant,
+ * and the suffix types, which are sorted because theirs is not.
  */
 final class BootstrapFingerprint
 {

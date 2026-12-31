@@ -9,11 +9,8 @@ use Psalm\Exception\ConfigException;
 use SimpleXMLElement;
 
 /**
- * The cross-module check's configuration, read off the `<pluginClass>` element.
- *
- * Nothing in a class name says where a module boundary falls, so unlike the
- * pillar rules this one cannot be on by default -- it needs the consumer's root
- * namespace:
+ * The cross-module check's configuration, read off the `<pluginClass>` element. It
+ * needs the consumer's root namespace, so it is off by default:
  *
  * ```xml
  * <pluginClass class="Gacela\Psalm\Plugin">
@@ -26,14 +23,12 @@ use SimpleXMLElement;
  * </pluginClass>
  * ```
  *
- * `<publicApiSegment>` names a sub-namespace *under a module* that the module
- * publishes, so `App\Modules\Shop\Transfer\Order` may be reached from anywhere
- * without going through `ShopFacade`. Written nowhere, the default is
- * {@see PublicApiSurface::DEFAULT_SEGMENTS}; a single empty `<publicApiSegment/>`
- * turns the convention off and leaves `#[PublicApi]` as the only way to export.
+ * `<publicApiSegment>` names a sub-namespace under a module that the module
+ * publishes: `App\Modules\Shop\Transfer\Order` may be used from anywhere. The
+ * default is {@see PublicApiSurface::DEFAULT_SEGMENTS}; a single empty
+ * `<publicApiSegment/>` leaves `#[PublicApi]` as the only way to export.
  *
- * Not to be confused with `<sharedNamespace>`, which is a fully-qualified prefix
- * belonging to no module at all.
+ * `<sharedNamespace>` is a fully-qualified prefix that belongs to no module.
  */
 final class CrossModuleSettings
 {
@@ -56,12 +51,9 @@ final class CrossModuleSettings
     }
 
     /**
-     * Null when no `<crossModule>` is present, which is the rule staying off --
-     * the same default as the commented-out block in `phpstan-gacela.neon`.
-     *
-     * A `<crossModule>` without a `rootNamespace` throws instead. A rule that
-     * quietly does nothing is worse than no rule: it reads as a green check, and
-     * nothing would ever tell you the boundary was never being checked.
+     * Null when no `<crossModule>` is present, which leaves the rule off. One without a
+     * `rootNamespace` throws, or the boundary would never be checked and nothing would
+     * say so.
      *
      * @throws ConfigException
      */

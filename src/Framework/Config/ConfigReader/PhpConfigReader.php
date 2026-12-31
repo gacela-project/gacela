@@ -48,11 +48,8 @@ final class PhpConfigReader implements ConfigReaderInterface
         }
 
         if (!is_array($content)) {
-            // Named, because the glob decides which files land here: a project
-            // with five config files got the same sentence whichever one was
-            // wrong, and a PHP file that is not a config at all -- dropped into
-            // `config/` where `config/*.php` matches it -- returns 1 from
-            // `include` and arrives here looking identical to a typo.
+            // Name the file, because the glob decides which ones are read. A PHP file
+            // that is not a config returns 1 from `include`.
             throw new RuntimeException(sprintf(
                 'The PHP config file "%s" must return an array or a JsonSerializable object!',
                 $absolutePath,

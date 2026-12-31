@@ -21,9 +21,8 @@ use function is_subclass_of;
 use function sprintf;
 
 /**
- * What is wrong with one `addBinding()`, for `validate:config` and for
- * `doctor`. Nothing reads the class name of a binding until somebody asks for
- * the id, and a class that does not exist then gives null.
+ * What is wrong with one `addBinding()`, for `validate:config` and for `doctor`.
+ * Without it, a class that does not exist gives null when the id is asked for.
  */
 final class BindingInspector
 {
@@ -91,9 +90,8 @@ final class BindingInspector
             return ValidationFinding::error('Binding object is not instance of key', $key);
         }
 
-        // The tick means this binding had nothing to report, so it is not
-        // printed beside a warning about the same key -- that reads as the
-        // warning being withdrawn.
+        // No tick next to a warning about the same key, which would look as if
+        // the warning did not apply.
         return ValidationFinding::ok('', $key);
     }
 

@@ -12,24 +12,13 @@ use function str_replace;
 use function trim;
 
 /**
- * Whether a `make:*` path can become the classes it is about to generate.
- *
- * Every segment ends up in a namespace and in a class name -- `App/user-profile`
- * becomes `namespace App\user-profile;` and `final class user-profileFacade`,
- * neither of which is PHP. The generator wrote those files anyway and reported
- * "created successfully", leaving a module that cannot be loaded and an error
- * pointing at the generated file rather than at the name that caused it.
- *
- * Kebab-case is the one people actually hit: a natural habit from ecosystems
- * where module directories are hyphenated.
+ * Whether a `make:*` path can become the classes it is about to generate. Every
+ * segment ends up in a namespace and a class name, so `App/user-profile` would
+ * generate files that PHP cannot load.
  */
 final class ModulePath
 {
-    /**
-     * A PHP label: a letter or underscore, then letters, digits or underscores.
-     * The high-byte range is what makes accented and non-latin names valid,
-     * which they are as identifiers.
-     */
+    /** A PHP label. The high-byte range allows accented and non-latin names. */
     private const LABEL = '~^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$~';
 
     /**
@@ -48,9 +37,8 @@ final class ModulePath
     }
 
     /**
-     * `App/Abstract` becomes `final class AbstractFacade extends AbstractFacade`
-     * under an import of that name, which PHP refuses. Every command that looks
-     * for modules then stops on the file.
+     * `App/Abstract` would become `final class AbstractFacade extends AbstractFacade`,
+     * which PHP refuses, and every command that looks for modules would stop on it.
      *
      * @param list<string> $kinds the files to generate
      *

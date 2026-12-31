@@ -17,18 +17,11 @@ use function is_string;
 use function sprintf;
 
 /**
- * What one package's configuration declared, read off that package's own setup
- * before it was merged into anything.
+ * What one package's configuration declared, as a map of kind to labels.
  *
- * Taken from the package's setup rather than reconstructed by diffing the merged
- * configuration: a binding two packages both declare is one entry in the merged
- * map, and a diff would credit it to whichever ran last.
- *
- * A fixed set of accessors would be a dozen methods and a dozen renderers, so
- * this is a map of kind to labels. The kinds are the ones a package can
- * meaningfully ship; `addAppConfig()` is deliberately not among them, because a
- * config path resolves against the *application* root and a package cannot know
- * what is there.
+ * Read from the package's own setup before the merge: a binding two packages
+ * declare is one entry in the merged map. `addAppConfig()` is left out, because
+ * its path resolves against the application root, which a package cannot know.
  */
 final class PackageContribution
 {
@@ -48,21 +41,9 @@ final class PackageContribution
     }
 
     /**
-     * Cleared by `Gacela::resetCache()`, rather than left to outlive it as a
-     * memo of something constant.
-     *
-     * It looks constant -- an *empty* setup assembled -- and it is not.
-     * `ResolvableTypes::syncFrom()` keeps the suffix-to-kind mapping in
-     * process-global state, so what an empty setup assembles to depends on what
-     * the last bootstrap declared. Memoized across two applications, a kind the
-     * first one added with `addResolvableType()` would be in the second's
-     * baseline, and a package declaring that same kind would be reported as
-     * having declared nothing.
-     *
-     * That is the fault #884 fixed one layer down, where a resolver memoized the
-     * merged `gacela.php` on an object outliving its bootstrap. Recomputing is
-     * one assembly of an empty setup, on a reporting path, and it is not worth
-     * being clever about.
+     * An empty setup does not always assemble to the same result:
+     * `ResolvableTypes` is static and holds the kinds of the last bootstrap. Kept
+     * across two applications, it would hide a kind that a package declares.
      */
     public static function resetCache(): void
     {
@@ -108,8 +89,7 @@ final class PackageContribution
     }
 
     /**
-     * A package whose config file declares nothing. Worth saying out loud
-     * rather than rendering as a blank: it is either a mistake or a package that
+     * A package whose config file declares nothing: a mistake, or a package that
      * only registers things through a plugin at runtime.
      */
     public function isEmpty(): bool
@@ -136,13 +116,8 @@ final class PackageContribution
     }
 
     /**
-     * The kinds and suffixes this package added, and not the four every
-     * assembled configuration carries.
-     *
-     * Diffed against an empty setup rather than read off the builder: the
-     * builder holds the four defaults and what a source added, with nothing to
-     * tell them apart, so a report taken from it credited every package with
-     * declaring Facade, Factory, Config and Provider.
+     * The kinds and suffixes this package added. Compared with an empty setup,
+     * because the builder also holds the four pillars.
      *
      * @return list<string>
      */

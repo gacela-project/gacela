@@ -169,11 +169,8 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * The built-in stub contents, by the file each is published as.
-     *
-     * A declared kind is deliberately absent: nothing ships for it, so
-     * publishing would only write an empty file where the project has to write
-     * the template itself.
+     * The built-in stub contents, by the file each is published as. A kind the
+     * project declared has none, so it is not included.
      *
      * @return array<string, string>
      */
@@ -342,9 +339,6 @@ final class ConsoleFactory extends AbstractFactory
 
     /**
      * What the packages installed against this application contributed.
-     *
-     * Same source as the `doctor` check that judges it, so a description and a
-     * verdict of one boot cannot disagree.
      */
     public function getPackageDiscoveryReport(): PackageDiscoveryReport
     {
@@ -415,9 +409,8 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * Read from the same place `doctor` reads the rest of the suffix map, rather
-     * than from `ResolvableTypes`' static: that one is synced from configuration
-     * and a check has no way to know whether it has been yet.
+     * Read from the configuration and not from the static in `ResolvableTypes`,
+     * which may not have been synced yet.
      *
      * @return list<string>
      */
@@ -437,9 +430,7 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * A leading separator is not what makes a path absolute on windows: there
-     * it is `C:\...`, which starts with neither separator, and a configured
-     * absolute directory was being appended to the application root instead.
+     * On windows an absolute path is `C:\...`, without a leading separator.
      */
     private function isAbsolutePath(string $path): bool
     {
@@ -447,12 +438,8 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * `mixed` on purpose, and narrower than it looks only from one caller.
-     * Bindings are `string|object|callable`, but a *contextual* binding is
-     * whatever `->give()` was handed -- typed `mixed` upstream, and an `int`
-     * is a normal thing to inject. Psalm sees only the first caller and offers
-     * to narrow this to `string|callable|object`, which would fatal on the
-     * second. Do not apply that fix.
+     * Keep `mixed`: a contextual binding is whatever `->give()` was handed, such as
+     * an `int`. Psalm offers to narrow it, which would fail for those.
      */
     private function stringifyBoundConcrete(mixed $concrete): string
     {
@@ -489,11 +476,9 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * The two analysers infer different template arguments for the callback
-     * iterator -- psalm reads them off the callable's signature, phpstan's stub
-     * does not -- so no single annotation satisfies both. phpstan's view is
-     * written here and psalm is suppressed, matching how the caller above
-     * already handles the same disagreement.
+     * The two analysers infer different template arguments for the callback iterator,
+     * so no single annotation satisfies both. phpstan's view is written here and
+     * psalm is suppressed.
      *
      * @psalm-suppress InvalidReturnType, InvalidReturnStatement
      *
@@ -504,16 +489,12 @@ final class ConsoleFactory extends AbstractFactory
         $excluded = new ExcludedDirectories();
 
         return new RecursiveIteratorIterator(
-            // Filtering recursively prunes: returning false for a directory
-            // stops the descent, instead of walking it and discarding the
-            // leaves afterwards. `$dir` itself is never offered to the filter,
-            // so an explicit appModulePaths entry pointing inside one of these
-            // still works.
+            // Returning false for a directory stops the descent into it. `$dir`
+            // itself is never offered to the filter, so an appModulePaths entry
+            // inside an excluded directory still works.
             //
-            // hasChildren() is asked of the inner iterator rather than of the
-            // current value, because a RecursiveDirectoryIterator yields plain
-            // strings under some flag combinations and only this reads the same
-            // either way.
+            // hasChildren() is asked of the inner iterator, because the current
+            // value is a plain string under some flag combinations.
             new RecursiveCallbackFilterIterator(
                 new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
                 static fn (SplFileInfo|string $current, string $key, RecursiveDirectoryIterator $iterator): bool => !$iterator->hasChildren() || !$excluded->isExcluded($iterator->getFilename()),
@@ -536,10 +517,8 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * The application's own psr-4 map, read from its composer.json.
-     *
-     * The generated classes land where the project already told composer to
-     * look, which is what lets the framework register no autoloader for them.
+     * The application's own psr-4 map, read from its composer.json, so a generated
+     * class lands where Composer already looks for it.
      *
      * @return array<string, string>
      */
@@ -578,9 +557,8 @@ final class ConsoleFactory extends AbstractFactory
     }
 
     /**
-     * Narrow a provided dependency to a string map, dropping any entry that is
-     * not a string-keyed string. Providers are user-supplied, so the container
-     * cannot guarantee the shape on its own.
+     * Keep only the string-keyed strings of a provided dependency. Providers are
+     * user-supplied, so the container cannot guarantee the shape.
      *
      * @return array<string,string>
      */

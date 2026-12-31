@@ -20,14 +20,9 @@ use PhpParser\NodeFinder;
 use function array_values;
 
 /**
- * Every class a class refers to, however the reference is written.
- *
- * A module reaches another module through more than the names written in
- * expressions: a constructor type-hint, a return type, an attribute, a caught
- * exception and an extended base class are all dependencies, and all of them
- * cost the file an import. The module graph is built from imports, so a rule
- * checked per class has to look at the same set or the CLI and the editor would
- * disagree about what depends on what.
+ * Every class a class refers to, however the reference is written: type-hints,
+ * attributes, caught exceptions and base classes too. The module graph is built from
+ * imports, so both must see the same dependencies.
  */
 final class ReferencedClasses
 {
@@ -69,10 +64,8 @@ final class ReferencedClasses
     {
         $names = self::declarationNames($node);
 
-        // The dispatch below is also the filter. Naming the interesting node
-        // kinds twice -- once to select them, once to read them -- is how the
-        // two lists drift apart, and a kind missing from either one is a
-        // dependency nothing reports.
+        // The dispatch below is also the filter, so the node kinds are listed
+        // once.
         foreach ((new NodeFinder())->find($node, static fn (Node $n): bool => self::referencesOf($n, $includeTypeDeclarations) !== []) as $found) {
             foreach (self::referencesOf($found, $includeTypeDeclarations) as $name) {
                 $names[] = $name;
@@ -168,7 +161,7 @@ final class ReferencedClasses
             return $names;
         }
 
-        // An Identifier is a builtin -- `string`, `int`, `never` -- and names no class.
+        // An Identifier is a builtin, such as `string` or `never`, and no class.
         return [];
     }
 }

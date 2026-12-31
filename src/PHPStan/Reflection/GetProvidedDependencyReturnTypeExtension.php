@@ -17,17 +17,9 @@ use PHPStan\Type\TypeCombinator;
 use function count;
 
 /**
- * Types `getProvidedDependency(Foo::class)` as `Foo`.
- *
- * The signature returns `mixed` because the key is a plain string, so every
- * call site restores the type by hand with a `@var` the analyser has to take on
- * faith -- and which keeps claiming the old type after the Provider changes.
- * When the key *is* a class-string, the type was never unknown; it was thrown
- * away at the boundary.
- *
- * Only a resolvable class or interface name is typed. A string key
- * (`'some.service'`) still returns mixed, because nothing in the type system
- * says what it resolves to.
+ * Types `getProvidedDependency(Foo::class)` as `Foo`, when that class or interface
+ * can be loaded. A string key (`'some.service'`) still returns `mixed`, because
+ * nothing says what it resolves to.
  */
 final class GetProvidedDependencyReturnTypeExtension implements DynamicMethodReturnTypeExtension
 {
@@ -60,8 +52,8 @@ final class GetProvidedDependencyReturnTypeExtension implements DynamicMethodRet
             return null;
         }
 
-        // Every key the argument may hold: typed by the first alone, a call
-        // that can return the second was checked against the wrong class.
+        // Every key the argument may hold, because the call can return any of
+        // them.
         $types = [];
         foreach ($constantStrings as $constantString) {
             $className = $constantString->getValue();

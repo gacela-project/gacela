@@ -48,9 +48,8 @@ final class UseBlockParser
     private const IGNORED_TOKENS = [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT];
 
     /**
-     * Imports precede the first declaration, so stopping at one keeps
-     * `class X { use SomeTrait; }` and `function () use ($x)` -- both spelled
-     * with the same keyword -- out of the map entirely.
+     * Imports precede the first declaration. Stopping there leaves out
+     * `class X { use SomeTrait; }` and `function () use ($x)`.
      */
     private const DECLARATION_TOKENS = [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM, T_FUNCTION];
 
@@ -82,20 +81,9 @@ final class UseBlockParser
     /**
      * Every name this file brings into scope, mapped to what it names.
      *
-     * Tokenised rather than matched. A pattern can read `use A\B;` and even an
-     * alias, but not `use A\B\{C, D};` or `use A\B, C\D;` -- and a grouped
-     * import that matched nothing did not fail: it fell back to the caller's
-     * own namespace, so a class of the same short name sitting there was
-     * injected instead. PSR-12 groups are ordinary, and formatters wrap them
-     * across lines, which a line-anchored pattern cannot see past either.
-     *
-     * The result becomes an injected object, which is when this repository
-     * spends tokens instead of a regex: a wrong match here is not a wasted
-     * lookup, it is the wrong service.
-     *
-     * One pass, no index arithmetic: an off-by-one over a token stream padded
-     * with whitespace is unobservable, so it would be a seam nothing could
-     * test.
+     * Tokens instead of a pattern: a grouped import (`use A\B\{C, D};`) that is
+     * missed makes the caller's own namespace answer, and the wrong service is
+     * injected.
      *
      * @return array<string, string> name in scope => fully qualified name
      */
@@ -119,10 +107,6 @@ final class UseBlockParser
                         continue;
                     }
 
-                    // Imports precede the first declaration, so stopping here
-                    // keeps `class X { use SomeTrait; }` and
-                    // `function () use ($x)` -- both spelled with the same
-                    // keyword -- out of the map entirely.
                     if (in_array($token[0], self::DECLARATION_TOKENS, true)) {
                         break;
                     }
@@ -190,12 +174,8 @@ final class UseBlockParser
     }
 
     /**
-     * An alias replaces the name entirely: `use A\B\C as D;` makes `D` usable
-     * and `C` not, which is why an aliased import does not answer for its
-     * original short name.
-     *
-     * The first import of a name wins, matching the pattern this replaced --
-     * two imports defining the same name is illegal PHP anyway.
+     * With `use A\B\C as D;` only `D` is usable, so an aliased import does not
+     * answer for its original short name. The first import of a name wins.
      *
      * @param array<string, string> $imports
      */

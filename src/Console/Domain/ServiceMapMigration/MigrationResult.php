@@ -7,12 +7,8 @@ namespace Gacela\Console\Domain\ServiceMapMigration;
 use function count;
 
 /**
- * What migrating one file would do, without having done it.
- *
- * The rewritten code is carried rather than written, so `--dry-run` and the
- * real run answer the same question and only differ in whether anything is
- * saved. A preview that took a second path could disagree with the run it
- * previews, which is the one thing a preview must not do.
+ * What migrating one file would do. The rewritten code is not saved here, so
+ * `--dry-run` and the real run compute the same result.
  */
 final class MigrationResult
 {

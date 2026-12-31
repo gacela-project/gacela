@@ -12,11 +12,8 @@ use function sort;
 final class ModuleGraphDiffer
 {
     /**
-     * Compare two module dependency graphs, as produced by ModuleGraphBuilder.
-     *
-     * Edges belonging to an added module are reported both as an added module
-     * and as added edges: reviewers care about the new module *and* about what
-     * it reaches into, and the second is not derivable from the first.
+     * Compare two module dependency graphs, as produced by ModuleGraphBuilder. The
+     * edges of an added module are also reported as added edges.
      *
      * @param array<string, list<string>> $base
      * @param array<string, list<string>> $head

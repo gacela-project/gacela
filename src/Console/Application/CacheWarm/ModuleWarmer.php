@@ -8,14 +8,11 @@ use Gacela\Console\Domain\AllAppModules\AppModule;
 use Throwable;
 
 /**
- * Warms the cache for one module at a time: resolves each pillar class,
- * optionally pre-warms its attribute cache, and reports progress through
- * the output formatter.
+ * Warms the cache for one module at a time and reports progress through the
+ * output formatter.
  *
- * A skip and a failure are counted apart. A pillar class that is not there is a
- * normal module shape; a pillar whose autoloading throws is not. They already
- * read differently in the output, and folding them into one counter is what let
- * `CacheWarmedEvent` report a healthy warm as a broken one.
+ * Skipped and failed are counted apart: a missing pillar class is normal, one
+ * whose autoloading throws is not.
  *
  * @psalm-type WarmStats = array{int, int, int}
  */

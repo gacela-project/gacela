@@ -87,9 +87,8 @@ final class Gacela
         self::$mainContainer = null;
         Locator::resetInstance();
 
-        // Clear health checks once per bootstrap, before the config files are
-        // read, so checks registered across gacela.php + gacela-{env}.php
-        // accumulate within a single bootstrap without leaking across bootstraps.
+        // Before the config files are read, so checks registered in gacela.php and
+        // gacela-{env}.php add up within one bootstrap.
         HealthCheckRegistry::reset();
 
         // The config files are read again below, so the ones added since an
@@ -110,9 +109,9 @@ final class Gacela
             self::resetCache();
             Config::useInstance($config);
         } elseif (!$resetFirst && self::assemblesAReset($config)) {
-            // A package or `gacela-{env}.php` asked. They are read during the
-            // merge, when the caches are already in use: reset, then build
-            // again from the same closure.
+            // A package or `gacela-{env}.php` asked for the reset during the
+            // merge, when the caches are already in use. Reset, then build again
+            // from the same closure.
             self::resetCache();
             HealthCheckRegistry::reset();
             $config = self::createConfig(self::processConfigFnIntoSetup($configFn), $appRootDir);
@@ -128,9 +127,8 @@ final class Gacela
             self::dispatchEvent(new GacelaBootstrapStartedEvent($appRootDir));
         }
 
-        // Batch the file-cache writes produced while resolving classes during
-        // bootstrap into a single atomic write per cache file (like cache:warm
-        // does), instead of one full-file rewrite per newly discovered key.
+        // Batch the file-cache writes of this bootstrap into one atomic write per
+        // cache file, instead of one full rewrite per newly found key.
         AbstractPhpFileCache::beginBatch();
 
         try {
@@ -233,18 +231,14 @@ final class Gacela
     }
 
     /**
-     * Between two requests served by one long-running process (FrankenPHP
-     * worker mode, Laravel Octane, RoadRunner, Swoole), drop what a request
-     * can leave behind: the Factories and every `singleton()` they built, each
-     * module's container with what its Provider set, the resolved pillars and
+     * Drop what a request can leave behind in a long-running process (FrankenPHP
+     * worker mode, Laravel Octane, RoadRunner, Swoole): the Factories and every
+     * `singleton()` they built, each module's container, the resolved pillars and
      * what `Gacela::get()` handed out.
      *
-     * Everything derived from code and configuration is kept: resolved class
-     * names, reflection, the merged config and the containers `gacela.php`
-     * configured. So the next request does not walk namespaces or reread
-     * config, it only builds again the services it uses. A singleton declared
-     * in `gacela.php` lives for the process, as a shared service does in any
-     * container; bind anything request-bound in a Provider instead.
+     * Everything derived from code and configuration is kept. A singleton declared
+     * in `gacela.php` lives for the whole process, so bind anything request-bound
+     * in a Provider instead.
      */
     public static function resetRequestState(): void
     {
@@ -255,15 +249,11 @@ final class Gacela
     }
 
     /**
-     * Reset every singleton + in-memory cache registered by Gacela.
+     * Reset every singleton and in-memory cache registered by Gacela.
      *
-     * Exposed publicly so test fixtures (see {@see Testing\ContainerFixture})
-     * can share this exact sequence instead of duplicating the list.
-     *
-     * It clears caches; it does not un-bootstrap. `$appRootDir` and
-     * `$mainContainer` survive on purpose: bootstrap() sets the root before it
-     * calls this, and Config::getInstance() already reports "not bootstrapped"
-     * afterwards. StaticStateCoverageTest records both decisions.
+     * `$appRootDir` and `$mainContainer` survive on purpose: bootstrap() sets the
+     * root before it calls this, and Config::getInstance() reports "not
+     * bootstrapped" afterwards.
      */
     public static function resetCache(): void
     {
@@ -281,23 +271,15 @@ final class Gacela
         DocBlockResolver::resetCache();
         ClassResolverCache::resetCache();
         ConfigFactory::resetCache();
-        // Kept in step with the line above: the registry describes the merged
-        // configuration that memo holds, and one surviving the other would have
-        // `debug:container` describing a configuration that is gone.
+        // The registry describes the configuration that memo held.
         PackageDiscoveryRegistry::reset();
-        // Same reason, one level along: the baseline it memoizes looks
-        // constant and is not. See PackageContribution::resetCache().
+        // Not constant either: see PackageContribution::resetCache().
         PackageContribution::resetCache();
         PathFinder::resetCache();
         AttributeMembership::resetCache();
         ClassValidator::resetCache();
-        // Dropping the shared plan cache is cheap -- one null assignment -- and
-        // hands back the memory it holds. Not to be confused with
-        // Container::resetStaticCaches(), which is deliberately NOT called
-        // here: that one throws away reflection output that must then be
-        // rebuilt, measured 15-23% on a seven-module bootstrap, and buys
-        // nothing, since only positives are stored and nothing goes stale
-        // across a re-bootstrap. cache:clear is where that one belongs.
+        // Not Container::resetStaticCaches(): that drops reflection output that
+        // never goes stale and is slow to rebuild. cache:clear calls it.
         SharedPlanCache::resetCache();
         // Resets EventDispatcherProvider too.
         Config::resetInstance();
@@ -351,9 +333,9 @@ final class Gacela
     }
 
     /**
-     * Without a closure the base is empty: `gacela.php` is merged by
-     * {@see ConfigFactory}, after the installed packages. As the base, it came
-     * before them, and a package had the last word over the project.
+     * Without a closure the base is empty. `gacela.php` must not be the base,
+     * because packages would then be merged after it and override the project;
+     * {@see ConfigFactory} merges it after them.
      *
      * @param  null|Closure(GacelaConfig):void  $configFn
      */
@@ -396,10 +378,8 @@ final class Gacela
     }
 
     /**
-     * Autowiring builds a fresh, empty container for a parameter typed as one,
-     * so a plugin asking for the container would read none of the bindings,
-     * and its `getLocator()` would answer from that empty one rather than the
-     * one `Gacela::get()` reads. Handed the application container instead.
+     * Pass the application container: autowiring would build a fresh, empty one for
+     * a parameter typed as a container.
      */
     private static function instantiatePlugin(string $plugin, Container $container): mixed
     {

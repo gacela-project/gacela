@@ -10,12 +10,9 @@ use function sprintf;
 use function var_export;
 
 /**
- * Renders the PhpStorm advanced-metadata file.
- *
- * The file is never executed, by PhpStorm or by anything else -- it is read as
- * source. That is why it carries no `declare(strict_types=1)` and why the ids
- * go through var_export(): they are arbitrary strings out of user code, and the
- * only guarantee that matters is that the result parses.
+ * Renders the PhpStorm advanced-metadata file. It is read as source and never
+ * executed, so it has no `declare(strict_types=1)`. The ids are arbitrary
+ * strings, so they go through var_export().
  */
 final class MetaFileRenderer
 {
@@ -37,18 +34,15 @@ final class MetaFileRenderer
             self::HEADER,
             '',
             sprintf('override(\%s::getProvidedDependency(0), map([', AbstractFactory::class),
-            // The wildcard: an id that names a class resolves to that class.
-            // It is the whole of what both analysers type, it needs no scan to
-            // know, and it stays right when a Provider changes.
+            // The wildcard needs no scan, and stays right when a Provider changes.
             '    // An id that names a class or interface resolves to it.',
             "    '' => '@',",
         ];
 
         $entries = $map->entries();
         if ($entries !== []) {
-            // Sorted so that regenerating an unchanged application produces a
-            // byte-identical file: the doctor check compares content, and
-            // discovery order is a directory listing, not a promise.
+            // Sorted, because the doctor check compares content and discovery order
+            // is not guaranteed.
             ksort($entries);
 
             $lines[] = '    // String ids, typed by the #[Provides] method that registers each.';

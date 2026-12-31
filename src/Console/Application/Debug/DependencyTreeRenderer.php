@@ -9,13 +9,8 @@ use function count;
 use function sprintf;
 
 /**
- * Draws a {@see DependencyTreeNode} tree as indented lines.
- *
- * Three commands report the same graph -- `debug:dependencies --tree`,
- * `debug:module` and `debug:container` -- and each used to render it its own
- * way, two of them as a flat list under a heading that said "tree". Producing
- * lines rather than writing to output keeps the drawing in one place while
- * leaving each command its own indentation and framing.
+ * Draws a {@see DependencyTreeNode} tree as indented lines, for
+ * `debug:dependencies --tree`, `debug:module` and `debug:container`.
  */
 final class DependencyTreeRenderer
 {
@@ -53,8 +48,7 @@ final class DependencyTreeRenderer
     }
 
     /**
-     * A cut cycle is called out: a branch that simply stopped reads like one
-     * with nothing more to say.
+     * A cut cycle is named, or the branch would look complete.
      */
     private function label(DependencyTreeNode $node): string
     {

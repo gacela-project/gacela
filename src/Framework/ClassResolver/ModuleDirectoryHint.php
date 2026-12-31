@@ -21,25 +21,15 @@ use function strrpos;
 use function substr;
 
 /**
- * Looks in the caller's own directory for the class the resolver could not find.
+ * Looks in the caller's own directory for the class the resolver could not find,
+ * because usually the file is there but:
  *
- * "Cannot resolve the `Provider` ... you can fix this by adding the missing
- * `Provider`" is the wrong advice for the two ways this usually fails, and
- * both leave the file sitting in the directory the reader is about to open:
+ *  - it declares something else, typically a namespace that does not match where
+ *    the file lives;
+ *  - or it extends the right base class under a name nothing looks for.
  *
- *  - the file is named as expected but declares something else, typically a
- *    namespace that does not match where the file lives;
- *  - the file extends the right base class under a name nothing looks for --
- *    a typo, or a spelling the finder rules do not build.
- *
- * Neither is found by comparing names for similarity. The first is an exact
- * match against the candidates the finder already tried, and the second is
- * read out of the file, so a name mangled beyond recognition is still found
- * and `WalletFacade.php` is never offered as a near-miss for `WalletProvider`.
- *
- * The directory comes from the caller by reflection rather than from the
- * project's PSR-4 map: the caller is loaded by definition -- it is the object
- * asking for the class -- so its file is known without parsing composer.json.
+ * The file's contents are read instead of comparing names for similarity, so
+ * `WalletFacade.php` is never suggested for `WalletProvider`.
  */
 final class ModuleDirectoryHint
 {
@@ -74,12 +64,8 @@ final class ModuleDirectoryHint
     }
 
     /**
-     * The caller's own directory, listed.
-     *
-     * Written as one expression rather than an early return: a caller with no
-     * file leaves nothing to build a path out of, and a `return []` that goes
-     * missing walks the filesystem root instead -- which is empty of PHP files
-     * on a normal machine, so it looks like it worked.
+     * The PHP files in the caller's own directory. A caller without a file must
+     * give an empty list: an empty path would list the filesystem root.
      *
      * @param object|class-string $caller
      *
@@ -110,11 +96,8 @@ final class ModuleDirectoryHint
         }
 
         if (self::extendsTheBaseClassOf($file, $resolvableType)) {
-            // Names the wanted class rather than pointing at "the list above":
-            // the other message this hint appears under has no list, and the
-            // name is the thing to act on either way. It is dropped when there
-            // is none -- the candidates cannot be rebuilt without a
-            // bootstrapped Config, and `looks for ``` says nothing.
+            // The name is left out when there is none: the candidates cannot be
+            // rebuilt without a bootstrapped Config.
             $wanted = self::firstOf($expected);
 
             return sprintf(
@@ -141,12 +124,8 @@ final class ModuleDirectoryHint
     }
 
     /**
-     * A kind registered through `addResolvableType()` has no `Abstract*` in
-     * this framework, and is deliberately still asked the same question: the
-     * answer is read out of the file rather than assumed, so a project that
-     * declared an `Exporter` kind and gave it its own `AbstractExporter` base
-     * gets the same hint the four pillars get. A kind whose base does not
-     * exist simply matches nothing.
+     * A kind registered through `addResolvableType()` gets the same check against
+     * its own `Abstract*` base, and matches nothing when there is none.
      */
     private static function extendsTheBaseClassOf(string $file, string $resolvableType): bool
     {
@@ -159,16 +138,8 @@ final class ModuleDirectoryHint
     }
 
     /**
-     * Read out of the token stream rather than matched in the text.
-     *
-     * "extends AbstractProvider" is a phrase, and it appears in docblocks and
-     * in this framework's own remediation tips. Matched as text, the first file
-     * reported as the missing Provider was a test that merely quoted the
-     * sentence -- so a comment mentioning the base class was enough to be
-     * accused of being the class.
-     *
-     * Both spellings arrive as one token here: `AbstractProvider` as a
-     * T_STRING, `\Gacela\Framework\AbstractProvider` as a fully-qualified name.
+     * Read from the tokens, because the text "extends AbstractProvider" also
+     * appears in docblocks. A fully-qualified name is a single token too.
      */
     private static function extendsClassNamed(string $content, string $baseClass): bool
     {

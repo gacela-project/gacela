@@ -23,14 +23,8 @@ use function strlen;
 use function substr;
 
 /**
- * The stubs a project published, checked against what the scaffolder will do
- * with them.
- *
- * A published stub is a copy that stops tracking its original -- the failure
- * mode of the whole feature. Two things are mechanically knowable and both are
- * silent otherwise: a stub that lost a placeholder generates a broken class,
- * and a stub filed under a name nothing reads is an edit that never takes
- * effect.
+ * Checks the stubs a project published: one that lost a placeholder generates a
+ * broken class, and one with a name the scaffolder does not read has no effect.
  */
 final class StubHealthCheck implements HealthCheck
 {
@@ -72,8 +66,7 @@ final class StubHealthCheck implements HealthCheck
     }
 
     /**
-     * Every file actually published, whatever it is named -- the unknown ones
-     * are the point.
+     * Every file actually published, unknown names included.
      *
      * @param list<string> $declaredKinds
      *
@@ -138,10 +131,7 @@ final class StubHealthCheck implements HealthCheck
         $escapedDirectory = GlobLiteral::escape($stubsDir);
 
         foreach ([...(glob($escapedDirectory . '/*.txt') ?: []), ...(glob($escapedDirectory . '/*/*.txt') ?: [])] as $path) {
-            // glob() answers in the platform's own separator, and the names
-            // this is compared against are written with '/'. On windows every
-            // `service/...` stub would otherwise be reported as one the
-            // scaffolder does not read.
+            // glob() uses the platform's separator, the names compared use '/'.
             $relative = str_replace('\\', '/', substr($path, strlen($stubsDir) + 1));
 
             if (!in_array($relative, StubFiles::all($declaredKinds), true)) {

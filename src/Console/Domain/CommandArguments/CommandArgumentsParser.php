@@ -36,9 +36,7 @@ final class CommandArgumentsParser implements CommandArgumentsParserInterface
         $psr4 = $this->composerJson['autoload']['psr-4'] ?? [];
         $psr4Dev = $this->composerJson['autoload-dev']['psr-4'] ?? [];
 
-        // `+` keeps the left operand on a duplicate key, which is the same
-        // precedence the two separate isset() chains encoded: autoload wins
-        // over autoload-dev for a namespace declared in both.
+        // `+` keeps the left operand, so autoload wins over autoload-dev.
         $psr4All = $psr4 + $psr4Dev;
 
         if ($psr4All === []) {
@@ -57,20 +55,14 @@ final class CommandArgumentsParser implements CommandArgumentsParserInterface
             return $this->foundPsr4('', $psr4All[''], $desiredNamespace);
         }
 
-        // Every prefix the lookup above searched, not just `autoload`: this list
-        // is the only thing the reader has to compare their typo against, and
-        // one missing the `autoload-dev` prefixes reads as "Gacela does not see
-        // those" -- about namespaces it had just been willing to resolve.
+        // Every prefix searched above, `autoload-dev` included, so the reader can
+        // compare their typo against it.
         throw CommandArgumentsException::noAutoloadPsr4MatchFound($desiredNamespace, array_keys($psr4All));
     }
 
     /**
-     * Every psr-4 prefix the requested namespace could match, longest first, so
-     * the most specific mapping wins.
-     *
-     * The input is slash-separated and the output is backslash-separated,
-     * because these are compared against psr-4 keys: `App/TestModule/TestSubModule`
-     * produces
+     * Every psr-4 prefix the requested namespace could match, longest first, so the
+     * most specific mapping wins. `App/TestModule/TestSubModule` produces
      * [
      *   'App\TestModule\TestSubModule',
      *   'App\TestModule',
@@ -103,9 +95,8 @@ final class CommandArgumentsParser implements CommandArgumentsParserInterface
         $rootNamespace = rtrim($psr4Key, '\\');
         $rootDir = rtrim(Psr4Directory::firstOf($psr4Value), '/');
 
-        // Only the matched prefix is removed. Replacing the namespace text
-        // globally also rewrote it where it recurs inside the module name, so
-        // `App/Application` against `App\ => src/` produced `src/srclication`.
+        // Only the matched prefix is removed: replacing it everywhere would turn
+        // `App/Application` for `App\ => src/` into `src/srclication`.
         $prefixAsPath = str_replace('\\', '/', $rootNamespace);
         $remainder = trim(mb_substr($desiredNamespace, mb_strlen($prefixAsPath)), '/');
 

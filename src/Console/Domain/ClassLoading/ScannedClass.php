@@ -43,13 +43,10 @@ final class ScannedClass
     private static array $readDeclarations = [];
 
     /**
-     * Whether asking the autoloader for the class can only answer, never crash.
-     *
-     * A file with several classes, loaded through a classmap or by hand, may
-     * have run without declaring the one it is named after. The autoloader
-     * would run it again, and PHP cannot recover from "Cannot redeclare class".
-     * A file that ran and declared nothing, because the parent of its class was
-     * missing, can run again.
+     * Whether the autoloader can be asked for the class without a crash. A file that
+     * ran without declaring the class it is named after would run again, and PHP
+     * cannot recover from "Cannot redeclare class". A file that declared nothing can
+     * run again.
      *
      * @phpstan-impure asking for the class in between changes the answer
      */
@@ -114,10 +111,9 @@ final class ScannedClass
     }
 
     /**
-     * PHP keeps the path a file was included by. On macOS and Windows the same
-     * file answers to any letter case, and `realpath()` may keep that case. The
-     * inode only settles that: Linux gives the one of a deleted file to the
-     * next new file, so it says nothing about two different names.
+     * PHP keeps the path a file was included by, which on macOS and Windows may
+     * differ in letter case. The inode only settles that: Linux gives the one of a
+     * deleted file to the next new file, so it does not compare different names.
      *
      * @param array<string, array<string, true>> $files
      */

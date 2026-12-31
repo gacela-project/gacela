@@ -68,9 +68,8 @@ final class MakeModuleCommand extends Command
 
         $path = ConsoleInput::argument($input, 'path');
 
-        // Before anything is written: a segment that is not a PHP label makes
-        // both the namespace and the class name unparseable, and a half-written
-        // module is worse than a refusal.
+        // Before anything is written: a segment that is not a PHP label would
+        // generate files that cannot be parsed.
         $unusable = ModulePath::firstUnusableSegment($path);
         if ($unusable !== null) {
             ConsoleSection::unusablePathSegment($output, $path, $unusable);
@@ -90,11 +89,8 @@ final class MakeModuleCommand extends Command
         $isService = $template === 'service';
         $withTests = $input->getOption('with-tests') === true;
 
-        // Only the service template scaffolds a facade test, and accepting the
-        // flag on the others wrote four files, reported "created successfully"
-        // and produced no test -- so a reader who asked for one believes they
-        // have it. Refused rather than ignored, the same way an unusable path
-        // is.
+        // Only the service template has a facade test. Refused, because ignoring
+        // the flag would report success without a test.
         if ($withTests && !$isService) {
             $output->writeln(sprintf(
                 '<error>--with-tests only applies to the service template, and the "%s" template scaffolds no test.</error>',
@@ -107,11 +103,8 @@ final class MakeModuleCommand extends Command
 
         $files = $this->filesFor($template, $withTests);
 
-        // Every target, before the first one is written. Generating over a
-        // module replaces hand-written code with a stub and reports it as
-        // "created", so a partly-replaced module is the one outcome there is
-        // no way back from -- the same reason an unusable path is refused
-        // before generation rather than during it.
+        // Every target is checked before the first one is written, so no module is
+        // left half replaced.
         if ($input->getOption('force') !== true) {
             $existing = $this->getFacade()->existingGeneratedFiles($commandArguments, $files, $shortName);
 
@@ -122,9 +115,7 @@ final class MakeModuleCommand extends Command
             }
         }
 
-        // After the refusal above, not before it: a preview is only worth
-        // reading if it predicts the run it previews, and a run without --force
-        // over an existing module refuses rather than writing.
+        // After the refusal above, so the preview matches what a run would do.
         if ($input->getOption('dry-run') === true) {
             ConsoleSection::plannedFiles(
                 $output,
@@ -177,11 +168,8 @@ final class MakeModuleCommand extends Command
     }
 
     /**
-     * Which files a template scaffolds, as [filename, subDirectory] pairs.
-     *
-     * One list per template, read once to check what exists and again to
-     * write: two lists would let the check and the writing disagree, which is
-     * precisely the disagreement that loses a file.
+     * Which files a template scaffolds, as [filename, subDirectory] pairs. Used both
+     * to check what exists and to write.
      *
      * @return list<ScaffoldFile>
      */

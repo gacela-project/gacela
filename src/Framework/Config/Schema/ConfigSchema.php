@@ -8,16 +8,8 @@ use function array_key_exists;
 use function array_keys;
 
 /**
- * What the application's configuration is expected to contain.
- *
- * `validate:config` checks the wiring -- bindings, cycles -- and nothing checked
- * the configuration itself, so a missing or misspelled key surfaced as a runtime
- * failure in whichever environment lacked it: usually production, usually far
- * from the file that should have carried it.
- *
- * Declaring it once turns that into something three existing commands can ask
- * about before anything runs, and it is not on the hot path: bootstrap only
- * takes the defaults, and the checking is opt-in.
+ * What the application's configuration is expected to contain. Bootstrap only
+ * takes the defaults; the checking is opt-in.
  */
 final class ConfigSchema
 {

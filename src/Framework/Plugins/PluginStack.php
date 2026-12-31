@@ -8,25 +8,14 @@ use Countable;
 use IteratorAggregate;
 
 /**
- * Every implementation of one interface, in declaration order, typed.
+ * Every implementation of one interface, in declaration order, typed. An entry
+ * that does not implement the interface is refused.
  *
- * The third of three ways to hold a collection, and the one that carries a
- * contract. Which to reach for:
+ * Use a {@see HandlerRegistry} for one implementation per key, and a tag
+ * (`GacelaConfig::tag()`) for an untyped group.
  *
- * - a {@see HandlerRegistry} answers *the one implementation for this key*
- *   and throws on a key it does not know;
- * - a tag (`GacelaConfig::tag()`) answers *all of these*, untyped, contributed
- *   from anywhere;
- * - a stack answers *all implementations of this interface*, in order, and
- *   refuses anything that is not one.
- *
- * The contract is the whole point: without it the answer is a tag. It is what
- * types the `foreach` in the consumer, and what turns a misregistration into a
- * failure that names the class instead of a `TypeError` deep inside somebody
- * else's loop.
- *
- * Declared in `gacela.php` with `addPluginStack()`, frozen after boot, and
- * resolved through the container so each entry is autowired.
+ * Declared in `gacela.php` with `addPluginStack()` and frozen after boot. Each
+ * entry is autowired.
  *
  * @template TPlugin of object
  *

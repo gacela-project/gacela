@@ -52,13 +52,9 @@ final class EventInspection
     }
 
     /**
-     * Something listens to this event *and* the event is one that gets
-     * dispatched.
-     *
-     * An abstract event matches its own registration -- `is_a()` says a class is
-     * itself -- and nothing ever dispatches one, so counting it as watched
-     * reports a listener in five places when it runs in four. The registration
-     * is named against each concrete event it covers, which is where it fires.
+     * Something listens to this event, and the event can be dispatched. An abstract
+     * event matches its own registration but is never dispatched; each concrete event
+     * below it is counted instead.
      */
     public function isWatched(): bool
     {

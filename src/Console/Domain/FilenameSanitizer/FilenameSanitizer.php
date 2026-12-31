@@ -16,12 +16,8 @@ use function strlen;
 use function strtolower;
 
 /**
- * Which file `make:file` was asked for, from whatever the user typed.
- *
- * The four pillars are always on offer. A project that declared further kinds
- * puts them on offer too, matched by the same rule: `expo` reaches a declared
- * `Exporter` the way `faca` reaches `Facade`. Undeclared, the word is only a
- * string to fuzzy-match, and lands on whichever pillar it always did.
+ * Which file `make:file` was asked for, from whatever the user typed: `faca`
+ * reaches `Facade`. Kinds the project declared are matched the same way.
  */
 final class FilenameSanitizer implements FilenameSanitizerInterface
 {
@@ -139,11 +135,8 @@ final class FilenameSanitizer implements FilenameSanitizerInterface
     }
 
     /**
-     * Every name a kind answers to, lowercased.
-     *
-     * `Provider` carries the name it had before it was renamed, so the
-     * abbreviations built on it -- `de-pr` for `dependency-provider` -- keep
-     * working.
+     * Every name a kind answers to, lowercased. `Provider` also answers to its former
+     * name, so `de-pr` for `dependency-provider` keeps working.
      *
      * @return list<string>
      */

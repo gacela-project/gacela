@@ -15,11 +15,7 @@ use SplFileInfo;
 use function dirname;
 
 /**
- * Every `composer.json` the repository owns.
- *
- * `vendor` is pruned by the same ExcludedDirectories the module scan uses:
- * an installed package's manifest describes a decision somebody else already
- * made, and reporting on it would be noise nobody here can act on.
+ * Every `composer.json` the repository owns, without those of installed packages.
  */
 final class ComposerPackageFinder
 {

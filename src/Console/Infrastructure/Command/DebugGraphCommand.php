@@ -72,8 +72,8 @@ final class DebugGraphCommand extends Command
 
         $compareTo = ConsoleInput::option($input, 'compare-to');
         if ($compareTo !== '') {
-            // A diff checks nothing, and its output is a report CI posts as it
-            // is: a gate asked for beside it was skipped with a zero exit.
+            // A diff checks nothing, so a --check beside it would be skipped with a
+            // zero exit.
             $gates = $input->getOption('check') === true
                 ? ['--check', ...$this->optionsNeedingCheck($input)]
                 : $this->optionsNeedingCheck($input);
@@ -87,8 +87,7 @@ final class DebugGraphCommand extends Command
                 return self::FAILURE;
             }
 
-            // Same rule for the format: a CI job asking for a JSON diff would
-            // get markdown and a zero exit.
+            // Same for the format: a diff is always markdown.
             if ($format !== 'text') {
                 $output->writeln(sprintf(
                     '<error>--compare-to only writes a markdown diff, and would ignore %s.</error>',
@@ -105,11 +104,8 @@ final class DebugGraphCommand extends Command
             return $this->check($modules, $filter, $format, $input, $output);
         }
 
-        // Both files are only read by --check, and a CI job that passes one
-        // without it gets a printed graph and a zero exit: a gate that looks
-        // green while checking nothing. Refused rather than implied, because
-        // --check also decides cycles, and turning it on for someone who asked
-        // for neither is a different command than the one they wrote.
+        // Both files are only read by --check. Without it, a CI job would get a
+        // printed graph and a zero exit, and check nothing.
         $ignored = $this->optionsNeedingCheck($input);
         if ($ignored !== []) {
             $output->writeln(sprintf(
@@ -135,11 +131,9 @@ final class DebugGraphCommand extends Command
     }
 
     /**
-     * Writes the markdown diff, or nothing at all when the graph is unchanged.
-     *
-     * Emitting nothing is the contract CI relies on: an empty report means
-     * "no comment to post". A missing or unparseable baseline is a setup error,
-     * not a graph change, so it fails loudly instead of reporting no changes.
+     * Writes the markdown diff, or nothing when the graph is unchanged: CI takes an
+     * empty report as "no comment to post". A missing or unparseable baseline
+     * fails.
      *
      * @param list<AppModule> $modules
      */
@@ -166,17 +160,11 @@ final class DebugGraphCommand extends Command
     }
 
     /**
-     * The gate: cycles nobody declared, allowances that outlived their cycle,
-     * and dependencies a declared rule forbids.
+     * Reports cycles nobody declared, allowances that outlived their cycle, and
+     * dependencies a declared rule forbids.
      *
-     * Both halves are self-invalidating, which is the point. A reviewed cycle
-     * recorded only in prose is a decision the tooling cannot see, and an
-     * allow-list that outlives what it allows is worse, because it looks like
-     * the check is still watching. A module rule about a module nobody has any
-     * more reads exactly the same way.
-     *
-     * Cycles are looked for in the graph of every module: one that a filtered
-     * module is in goes through modules that the filter leaves out.
+     * Cycles are looked for in the graph of every module, because one that a filtered
+     * module is in may go through modules that the filter leaves out.
      *
      * @param list<AppModule> $modules
      */
@@ -384,8 +372,7 @@ final class DebugGraphCommand extends Command
     }
 
     /**
-     * Silent when no rules were declared: a green line about a check that never
-     * ran is the thing this whole file is written against.
+     * Silent when no rules were declared, because no check ran.
      */
     private function writeRuleReport(ModuleRuleCheckResult $result, ModuleRuleSet $rules, OutputInterface $output): void
     {

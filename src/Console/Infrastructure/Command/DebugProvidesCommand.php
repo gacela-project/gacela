@@ -29,12 +29,8 @@ use function str_contains;
 use function strval;
 
 /**
- * Which Provider declares an id, across every module.
- *
- * `getProvidedDependency()` answers `null` for an id nothing provides, and says
- * nothing about it — the null travels until something calls a method on it.
- * The question that follows is "who was supposed to declare this?", and until
- * now the only way to ask it was `debug:module` once per module.
+ * Which Provider declares an id, across every module. `getProvidedDependency()`
+ * answers `null` for an id nothing provides.
  *
  * @method ConsoleFacade getFacade()
  */
@@ -64,9 +60,7 @@ final class DebugProvidesCommand extends Command
         }
 
         if ($declarations === []) {
-            // Reported rather than left blank: "nothing declares this" is the
-            // answer somebody chasing a null from getProvidedDependency() came
-            // for, and an empty table does not say it.
+            // Says that nothing declares the id, which an empty table would not.
             $output->writeln($needle === ''
                 ? '<comment>No module declares anything with #[Provides].</comment>'
                 : sprintf('<comment>No #[Provides] id contains "%s".</comment>', $needle)

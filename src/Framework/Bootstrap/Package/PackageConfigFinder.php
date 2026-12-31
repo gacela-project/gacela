@@ -16,11 +16,8 @@ use function str_starts_with;
 
 /**
  * Which installed packages declare a Gacela config, and where that file is.
- *
- * Only packages carrying the key are considered. `vendor/` is never scanned for
- * `gacela.php` files: that discovery has been measured in this repository and
- * rejected -- it costs a directory walk of every installed package on every
- * boot to answer a question one already-open file answers.
+ * `vendor/` is not scanned for `gacela.php` files, which would walk every
+ * package directory on every boot.
  */
 final class PackageConfigFinder
 {
@@ -69,11 +66,8 @@ final class PackageConfigFinder
     /**
      * Fold the separators and resolve `.` and `..` textually.
      *
-     * Not `realpath()`: that answers false for a path that does not exist,
-     * which is exactly the declaration `doctor` has to be able to report, and
-     * it resolves symlinks -- so a package installed from a path repository
-     * would be named by wherever it really lives rather than by where the
-     * application's own `vendor/` says it is.
+     * Not `realpath()`: it answers false for a missing file, which `doctor` has to
+     * report, and it resolves the symlinks of packages from a path repository.
      *
      * @internal also how the membership scan writes the module paths it walks,
      *           so a refused package's directory compares equal to them
@@ -91,8 +85,7 @@ final class PackageConfigFinder
             $path = substr($path, 2);
         }
 
-        // Not trimmed off the path: the loop below drops every empty segment,
-        // which is what a leading -- or doubled -- separator becomes.
+        // Not trimmed off the path: the loop below drops every empty segment.
         if (str_starts_with($path, DIRECTORY_SEPARATOR)) {
             $prefix .= DIRECTORY_SEPARATOR;
         }
@@ -108,9 +101,8 @@ final class PackageConfigFinder
                 continue;
             }
 
-            // A `..` with nothing above it stays: dropping it would silently
-            // turn a path pointing outside the vendor directory into one inside
-            // it, and name a file the package never declared.
+            // A `..` with nothing above it stays: dropping it would turn a path
+            // outside the vendor directory into one inside it.
             $last = $segments === [] ? null : $segments[array_key_last($segments)];
 
             if ($segment === '..' && $last !== null && $last !== '..') {

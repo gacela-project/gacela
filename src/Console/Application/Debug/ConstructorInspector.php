@@ -65,21 +65,16 @@ final class ConstructorInspector
         }
 
         // `#[Inject(RedisCache::class)]` names what to inject, so that class
-        // decides. A name nothing declares is the same fault as a type that
-        // does not exist -- and is caught nowhere else, since the container
-        // reads the name only when it builds.
+        // decides. The container reads the name only when it builds, so nothing
+        // else reports a missing one.
         if ($inject->exists !== null) {
             return $inject->exists
                 ? new ParameterInspection($name, $renderedType, ParameterStatus::Inject, $inject->detail)
                 : new ParameterInspection($name, $renderedType, ParameterStatus::MissingType, $inject->detail);
         }
 
-        // A bare `#[Inject]` names nothing: the container resolves the
-        // parameter's own type, exactly as it would without the attribute. This
-        // used to return here regardless, which made the attribute read as proof
-        // that something could supply the type -- so `--check` passed for an
-        // unbound interface that throws `DependencyNotFoundException` the moment
-        // the module is built. It labels the answer below; it is not the answer.
+        // A bare `#[Inject]` resolves the parameter's own type, so it does not
+        // prove that something can supply it.
         $inspection = $this->inspectByType($parameter, $type, $name, $renderedType, $bindings);
 
         return $inspection->isResolvable()
@@ -138,9 +133,8 @@ final class ConstructorInspector
     }
 
     /**
-     * ReflectionType::__toString() already renders every shape the way this
-     * command wants it: `?Foo` for a nullable named type, `mixed` (never
-     * `?mixed`) for mixed, and `A|B` / `A&B` for union and intersection types.
+     * ReflectionType::__toString() renders every shape as needed: `?Foo`, `mixed`,
+     * `A|B` and `A&B`.
      */
     private function renderType(?ReflectionType $type): string
     {
@@ -173,17 +167,9 @@ final class ConstructorInspector
     }
 
     /**
-     * The bindings of the container that *builds* the pillars, which is not the
-     * application container.
-     *
-     * Both are configured from the same declarations, so most of the time they
-     * answer alike -- and this used to read `Gacela::container()` for that
-     * reason. They part company whenever something reaches one and not the
-     * other: a plugin registering on the application container at runtime, or
-     * anything a future registration path applies in one place only. Reading
-     * the application container there reports a pillar as buildable that the
-     * class resolver cannot build, which is precisely the failure `--check`
-     * exists to catch.
+     * The bindings of the container that builds the pillars. It can differ from the
+     * application container, for example when a plugin registers on that one at
+     * runtime, and then a pillar would be reported as buildable when it is not.
      *
      * @return BindingsMap
      */
@@ -201,9 +187,7 @@ final class ConstructorInspector
      */
     private function readInject(ReflectionParameter $parameter): ?InjectedImplementation
     {
-        // IS_INSTANCEOF, so the framework's `Inject`, which subclasses this one to
-        // re-present it under `Gacela\Framework`, reports the same. An exact match
-        // would show an injected parameter as plain autowiring.
+        // IS_INSTANCEOF, because the framework's `Inject` extends this one.
         $attributes = $parameter->getAttributes(Inject::class, ReflectionAttribute::IS_INSTANCEOF);
         if ($attributes === []) {
             return null;

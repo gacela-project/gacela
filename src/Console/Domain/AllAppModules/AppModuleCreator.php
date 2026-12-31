@@ -52,8 +52,8 @@ final class AppModuleCreator
      */
     private function fullModuleName(string $facadeClass): string
     {
-        // Not `?:` — a class in the root namespace yields position 0, which is a
-        // valid separator index but falsy, and would fall through to strlen().
+        // Not `?:`: a class in the root namespace yields position 0, which is
+        // valid but falsy.
         $separatorIndex = strrpos($facadeClass, '\\');
         $moduleNameIndex = $separatorIndex === false ? strlen($facadeClass) : $separatorIndex;
 
@@ -73,15 +73,9 @@ final class AppModuleCreator
     }
 
     /**
-     * The concrete class name behind a facade for the given resolver, or why
-     * there is none: a `PillarResolutionFailure` when resolution threw, and
-     * plain null when the module simply has no such pillar (nothing resolved,
-     * or an anonymous default class stood in for one).
-     *
-     * The two used to be one answer. A `DependencyNotFoundException` out of the
-     * pillar's own constructor was indistinguishable from a class that is not
-     * there, which left `doctor` guessing at a cause with nothing to guess from
-     * (#884, #890).
+     * The concrete class name behind a facade for the given resolver: a
+     * `PillarResolutionFailure` when resolution threw, and null when the module has
+     * no such pillar.
      *
      * @param class-string $facadeClass
      *

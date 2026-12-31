@@ -8,19 +8,8 @@ use Gacela\Framework\Attribute\PublicApi;
 use ReflectionClass;
 
 /**
- * What a module publishes, read the same way for every host.
- *
- * Reading `#[PublicApi]` needs the analysed class, and each host offers its own
- * way to get at it -- PHPStan `ClassReflection::getAttributes()`, Psalm
- * `classlike_storage_provider`. Neither is used: plain `ReflectionClass` here
- * means the two hosts answer alike **by construction** rather than by two
- * parallel implementations that agree until one of them is changed. Agreeing is
- * the point of the feature, so it must not be something a future edit can undo
- * in one host only.
- *
- * Runtime reflection in a static rule is already the precedent in this layer:
- * `CrossModuleMethodCallAnalyser::isExempt()` calls `is_a($receiver, $ignored,
- * true)`, which autoloads exactly the same way.
+ * What a module publishes. Read with plain reflection and not through each host's
+ * own API, so PHPStan and Psalm agree.
  */
 final class PublicApiSurface
 {
@@ -33,18 +22,12 @@ final class PublicApiSurface
     public const DEFAULT_SEGMENTS = ['Shared', 'Transfer', 'Dto', 'Event'];
 
     /**
-     * Whether the class itself carries `#[PublicApi]`.
+     * Whether the class itself carries `#[PublicApi]`. Parents and interfaces do not
+     * count, or publishing a base class would publish everything that extends it.
      *
-     * The class itself, not its parents or interfaces: publishing a base class
-     * would silently publish everything anyone ever extends from it, which is the
-     * opposite of a module deciding what it exports.
-     *
-     * False for anything that cannot be loaded. A rule that crashed on an
-     * unresolvable name would fail the run rather than report a boundary, and the
-     * analysers already treat "cannot tell" as "no finding".
-     *
-     * A **trait** is deliberately left out: nothing can name one across a
-     * boundary, so an export there would be a promise no rule keeps.
+     * False for a trait, which no other module can name, and for anything that cannot
+     * be loaded. `class_exists()` may run arbitrary project code through the
+     * autoloader, so the `catch` covers any `Throwable`.
      */
     public static function isDeclaredOn(string $class): bool
     {

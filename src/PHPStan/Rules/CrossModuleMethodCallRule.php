@@ -53,11 +53,9 @@ final class CrossModuleMethodCallRule implements Rule
     }
 
     /**
-     * A method call or property fetch rather than the class node, because only
-     * the scope at that place knows what the receiver is. The class-level scope the sibling
-     * rule runs in resolves every local expression to `mixed`.
-     *
-     * Any expression, because `$this->ledger->total(...)` is a node of its own.
+     * A method call or property fetch and not the class node, because only the scope
+     * there knows what the receiver is. Any expression, because
+     * `$this->ledger->total(...)` is a node of its own.
      */
     public function getNodeType(): string
     {
@@ -80,8 +78,8 @@ final class CrossModuleMethodCallRule implements Rule
             return [];
         }
 
-        // Empty for an untyped or `mixed` receiver, which is not evidence of
-        // a violation -- guessing there would turn the rule into noise.
+        // Empty for an untyped or `mixed` receiver, which is no evidence of a
+        // violation.
         $type = $scope->getType($receiver);
         $receivers = $type->getObjectClassNames();
         if ($receivers === []) {

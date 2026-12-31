@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\AllAppModules;
 
 /**
- * Why a Facade-named file produced no module. Each has another fix, which is
- * the whole reason to tell them apart rather than report "not found".
+ * Why a Facade-named file produced no module. Each case has its own fix.
  */
 enum UndiscoveredFacadeProblem: string
 {

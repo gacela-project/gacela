@@ -5,15 +5,8 @@ declare(strict_types=1);
 namespace Gacela\Framework\Dto\Schema;
 
 /**
- * What one property of a declared shape is.
- *
- * The same declaration voice as `ConfigType`, refined the same way, for a
- * different destination: a config type is read to *check* a value, this one is
- * read to *write* a class. So it carries the php type it generates rather than
- * a predicate that accepts one.
- *
- * Immutable: each refinement returns a new type, so a shape a package declared
- * cannot be altered from a distance by whoever else holds it.
+ * What one property of a declared shape is: the PHP type that is generated for
+ * it. Immutable: each refinement returns a new type.
  */
 final class DtoType
 {
@@ -72,9 +65,7 @@ final class DtoType
     }
 
     /**
-     * What the property is for, in the words of whoever declared it. It travels
-     * into the generated docblock, which is the only place a reader of the
-     * generated class can learn it.
+     * What the property is for. It is written into the generated docblock.
      */
     public function describe(string $description): self
     {
@@ -82,11 +73,8 @@ final class DtoType
     }
 
     /**
-     * Whether two declarations of one property say the same thing.
-     *
-     * The description is deliberately not compared: it is prose about the
-     * property, not part of its shape, and refusing a redeclaration over a
-     * reworded sentence would make the merge rule about wording.
+     * Whether two declarations of one property say the same thing. The description
+     * is not compared.
      */
     public function isSameShapeAs(self $other): bool
     {

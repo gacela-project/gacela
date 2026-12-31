@@ -42,9 +42,8 @@ final class MalformedDtoSchemaException extends RuntimeException
     }
 
     /**
-     * The rule that makes a shape shareable: a package declares it, a project
-     * adds to it, and neither can change what the other already compiled
-     * against.
+     * A project may add properties to a shape a package declared, but not change
+     * one, because the package's code reads the same class.
      */
     public static function conflictingRedeclaration(string $className, string $property): self
     {

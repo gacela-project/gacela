@@ -16,10 +16,8 @@ final class TestNamespace
     private const SEGMENTS = ['\\Test\\', '\\Tests\\', '\\Fixtures\\', '\\Benchmark\\'];
 
     /**
-     * Whole namespace segments, the first one included: an unanchored 'Test'
-     * substring dropped legitimate modules such as
-     * App\Testimonial\TestimonialFacade, and a leading separator only missed a
-     * root `Tests\` namespace from autoload-dev.
+     * Whole namespace segments, the first one included: a 'Test' substring would also
+     * match modules such as App\Testimonial\TestimonialFacade.
      */
     public static function contains(string $className): bool
     {

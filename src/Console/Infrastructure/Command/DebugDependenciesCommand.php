@@ -50,9 +50,8 @@ final class DebugDependenciesCommand extends Command
             return Command::FAILURE;
         }
 
-        // Inline rather than inside the helper below: this pair is what narrows
-        // `string` to `class-string` for the inspectors, and the project's
-        // static-analysis rules forbid doing that with an inline `@var`.
+        // Inline, because this pair narrows `string` to `class-string` for the
+        // inspectors, and an inline `@var` is not allowed.
         if (!class_exists($className) && !interface_exists($className, false)) {
             $this->writeError($output, sprintf('Class "%s" does not exist', $className), $asJson);
 
@@ -107,8 +106,8 @@ final class DebugDependenciesCommand extends Command
     }
 
     /**
-     * One message, said in whichever shape the run asked for -- so a consumer
-     * piping this into a parser gets a document on the runs that refused too.
+     * One message in the requested format, so a parser gets a document on a refused
+     * run too.
      */
     private function writeError(OutputInterface $output, string $message, bool $asJson): void
     {
@@ -116,16 +115,10 @@ final class DebugDependenciesCommand extends Command
     }
 
     /**
-     * The same report as a document.
+     * The same report as a document. `parameters` has the shape of
+     * `debug:modules --json`, and `tree` the one of `debug:container --json`.
      *
-     * `parameters` is the shape `debug:modules --json` uses for a pillar and
-     * `tree` the one `debug:container --json` uses for a class, so the three
-     * commands describe one parameter and one tree the same way rather than
-     * inventing a vocabulary each.
-     *
-     * `tree` is present only with `--tree`, exactly as the text report only
-     * grows that section with the flag: it means the same thing in both
-     * formats, and building a transitive graph nobody asked for is not free.
+     * `tree` is present only with `--tree`, because building it takes time.
      *
      * @return array{
      *     class: string,
@@ -262,11 +255,8 @@ final class DebugDependenciesCommand extends Command
     }
 
     /**
-     * Reports the first named class-like declaration in the source.
-     *
-     * The PHP 8 tokenizer emits a namespace and a declared name as one token
-     * each, so a single pass over the significant tokens is enough: nothing to
-     * accumulate, nothing to backtrack over.
+     * The first named class-like declaration in the source. The tokenizer emits a
+     * namespace and a declared name as one token each, so a single pass is enough.
      */
     private function extractFqcnFromSource(string $source): ?string
     {

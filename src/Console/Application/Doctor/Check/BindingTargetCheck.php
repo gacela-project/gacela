@@ -19,10 +19,8 @@ use function sprintf;
 use function str_replace;
 
 /**
- * The bindings of the application, asked what `validate:config` asks of them.
- *
- * An error is one that answers with null. Where the application runs without
- * the binding, a build that passed must not start to fail.
+ * Reports the bindings of the application that `validate:config` reports too. An
+ * error is a binding that answers with null.
  */
 final class BindingTargetCheck implements HealthCheck
 {

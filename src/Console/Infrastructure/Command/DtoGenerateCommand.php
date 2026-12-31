@@ -37,16 +37,14 @@ final class DtoGenerateCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        // --check is a --dry-run that fails: writing is what it exists to catch,
-        // so it must not do any.
+        // --check is a --dry-run that fails, so it must not write.
         $check = $input->getOption('check') === true;
         $dryRun = $check || $input->getOption('dry-run') === true;
         $result = $this->getFacade()->generateDtoClasses($dryRun, $input->getOption('force') === true);
 
         if ($result->total() === 0) {
-            // Named, because bin/gacela bootstraps the nearest directory holding
-            // vendor/autoload.php: run from inside a nested application, the
-            // gacela.php read is an ancestor's, not the one beside you.
+            // Named, because bin/gacela bootstraps the nearest directory with a
+            // vendor/autoload.php, which may be an ancestor of the current one.
             $output->writeln(sprintf(
                 '<comment>No shape declared in the project at %s. Use $config->declareDtoSchema(...) in its gacela.php.</comment>',
                 Config::getInstance()->getAppRootDir(),
@@ -59,9 +57,8 @@ final class DtoGenerateCommand extends Command
         $this->writeUnplaceable($result, $output);
         $this->writeRefused($result, $output);
 
-        // Under --check, a class that would be written is the answer the caller
-        // asked for: the generated files in the repository are behind what
-        // gacela.php declares.
+        // Under --check, a class that would be written means the generated files
+        // are behind what gacela.php declares.
         if ($check && $result->hasChanges()) {
             $output->writeln('<comment>Run `dto:generate` and commit the result.</comment>');
 

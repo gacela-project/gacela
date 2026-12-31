@@ -9,9 +9,8 @@ use Gacela\Framework\Event\GacelaEventInterface;
 use function sprintf;
 
 /**
- * A skip and a failure are separate counts on purpose: a pillar class a module
- * does not have is a normal shape, and a listener alerting on
- * `failedCount() > 0` must stay quiet for it.
+ * Skipped and failed are separate counts: a module without some pillar is
+ * normal, and must not alert a listener that checks `failedCount() > 0`.
  */
 final class CacheWarmedEvent implements GacelaEventInterface
 {
@@ -28,8 +27,7 @@ final class CacheWarmedEvent implements GacelaEventInterface
     }
 
     /**
-     * Pillars that were found and blew up on resolution -- the count worth
-     * alerting on.
+     * Pillars that were found and failed to resolve. This is the count to alert on.
      */
     public function failedCount(): int
     {

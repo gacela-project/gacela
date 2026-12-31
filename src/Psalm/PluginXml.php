@@ -18,25 +18,19 @@ use function substr;
 use function trim;
 
 /**
- * Reading the plugin's own configuration element, once.
- *
- * Both opt-in checks are configured the same way -- a root namespace, how many
- * segments name a module, which namespaces are shared -- and both have to fail
- * loudly on a half-written element rather than quietly not running.
+ * Reads the plugin's own configuration element. A half-written one fails, so a
+ * check never turns itself off.
  *
  * @internal
  */
 final class PluginXml
 {
     /**
-     * Null when the element was not written, which is a check staying off.
+     * Null when the element was not written, which leaves a check off.
      *
-     * Reading an absent child yields an *empty* element rather than null, so the
-     * count is what says whether one was written. It counts the matching sibling
-     * elements, not the children, so `<crossModule rootNamespace="App"/>` counts
-     * one and is configured. `instanceof` alone is true
-     * either way, and would turn "not configured" into "configured with
-     * nothing", which throws.
+     * An absent child reads as an empty element and not as null, so the count says
+     * whether one was written. It counts the matching siblings, so
+     * `<crossModule rootNamespace="App"/>` counts one.
      */
     public static function element(?SimpleXMLElement $child): ?SimpleXMLElement
     {
@@ -110,19 +104,12 @@ final class PluginXml
     }
 
     /**
-     * The sub-namespace names a module publishes, defaulted when the project
-     * writes none -- the same default `CrossModuleMethodCallRule` carries on the
-     * PHPStan side, from the same constant, so the two hosts cannot drift.
+     * The sub-namespace names a module publishes, or the default when the project
+     * writes none.
      *
-     * Whether an element was *written* decides, not what it says -- which is what
-     * makes "not configured" and "configured with nothing" different answers: a
-     * lone `<publicApiSegment/>` turns the convention off and leaves
-     * `#[PublicApi]` as the only way to export a class. Reading the values first
-     * would collapse the two, since {@see childValues()} drops the empty one, and
-     * opting out would have no spelling at all.
-     *
-     * {@see element()} is what tells them apart, for the same reason it does
-     * there: an absent child reads as an empty element rather than as null.
+     * A lone `<publicApiSegment/>` turns the convention off, so this asks whether an
+     * element was written before reading the values: {@see childValues()} drops the
+     * empty one.
      *
      * @return list<string>
      */
@@ -169,8 +156,7 @@ final class PluginXml
     }
 
     /**
-     * Every non-empty `<$child>` under the element, trimmed -- whitespace around
-     * an xml value is formatting rather than part of the name.
+     * Every non-empty `<$child>` under the element, trimmed.
      *
      * @return list<string>
      */

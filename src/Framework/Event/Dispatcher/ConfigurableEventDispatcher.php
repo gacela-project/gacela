@@ -16,9 +16,8 @@ final class ConfigurableEventDispatcher implements EventDispatcherInterface
     private array $genericListeners = [];
 
     /**
-     * In registration order across every target: grouping by target would run
-     * a parent-class listener registered last before a concrete one
-     * registered first (#970).
+     * In registration order across every target. Grouped by target, a parent-class
+     * listener registered last could run before a concrete one registered first.
      *
      * @var SpecificListenerList
      */
@@ -32,19 +31,7 @@ final class ConfigurableEventDispatcher implements EventDispatcherInterface
     private array $applicableListeners = [];
 
     /**
-     * Adds to the listeners already registered, the way
-     * {@see registerSpecificListener()} does.
-     *
-     * It used to assign. `SetupMerger` merges one setup's listeners into
-     * another's by calling this, and appends the specific ones in the very
-     * next lines -- so combining a bootstrap closure with a `gacela.php`
-     * replaced the generic listeners of whichever side was merged into, or
-     * wiped them to none when the other side had registered any. The listener
-     * was registered, nothing failed, and it never fired.
-     *
-     * The other caller, {@see \Gacela\Framework\Bootstrap\SetupEventDispatcher},
-     * builds a fresh dispatcher, where appending and assigning are the same
-     * thing.
+     * Adds to the listeners already registered, so merging two setups keeps both.
      *
      * @param list<callable> $genericListeners
      */
@@ -58,9 +45,8 @@ final class ConfigurableEventDispatcher implements EventDispatcherInterface
     }
 
     /**
-     * The listener runs for that event class and for every event that extends
-     * or implements it -- `AbstractGacelaClassResolverEvent::class` covers all
-     * of the resolver events, `GacelaEventInterface::class` covers everything.
+     * The listener runs for that event class and for every event that extends or
+     * implements it.
      *
      * @param class-string $event
      */
@@ -72,9 +58,8 @@ final class ConfigurableEventDispatcher implements EventDispatcherInterface
     }
 
     /**
-     * The hot guard: every dispatch site asks this before allocating its event,
-     * so it is answered from the memo -- one array lookup, whatever the shape of
-     * the hierarchy behind it.
+     * Every dispatch site asks this before creating its event, so it is answered
+     * from a memo with one array lookup.
      */
     public function hasListeners(string $eventClass): bool
     {
@@ -91,9 +76,7 @@ final class ConfigurableEventDispatcher implements EventDispatcherInterface
     }
 
     /**
-     * Walked once per concrete event class. `is_a()` with `allow_string` takes
-     * the class name, which is what the guard has: the event itself is not
-     * allocated yet, and the whole point of the guard is that it may never be.
+     * Takes the class name, because the event may never be created.
      *
      * @param class-string $eventClass
      *

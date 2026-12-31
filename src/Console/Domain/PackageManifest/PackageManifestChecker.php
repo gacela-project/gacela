@@ -14,18 +14,11 @@ use function in_array;
 use function strlen;
 
 /**
- * Finds imports a package's own manifest does not account for.
+ * Finds imports a package's own manifest does not account for. In the monorepo
+ * the root autoloader supplies them; installed on its own, the package fails.
  *
- * A module directory that ships as its own package can import a namespace its
- * `composer.json` never mentions. Inside the monorepo the root autoloader
- * supplies it and nothing fails; installed on its own, it fatals. That is a bug
- * this repository shipped once already, and no tool here would have caught it.
- *
- * Only this direction is checked. The reverse -- a requirement nothing imports
- * -- is frequently correct: a package requires a concrete implementation so
- * that the container can resolve it at runtime, and never names the class.
- * Telling those two apart needs a reviewed exception per entry, which is a
- * second declaration surface for a weaker finding.
+ * A requirement that nothing imports is not reported, because it is often
+ * correct: the container may resolve the class at runtime.
  */
 final class PackageManifestChecker
 {
@@ -59,9 +52,8 @@ final class PackageManifestChecker
      */
     private function undeclaredImportsOf(ComposerPackage $package, NamespacePackageMap $packageMap, array $allPackages): array
     {
-        // Keyed by the missing package, so the first import that needs it is
-        // the one reported: a reader fixes it once, and fifty lines naming one
-        // requirement bury the other packages that are also missing.
+        // Keyed by the missing package, so only the first import that needs it is
+        // reported.
         $findings = [];
 
         foreach ($this->autoloadedFilesOf($package, $allPackages) as $file) {
@@ -73,9 +65,7 @@ final class PackageManifestChecker
 
             foreach ($this->importParser->importsIn($source) as $import) {
                 $candidates = $packageMap->packagesProviding($import);
-                // Nothing claims the namespace: a global class, or one this
-                // repository does not manage. Either way there is no package to
-                // name in a requirement.
+                // A global class, or a namespace this repository does not manage.
                 if ($candidates === []) {
                     continue;
                 }
@@ -84,9 +74,8 @@ final class PackageManifestChecker
                     continue;
                 }
 
-                // Declaring any one claimant is enough. Where several packages
-                // publish one prefix, the manifest naming any of them is what
-                // makes the class arrive.
+                // Where several packages publish one prefix, declaring any of them is
+                // enough.
                 foreach ($candidates as $candidate) {
                     if ($package->declares($candidate)) {
                         continue 2;
@@ -103,14 +92,11 @@ final class PackageManifestChecker
     }
 
     /**
-     * The php files a consumer actually receives: the ones under the autoload
-     * prefixes this package owns.
+     * The php files a consumer receives: the ones under the autoload prefixes this
+     * package owns.
      *
-     * A monorepo root commonly autoloads its sub-packages as well, so that one
-     * `composer install` serves development. Where two manifests declare the
-     * same prefix, the deeper one owns it -- otherwise the root is held to the
-     * imports of every package beneath it, and the requirement it asks for
-     * belongs in a different manifest.
+     * Where two manifests declare the same prefix, the deeper one owns it, or the
+     * monorepo root would be held to the imports of every package below it.
      *
      * @param list<ComposerPackage> $allPackages
      *
@@ -129,9 +115,8 @@ final class PackageManifestChecker
                 continue;
             }
 
-            // Composer writes autoload directories with forward slashes on
-            // every platform, so a multi-segment one is translated rather than
-            // only trimmed.
+            // Composer writes autoload directories with forward slashes on every
+            // platform.
             $absolute = $package->rootDir . DIRECTORY_SEPARATOR
                 . str_replace('/', DIRECTORY_SEPARATOR, trim($directory, '/\\'));
 
@@ -140,9 +125,7 @@ final class PackageManifestChecker
             }
 
             foreach ($this->phpFilesIn($absolute) as $file) {
-                // Keyed by path so two prefixes pointing at one directory yield
-                // the file once, and holding the path as the value too keeps it
-                // the thing being collected rather than a membership flag.
+                // Keyed by path, so two prefixes for one directory yield it once.
                 $files[$file] = $file;
             }
         }

@@ -24,10 +24,8 @@ use function count;
 final class LazyPluginStack implements PluginStack
 {
     /**
-     * A second cache, for the reason {@see LazyHandlerRegistry} documents: the
-     * container caches by binding style, so an entry bound as a factory would
-     * be rebuilt on every pass. A stack's contract is that iterating it twice
-     * yields the same plugins, and that has to hold however they are bound.
+     * The container builds an entry bound as a factory again on every read, but
+     * iterating a stack twice must yield the same plugins.
      *
      * @var array<int, TPlugin>
      */
@@ -86,21 +84,17 @@ final class LazyPluginStack implements PluginStack
         }
 
         $className = $this->plugins[$position];
-        // Before the container, which answers `null` for a name that resolves
-        // to nothing: the contract check below would then report a missing
-        // class as one that "does not implement" the contract.
+        // The container answers `null` for a missing class, and the contract
+        // check below would report that as "does not implement".
         if (!class_exists($className)) {
             throw PluginStackException::classDoesNotExist($className, $this->contract);
         }
 
         $instance = $this->container->get($className);
 
-        // Checked on first resolve rather than at registration, because a class
-        // name in `gacela.php` is a string until something loads it. One check
-        // per entry per process, and it names the class and the contract --
-        // otherwise a misregistration surfaces as a TypeError inside whatever
-        // the consumer does with the plugin, nowhere near the line that
-        // registered it.
+        // Checked on first resolve, because a class name in `gacela.php` is only
+        // a string until it is loaded. Without it, the consumer would fail with a
+        // TypeError far from the line that registered the plugin.
         if (!$instance instanceof $this->contract) {
             throw PluginStackException::doesNotImplementContract($className, $this->contract);
         }

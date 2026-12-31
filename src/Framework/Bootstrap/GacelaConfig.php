@@ -174,16 +174,16 @@ final class GacelaConfig
     }
 
     /**
-     * Rebuild the merged config cache when these paths change, though no
-     * config file did: for values your own code computes, such as a config
-     * class whose output the cache stores.
+     * Rebuild the merged config cache when these paths change, though no config
+     * file did: for values your own code computes, such as a config class whose
+     * output the cache stores.
      *
-     * A file, or a glob like `src/Config/*.php` that also counts files added
-     * or removed. A directory only counts files added or removed directly in
-     * it, not edits to them. Relative to the application root like
-     * `addAppConfig()`, or absolute anywhere, `phar://` included. Checked by a cache written on a
-     * miss, and by one `cache:warm` writes when
-     * {@see enableVerifiedConfigCacheWarm()} is on.
+     * Pass a file, a glob like `src/Config/*.php`, or a directory. A directory
+     * only notices files added or removed directly in it, not edits to them.
+     * Paths are absolute (`phar://` included) or relative to the application root.
+     *
+     * A cache written on a miss checks them. One written by `cache:warm` does so
+     * only when {@see enableVerifiedConfigCacheWarm()} is on.
      *
      * ```php
      * $config->addConfigCacheWatch('src/Config/*.php');
@@ -200,11 +200,8 @@ final class GacelaConfig
 
     /**
      * Make `cache:warm` write a merged config cache that checks its sources on
-     * every hit, as one written on a miss does, instead of a trusted one.
-     *
-     * For a tool whose users run `cache:warm` while they still edit config:
-     * a trusted file would serve an edit stale until `cache:clear`. It costs a
-     * `stat` per source on each bootstrap.
+     * every hit, instead of a trusted one that serves an edit stale until
+     * `cache:clear`. It costs a `stat` per source on each bootstrap.
      */
     public function enableVerifiedConfigCacheWarm(): self
     {
@@ -217,10 +214,8 @@ final class GacelaConfig
      * Declare a class kind this project resolves by suffix, beyond the four
      * pillars.
      *
-     * A declared kind behaves like a pillar from then on: the finder tries
-     * `Report\ReportExporter` and `Report\Exporter` through the same rules and
-     * namespaces, the file cache holds it, and `doctor` knows its suffixes.
-     * Suffixes default to the kind's own name; a suffix another kind already
+     * The finder then tries `Report\ReportExporter` and `Report\Exporter` through
+     * the same rules and namespaces as a pillar. A suffix another kind already
      * claims is rejected here, at bootstrap.
      *
      * ```php
@@ -270,8 +265,8 @@ final class GacelaConfig
     }
 
     /**
-     * Declare an environment variable that selects configuration, the way
-     * `APP_ENV` already does.
+     * Declare an environment variable that selects configuration, as `APP_ENV`
+     * does.
      *
      * ```php
      * $config->addConfigDimension('APP_REGION');
@@ -279,23 +274,17 @@ final class GacelaConfig
      * ```
      *
      * With `APP_ENV=prod APP_REGION=eu`, `config/*.php` is read, then
-     * `config/*-prod.php`, then `config/*-prod-eu.php`; each layer refines the
-     * one before it, so more specific wins. Declaration order is the order of
-     * the chain, and a variable that is unset ends it -- with no region, a
-     * tenant is never consulted, because `app-prod--acme.php` would be a file
-     * with a hole in it and no meaning.
+     * `config/*-prod.php`, then `config/*-prod-eu.php`, and the more specific file
+     * wins. The chain follows declaration order and ends at the first variable
+     * that is unset: with no region, the tenant is not consulted.
      *
-     * The base pattern excludes the files it would otherwise read twice:
-     * `config/*.php` also matches `app-prod.php`, and a match named after
-     * another match plus one or more trailing `-<segment>` parts is that file's
-     * layer rather than part of the base. So a key only one environment sets is
-     * genuinely absent from the others, which is what makes "each layer refines
-     * the one before it" true rather than a description of the sort order.
-     * {@see \Gacela\Framework\Config\EnvironmentLayer}
+     * `config/*.php` also matches `app-prod.php`. A file named after another match
+     * plus one or more `-<segment>` parts is that file's layer, so it is left out
+     * of the base. {@see \Gacela\Framework\Config\EnvironmentLayer}
      *
-     * A value may contain only letters, digits, `_`, `.` and `-`: it reaches a
-     * glob pattern and a cache filename, so anything else is refused at
-     * bootstrap rather than resolving somewhere unintended.
+     * A value may contain only letters, digits, `_`, `.` and `-`, because it
+     * becomes part of a glob pattern and a cache filename. Anything else is
+     * refused at bootstrap.
      */
     public function addConfigDimension(string $environmentVariable): self
     {
@@ -305,15 +294,12 @@ final class GacelaConfig
     }
 
     /**
-     * Bind a key class or interface name to be resolved by Gacela automatically.
-     *
-     * Bound *by type*, which is what autowiring matches a constructor parameter
-     * against -- so this and {@see loadDefinitions()} are the two verbs that can
-     * fill one, wherever it appears: a nested dependency, a module's services,
-     * or the constructor of a Facade, Factory, Config or Provider.
+     * Bind a class or interface name, so autowiring can fill a constructor
+     * parameter of that type: in a nested dependency, a module's services, or a
+     * Facade, Factory, Config or Provider.
      *
      * The key may also be any container id, such as `'app.clock'`. Autowiring
-     * never matches one, so it is read back with `get($id)`, like {@see addLazy()}.
+     * never matches one; read it back with `get($id)`, like {@see addLazy()}.
      *
      * Loses to `gacela.php`, to {@see addLazy()} on the same id, and to a module
      * Provider inside that module: see "Which registration wins" in
@@ -329,19 +315,13 @@ final class GacelaConfig
     }
 
     /**
-     * Bind a key only when it is not already bound in this config, so plugins can
-     * register a default that the application (or an earlier binding) can override.
+     * Bind a key only when this config instance has not bound it yet, so a plugin
+     * can register a default that the application overrides.
      *
-     * "In this config" is the whole of it: the check runs against the bindings on
-     * this instance, not against every config source. `extendGacelaConfig()` is
-     * what makes the promise work, because extending configs run against the same
-     * instance -- so a package registering its default there sees what the
-     * application already bound and declines.
-     *
-     * Between separate sources there is nothing to see yet, and the usual merge
-     * order decides instead: `gacela.php` merges onto the bootstrap closure, so a
-     * conditional binding in `gacela.php` still replaces an unconditional one in
-     * the closure, exactly as a plain {@see addBinding()} there would.
+     * `extendGacelaConfig()` classes share the instance and see what the
+     * application bound. Separate sources do not: `gacela.php` merges onto the
+     * bootstrap closure, so a conditional binding there still replaces an
+     * unconditional one in the closure.
      *
      * @param class-string|object|callable $value
      */
@@ -385,11 +365,9 @@ final class GacelaConfig
     }
 
     /**
-     * Reset the in-memory caches -- including the locator and its instance
-     * cache -- as part of this bootstrap. Anything that re-bootstraps inside
-     * one process wants this: functional tests, and both bridges call it on
-     * every boot, or a re-bootstrap keeps serving the previous boot's
-     * services out of the stale locator (#666).
+     * Reset the in-memory caches, the locator and its instances included, as part
+     * of this bootstrap. Anything that bootstraps again in the same process needs
+     * it, or the previous boot's services are served.
      */
     public function resetInMemoryCache(): self
     {
@@ -401,12 +379,11 @@ final class GacelaConfig
     /**
      * Shortcut to setFileCache(true)
      *
-     * `$dir` is resolved **relative to the app root**, and a leading `/` does
-     * not escape it -- `'/var/cache'` writes to `{appRoot}/var/cache`. The
-     * exceptions are a path already inside the app root, and a Windows
-     * drive-letter path, both of which are taken as given. For a directory
-     * genuinely outside the project, use `GACELA_CACHE_DIR`: it is read first,
-     * taken verbatim, and means the same thing on either platform.
+     * `$dir` is relative to the application root, and a leading `/` does not
+     * escape it: `'/var/cache'` writes to `{appRoot}/var/cache`. Only a path
+     * already inside the root and a Windows drive-letter path are taken as given.
+     * For a directory outside the project use `GACELA_CACHE_DIR`, which is read
+     * first and taken verbatim.
      */
     public function enableFileCache(?string $dir = null): self
     {
@@ -438,12 +415,12 @@ final class GacelaConfig
     }
 
     /**
-     * Restrict which directories are scanned when discovering application modules
-     * (used by console commands: list:modules, debug:modules, cache:warm, doctor).
+     * Restrict which directories are scanned for application modules (used by
+     * console commands: list:modules, debug:modules, cache:warm, doctor).
      *
-     * Paths can be absolute or relative to the application root. Missing paths are
-     * skipped with a warning at scan time. When unset, scanning walks the entire
-     * application root directory.
+     * Paths are absolute or relative to the application root. Missing paths are
+     * skipped with a warning at scan time. When unset, the entire application root
+     * is scanned.
      *
      * @param list<string> $paths
      */
@@ -458,29 +435,20 @@ final class GacelaConfig
      * Refuse the Gacela configuration an installed package declares in its
      * `composer.json` under `extra.gacela.config`.
      *
-     * A discovered config is arbitrary PHP, executed during
-     * `Gacela::bootstrap()` in the same process as the application -- exactly
-     * like a Laravel service provider registered through `extra.laravel`. This
-     * is the control over it. Naming a package here means its file is never
-     * read, not that its effects are undone afterwards.
+     * A discovered config is arbitrary PHP that runs during `Gacela::bootstrap()`.
+     * The file of a package named here is never read.
      *
      * ```php
      * $config->dontDiscover(['acme/legacy-invoicing']);
      * $config->dontDiscover(['*']); // no package config is read at all
      * ```
      *
-     * Names are the Composer package names as `composer.json` writes them,
-     * matched exactly. `'*'` refuses every package, including ones installed
-     * later, and is the switch to reach for when a project wants nothing but
-     * its own `gacela.php` deciding what runs at boot.
+     * Names are Composer package names, matched exactly. `'*'` refuses every
+     * package, including ones installed later. Repeated calls add to the list.
      *
      * Read from the bootstrap closure and from `gacela.php`, and merged across
-     * both. It cannot be read from `gacela-{env}.php`: an environment file is
-     * merged *after* the packages, so an opt-out written there would arrive
-     * once the code it refuses had already run. `doctor` reports one written
-     * there rather than letting it look effective.
-     *
-     * Repeated calls add to the list: refusing twice refuses both.
+     * both. It has no effect in `gacela-{env}.php`, which is merged after the
+     * packages have run; `doctor` reports one written there.
      *
      * @param list<string> $packages
      */
@@ -524,13 +492,9 @@ final class GacelaConfig
      * ]);
      * ```
      *
-     * Nothing is checked while booting: the declaration is what
-     * `validate:config` and `doctor` read, so a missing key fails a command
-     * rather than a request in whichever environment lacked it. Declared
-     * defaults *are* applied, because a key with a default is not missing.
-     *
-     * Called twice, or reached again through `extendGacelaConfig()`, the
-     * declarations merge per key and the later one wins.
+     * `validate:config` and `doctor` check it; booting does not, unless
+     * {@see validateConfigSchemaOnBoot()} is on. Declared defaults are always
+     * applied. Repeated declarations merge per key and the later one wins.
      *
      * @param ConfigTypesMap $schema
      */
@@ -553,19 +517,13 @@ final class GacelaConfig
      * ```
      *
      * `vendor/bin/gacela dto:generate` writes the class: final, typed getters,
-     * `with*()` copies, `toArray()` and `fromArray()`. Nothing is generated
-     * while booting -- the declaration is only read by that command.
+     * `with*()` copies, `toArray()` and `fromArray()`. Nothing is generated while
+     * booting. The file goes where your composer `autoload` looks for that
+     * namespace, so no extra autoloader is needed.
      *
-     * The id is the fully qualified class name on purpose. The file is written
-     * where your own composer `autoload` already looks for that namespace, so
-     * the generated class needs no autoloader from the framework and no step
-     * before static analysis can see it.
-     *
-     * Reached again through `extendGacelaConfig()`, declarations of one class
-     * **union**: another declarer may add properties, which is how a project
-     * extends a packaged shape without forking its file. Redeclaring a property
-     * differently throws, because the first declarer's code reads the same
-     * generated class.
+     * Several declarations of one class are combined, so a project can add
+     * properties to a packaged shape. Redeclaring a property differently throws,
+     * because the first declarer's code reads the same generated class.
      *
      * @param class-string|string $className
      * @param array<string, DtoType> $properties
@@ -578,11 +536,8 @@ final class GacelaConfig
     }
 
     /**
-     * Check the declared schema on every bootstrap, and fail there.
-     *
-     * For local development: it moves the report from a command you have to
-     * remember to run to the first thing that boots. Leave it off in
-     * production, where the deploy gate has already answered the question.
+     * Check the declared schema on every bootstrap, and fail there. Meant for
+     * local development: in production, run `validate:config` before the deploy.
      */
 
     public function validateConfigSchemaOnBoot(bool $enabled = true): self
@@ -594,11 +549,9 @@ final class GacelaConfig
 
     /**
      * Where `stubs:publish` writes the scaffolder's templates, and where
-     * `make:module`/`make:file` look for them before falling back to the
-     * built-in ones.
+     * `make:module`/`make:file` look before falling back to the built-in ones.
      *
-     * Relative to the application root unless an absolute path is given.
-     * Defaults to `stubs/gacela`.
+     * Absolute, or relative to the application root. Defaults to `stubs/gacela`.
      */
     public function setStubsDir(string $dir): self
     {
@@ -608,29 +561,16 @@ final class GacelaConfig
     }
 
     /**
-     * Replace the dispatcher entirely -- to route Gacela's events onto the bus
-     * the application already has, or to answer `hasListeners()` yourself so
-     * the framework skips allocating the events you do not want.
+     * Replace the dispatcher entirely, to send Gacela's events to the bus the
+     * application already has, or to decide in `hasListeners()` which events are
+     * worth creating.
      *
-     * Either interface is accepted:
+     * A `Psr\EventDispatcher\EventDispatcherInterface` is wrapped in
+     * {@see \Gacela\Framework\Event\Dispatcher\PsrEventDispatcherAdapter}. PSR-14
+     * cannot be asked what it listens to, so every event is then created.
      *
-     * - Gacela's `EventDispatcherInterface`, which also answers `hasListeners()`
-     *   and so decides for itself which events are worth allocating;
-     * - any `Psr\EventDispatcher\EventDispatcherInterface` -- Symfony's,
-     *   Laravel's, whatever a host framework installed -- which is wrapped in
-     *   {@see \Gacela\Framework\Event\Dispatcher\PsrEventDispatcherAdapter}.
-     *   PSR-14 cannot be asked what it listens to, so that adapter answers
-     *   `hasListeners()` with true and every dispatch site allocates its event;
-     *   the price is paid only by an application that installed a bus.
-     *
-     * `SetupGacela::setEventDispatcher()` has always accepted one; this is the
-     * way to reach it from `Gacela::bootstrap()`, whose closure is handed a
-     * `GacelaConfig` and nothing else.
-     *
-     * Takes precedence over {@see disableEventListeners()}: that switch governs
-     * the dispatcher Gacela would *build*, and this one it does not build. An
-     * application that hands over a dispatcher is the thing deciding what runs,
-     * so decline in `hasListeners()` rather than reaching for the switch.
+     * {@see disableEventListeners()} does not affect a dispatcher set here: it only
+     * governs the one Gacela would build.
      */
     public function setEventDispatcher(EventDispatcherInterface|PsrEventDispatcherInterface $eventDispatcher): self
     {
@@ -667,15 +607,11 @@ final class GacelaConfig
     /**
      * Register a listener when some event happens.
      *
-     * The listener runs for that event class and for every event that extends
-     * or implements it: `AbstractGacelaClassResolverEvent::class` covers all of
-     * the resolver events, and `GacelaEventInterface::class` covers every event
-     * there is -- the same reach as {@see registerGenericListener()}, with a
-     * callable static analysis can check.
-     *
-     * The event class is what types the callable, so declaring the listener
-     * against the wrong event is an error before it is a listener that never
-     * runs.
+     * It runs for that event class and for every event that extends or implements
+     * it: `AbstractGacelaClassResolverEvent::class` covers all resolver events, and
+     * `GacelaEventInterface::class` covers every event, like
+     * {@see registerGenericListener()} but with a callable static analysis can
+     * check.
      *
      * @template T of GacelaEventInterface
      *
@@ -690,12 +626,12 @@ final class GacelaConfig
     }
 
     /**
-     * Wrap a service wherever it is registered, a module Provider included,
-     * unless the application also registers the id: then only the application's
-     * service is extended, and not even that one when it is an `addBinding()`,
-     * which says how to build a class and stores nothing to extend. See "Which registration wins" in
-     * docs/container-configuration.md, and {@see extendProviderService()} to
-     * wrap it in one module only.
+     * Wrap a service wherever it is registered, a module Provider included.
+     *
+     * If the application also registers the id, only the application's service is
+     * extended. An `addBinding()` is never extended, because it stores no service.
+     * See "Which registration wins" in docs/container-configuration.md, and
+     * {@see extendProviderService()} to wrap it in one module only.
      *
      * ```php
      * $config->extendService(
@@ -717,19 +653,8 @@ final class GacelaConfig
     }
 
     /**
-     * Wrap a service as *one* Provider registers it, leaving every other
-     * module that happens to use the same id alone.
-     *
-     * The pair reads like `tag()` and `Container::tag()` do — one asks
-     * *everywhere*, the other asks *there*:
-     *
-     * - {@see extendService()} wraps an id **wherever it is registered**. Two
-     *   Providers reusing an un-namespaced key both get wrapped, which is
-     *   right when the id names one app-wide concept and wrong when it does
-     *   not.
-     * - this one wraps an id **only in the module whose Provider is named**,
-     *   which is how one module decorates a sibling's binding without
-     *   shadowing the sibling's whole Provider class to change one line.
+     * Wrap a service as one Provider registers it, leaving every other module that
+     * uses the same id alone. {@see extendService()} wraps the id everywhere.
      *
      * ```php
      * $config->extendProviderService(
@@ -740,11 +665,9 @@ final class GacelaConfig
      * );
      * ```
      *
-     * The closure receives the service and the module's container, and may
-     * return a replacement or mutate in place — the same contract
-     * `Container::extend()` already has. An id the named Provider never
-     * registers is reported by `doctor`, where an app-wide extension on a
-     * mistyped id is only reported as unmatched anywhere.
+     * The closure receives the service and the module's container, and may return
+     * a replacement or mutate in place, the same contract as
+     * `Container::extend()`. `doctor` reports an id the Provider never registers.
      *
      * @param class-string $providerClass
      */
@@ -760,13 +683,10 @@ final class GacelaConfig
      * Run a callback on a resolved instance, receiving the instance and the
      * container. Callbacks run in registration order.
      *
-     * Fires **once per resolution, not once per instance**. A shared instance
-     * fetched three times runs the callback three times, on the same object. So
-     * the callback has to be idempotent: setting a property is safe, while
-     * appending to a collection, incrementing a counter or registering a
-     * listener will repeat. The example below is idempotent for that reason.
+     * Fires once per resolution, not once per instance: a shared instance fetched
+     * three times runs the callback three times. Keep it idempotent, such as
+     * setting a property; appending to a collection would repeat.
      *
-     * Example:
      * ```php
      * $config->afterResolving(
      *     LoggerAwareInterface::class,
@@ -774,23 +694,13 @@ final class GacelaConfig
      * );
      * ```
      *
-     * `$id` may name an **interface**, which is the point: the match is made
-     * against the resolved instance, not by looking the requested id up in a
-     * map, so one registration covers every implementation. A concrete class
-     * name works too and matches only that class.
+     * `$id` is matched against the resolved instance, so naming an interface
+     * covers every implementation. To replace the instance instead, use
+     * {@see extendService()}.
      *
-     * Distinct from the two adjacent tools, which solve different problems:
-     * {@see extendService()} *replaces* what comes out, so it is right for
-     * decoration and wrong for "call a setter on every instance of this"; the
-     * event listeners *observe*, and `BindingRegisteredEvent` fires at
-     * registration rather than at resolution.
-     *
-     * Hooks fire on container-level resolution -- `get()`, `getOrFail()` and
-     * `make()`. A class the inner container autowires as a nested constructor
-     * dependency is not resolved at this level, so hooks do not fire for it.
-     *
-     * A callback that throws removes the instance from the container rather
-     * than leaving a half-wired one behind for the next caller.
+     * Fires on `get()`, `getOrFail()` and `make()`, not for a class autowired as a
+     * nested constructor dependency. A callback that throws removes the instance
+     * from the container.
      *
      * @param string $id a concrete class, or an interface every implementation of which should match
      * @param Closure $callback receives (object $instance, Container $container)
@@ -805,18 +715,10 @@ final class GacelaConfig
 
     /**
      * Register a factory service that creates a new instance on each call.
-     * Unlike regular services (which are singletons), factory services return
-     * a new instance every time they are resolved from the container.
      *
-     * The `$id` is usually a class name or interface.
-     *
-     * Registered *by id*, and read back with `get($id)` -- from a Provider, or
-     * through `getProvidedDependency()`. Autowiring resolves a constructor
-     * parameter *by type* against the bindings and never consults this
-     * registry, in any container, so a parameter that has to be filled needs
-     * {@see addBinding()} or {@see loadDefinitions()} instead. What it does
-     * reach is every container the configuration builds, the one that
-     * constructs the four pillars included.
+     * Reachable from every container with `get($id)`, or through
+     * `getProvidedDependency()`. Autowiring never reads it: to fill a constructor
+     * parameter use {@see addBinding()} or {@see loadDefinitions()}.
      */
     public function addFactory(string $id, Closure $factory): self
     {
@@ -826,14 +728,11 @@ final class GacelaConfig
     }
 
     /**
-     * Register a protected service that cannot be extended.
-     * Protected services are stored as closures and won't be invoked by the container,
-     * making them useful for storing callable configurations.
+     * Register a closure as a value: the container hands back the closure itself,
+     * never calls it, and it cannot be extended.
      *
-     * Reachable by id from every container the configuration builds, the one
-     * that constructs the four pillars included. Never injectable: what comes
-     * back is the closure itself, which is the whole point, and autowiring has
-     * no type to match it against -- see {@see addFactory()}.
+     * Reachable by id from every container, but never injected into a constructor;
+     * see {@see addFactory()}.
      */
     public function addProtected(string $id, Closure $service): self
     {
@@ -843,14 +742,10 @@ final class GacelaConfig
     }
 
     /**
-     * Create an alias for a service.
-     * This allows you to reference the same service with different names.
+     * Create an alias, a second id for a service.
      *
-     * Declared on every container the configuration builds, the one that
-     * constructs the four pillars included, so `get($alias)` answers the same
-     * everywhere. An alias is a second *id*, not a second type: autowiring
-     * matches a constructor parameter by type against the bindings and does not
-     * look here -- see {@see addFactory()}.
+     * `get($alias)` answers the same in every container. Autowiring does not look
+     * here, because it matches a parameter by type; see {@see addFactory()}.
      */
     public function addAlias(string $alias, string $id): self
     {
@@ -860,21 +755,16 @@ final class GacelaConfig
     }
 
     /**
-     * Register a lazy-loaded service that is only instantiated when first accessed,
-     * deferring expensive service creation until it is actually needed.
+     * Register a service that is only instantiated when first accessed.
      *
-     * Example:
      * ```php
      * $config->addLazy(ExpensiveService::class, function(ContainerInterface $c) {
      *     return new ExpensiveService($c->get(Dependency::class));
      * });
      * ```
      *
-     * Registered on every container the configuration builds, the one that
-     * constructs the four pillars included, and read back with `get($id)`. Like
-     * {@see addFactory()} it is an id rather than a type, so a constructor
-     * parameter is not filled from here -- and deferring construction is the
-     * point, which resolving it to autowire something would defeat.
+     * Reachable from every container with `get($id)`. Autowiring never reads it;
+     * see {@see addFactory()}.
      *
      * Loses to `gacela.php` and to a module Provider inside that module, and
      * with {@see extendService()} on the same id that module gets the Provider's
@@ -892,12 +782,11 @@ final class GacelaConfig
     }
 
     /**
-     * Register a whole set of bindings from *data* rather than from a closure,
-     * so wiring that is generated, shared between environments, or diffed in
-     * review does not have to be written as a sequence of method calls.
+     * Register a set of bindings from data rather than from method calls.
      *
      * Pass the definitions inline, or the path of a '.php' file returning an
      * array or a '.json' file holding an object:
+     *
      * ```php
      * $config->loadDefinitions([
      *     LoggerInterface::class => FileLogger::class,
@@ -907,27 +796,16 @@ final class GacelaConfig
      * $config->loadDefinitions(__DIR__ . '/services.json');
      * ```
      *
-     * Applies app-wide, reaching every module's container *and* the container
-     * that constructs the four pillars, which is how {@see addBinding()} already
-     * behaves -- so an interface a Facade, Factory, Config or Provider asks for
-     * in its constructor can be declared here. A module that wants definitions
-     * of its own calls `Container::load()` in its Provider, keeping them local
-     * to that module's container.
+     * They reach every container, like {@see addBinding()}. For definitions local
+     * to one module call `Container::load()` in its Provider.
      *
-     * Every entry ends up calling the registration method it stands for, so a
-     * definition behaves exactly like the imperative call it replaces. Sources
-     * are applied in the order declared, and *after* the imperative
-     * registrations: a later source overrides an earlier one, and a definitions
-     * file overrides `addBinding()`, which is what a per-environment override
-     * file is loaded to do. Tags accumulate instead of overriding.
+     * Sources are applied in the order declared, after the imperative
+     * registrations. A later source overrides an earlier one, and any source
+     * overrides `addBinding()`. Tags accumulate instead.
      *
-     * The path is used as given -- unlike {@see enableFileCache()} it is not
-     * rebased under the application root, so write it with `__DIR__`. A missing
-     * or unparsable file throws rather than leaving the wiring half-applied.
-     *
-     * YAML is deliberately not supported: there is no parser in the container,
-     * and neither it nor Gacela takes a second runtime dependency for one. Pass
-     * `Yaml::parseFile('services.yaml')` as the array instead.
+     * The path is not rebased under the application root, so write it with
+     * `__DIR__`. A missing or unparsable file throws. For YAML, pass
+     * `Yaml::parseFile('services.yaml')` as the array.
      *
      * @param string|array<array-key, mixed> $definitions a definitions array, or the path of a '.php'/'.json' file holding one
      */
@@ -939,11 +817,8 @@ final class GacelaConfig
     }
 
     /**
-     * Define contextual bindings - different implementations based on the requesting class.
-     * This allows you to provide different implementations of an interface depending on
-     * which class is requesting it.
+     * Bind a different implementation depending on the class that asks for it.
      *
-     * Example:
      * ```php
      * $config->when(UserController::class)
      *     ->needs(LoggerInterface::class)
@@ -961,14 +836,12 @@ final class GacelaConfig
     }
 
     /**
-     * Declare a build-time dispatch table. The registry is resolvable from the
-     * container under `$registryKey` and returns a {@see \Gacela\Framework\Plugins\HandlerRegistry}
-     * that lazy-instantiates each handler through the container on first access.
-     *
-     * Registries are frozen after boot: there is no runtime `register()` method.
+     * Declare a dispatch table. `$registryKey` resolves to a
+     * {@see \Gacela\Framework\Plugins\HandlerRegistry} that builds each handler
+     * through the container on first access. Handlers cannot be added after boot.
      *
      * Repeated calls for one registry add to it, and a dispatch key given twice
-     * keeps the last handler, as when two config sources declare it.
+     * keeps the last handler.
      *
      * @param string $registryKey identifier under which the registry is resolved (typically an interface/class name)
      * @param array<string|int,class-string> $handlers map of dispatch key to handler class
@@ -982,7 +855,7 @@ final class GacelaConfig
 
     /**
      * Declare an extension point: every implementation of one interface, in
-     * declaration order, resolvable as a typed
+     * declaration order, read as a typed
      * {@see \Gacela\Framework\Plugins\PluginStack} through
      * `AbstractFactory::getPluginStack()`.
      *
@@ -993,17 +866,12 @@ final class GacelaConfig
      * ]);
      * ```
      *
-     * Repeated calls append rather than replace, so a later config source --
-     * another package's `extendGacelaConfig`, an environment override --
-     * contributes to a stack it did not declare, seed first. That is the same
-     * rule {@see tag()} follows, and it is why there is no second verb for
-     * contributing. A class already in the stack keeps its first position.
+     * Repeated calls append, so another config source can contribute to the stack.
+     * A class already in it keeps its first position. An entry that does not
+     * implement the interface fails when the stack first resolves it.
      *
-     * Which of the three collections to reach for: a registry answers *the one
-     * implementation for this key*, a tag answers *all of these* untyped, and a
-     * stack answers *all implementations of this interface*, typed and checked.
-     * An entry that does not implement the interface fails when the stack first
-     * resolves it, naming the class.
+     * Use {@see addHandlerRegistry()} for one implementation per key, and
+     * {@see tag()} for an untyped group.
      *
      * @param class-string $contract
      * @param list<class-string> $plugins
@@ -1019,12 +887,10 @@ final class GacelaConfig
     }
 
     /**
-     * Group service identifiers under a label so a module can ask for "every
-     * service tagged X" without knowing who registered them. Resolve the group
-     * with `Container::tagged($tag)`, which instantiates each id lazily, in the
-     * order it was tagged.
+     * Group service ids under a label, so a module can ask for every service
+     * tagged X without knowing who registered them. `Container::tagged($tag)`
+     * builds each one lazily, in the order it was tagged.
      *
-     * Example:
      * ```php
      * $config->tag([EmailValidator::class, SmsValidator::class], 'validators');
      *
@@ -1032,19 +898,12 @@ final class GacelaConfig
      * $container->set('validators', static fn (Container $c) => $c->tagged('validators'));
      * ```
      *
-     * Declared here, a tag reaches every module's container, so any module can
-     * consume it. A module that wants to *add* to a tag calls `Container::tag()`
-     * in its own Provider: that stays local to that module's container, which is
-     * what keeps one module's contribution from leaking into a sibling's.
+     * A tag declared here reaches every module's container. `Container::tag()` in
+     * a Provider stays local to that module.
      *
-     * Complementary to {@see addHandlerRegistry()}, not a replacement for it: a
-     * registry is keyed and answers "the handler for this key" (a command bus);
-     * a tag is unkeyed and answers "every implementation of this" (validators,
-     * listeners). See docs/getting-a-dependency.md.
-     *
-     * Repeated calls add to the tag rather than replacing it. An id tagged twice
-     * is only yielded once -- deduplication is left to the container's tag
-     * registry, which does it anyway, rather than done again here.
+     * Repeated calls add to the tag, and an id tagged twice is yielded once. For
+     * one handler per key use {@see addHandlerRegistry()}. See
+     * docs/getting-a-dependency.md.
      *
      * @param string|list<string> $ids one identifier, or several, to put under the tag
      * @param string $tag the label the group is resolved by
@@ -1059,9 +918,8 @@ final class GacelaConfig
     }
 
     /**
-     * Add a new invokable class that can extend the GacelaConfig object.
+     * Add an invokable class that receives this GacelaConfig and extends it.
      *
-     * This configClass will receive the GacelaConfig object as argument to the __invoke() method.
      * ```
      * __invoke(GacelaConfig $config): void
      * ```

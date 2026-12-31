@@ -34,7 +34,6 @@ use function strcasecmp;
 /**
  * Enables #[Cacheable] support for facade methods.
  *
- * Usage:
  * ```php
  * use Gacela\Framework\Attribute\Cacheable;
  * use Gacela\Framework\Attribute\CacheableTrait;
@@ -56,7 +55,7 @@ use function strcasecmp;
  * The method name and arguments are inferred from the caller's stack frame;
  * the #[Cacheable] attribute supplies TTL and (optionally) a custom key template.
  *
- * For hot paths or very-large arguments, pass `$method` and `$args` explicitly
+ * For hot paths or very large arguments, pass `$method` and `$args` explicitly
  * to skip the `debug_backtrace()` call:
  *
  * ```php
@@ -79,10 +78,9 @@ trait CacheableTrait
     private static ?stdClass $cacheMissSentinel = null;
 
     /**
-     * Clears the whole storage, not just this facade's entries, and does so
-     * whether the backend is the in-memory default or one the application
-     * registered. `Gacela::resetCache()` deliberately does not come through
-     * here: it clears only the framework-owned default.
+     * Clears the whole storage, not just this facade's entries, also when the
+     * application registered its own backend. `Gacela::resetCache()` clears only
+     * the default one.
      */
     public static function clearMethodCache(): void
     {
@@ -128,10 +126,9 @@ trait CacheableTrait
 
         $attribute = $this->resolveCacheableAttribute($method);
 
-        // Inferred from a helper with no attribute of its own: the static
-        // analysis accepts that, so the method it answers for is the nearest
-        // one of this object up the stack that has `#[Cacheable]`. Only looked
-        // for here, so a hit on the common path pays nothing for it.
+        // Inferred from a helper without the attribute: use the nearest method
+        // of this object up the stack that has `#[Cacheable]`. Looked up only
+        // here, so a direct call pays nothing for it.
         if ($attribute === null && $inferred) {
             $frame = $this->cacheableMethodUpTheStack($callback);
             if ($frame !== null) {
@@ -176,9 +173,7 @@ trait CacheableTrait
             return $hit;
         }
 
-        // Timed unconditionally: a miss runs the callback and writes to
-        // storage, so one hrtime() beside that is noise -- and a sentinel for
-        // the unobserved branch would be a value nothing ever reads.
+        // Always timed: one hrtime() is nothing next to running the callback.
         $startedAt = hrtime(true);
 
         $result = $callback();
@@ -200,10 +195,9 @@ trait CacheableTrait
     }
 
     /**
-     * For `cached($callback, __METHOD__)`: without them, every call of a method
-     * that takes arguments would share the entry of the first one. From a
-     * helper or a closure the caller is not that method, and its arguments say
-     * nothing about it.
+     * For `cached($callback, __METHOD__)`: without the arguments, every call would
+     * share the entry of the first one. From a helper or a closure the caller is
+     * another method, so its arguments do not apply.
      *
      * @return list<mixed>
      */
@@ -309,23 +303,9 @@ trait CacheableTrait
     }
 
     /**
-     * Every key is scoped to the class and method that produced it, custom or
-     * not.
-     *
-     * A custom template used to be the whole key. Two classes writing the same
-     * template -- `key: 'user:{0}'`, which is the one this attribute's own
-     * docblock advertises -- therefore shared one entry, and the second one to
-     * ask was served the first one's data. Nothing failed; the wrong object
-     * simply came back.
-     *
-     * It also put those entries out of reach of `clearMethodCacheFor()`, which
-     * deletes by the `Class::method::` prefix -- so the invalidation call that
-     * exists for exactly this method did nothing, for exactly the methods that
-     * had customised their key.
-     *
-     * A template that deliberately shares an entry across classes is no longer
-     * possible. That is a feature worth asking for explicitly rather than
-     * getting from two classes happening to spell a string the same way.
+     * Every key starts with the class and method, a custom template included.
+     * Otherwise two classes with the same template would share an entry, and
+     * `clearMethodCacheFor()`, which deletes by that prefix, would miss it.
      *
      * @param list<mixed> $args
      */

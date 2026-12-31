@@ -17,16 +17,15 @@ use SimpleXMLElement;
  * </plugins>
  * ```
  *
- * The cross-module check is opt-in, because nothing in a class name says where a
- * module boundary falls -- add a `<crossModule>` child to turn it on. See
+ * The cross-module check is opt-in: add a `<crossModule>` child to turn it on. See
  * {@see CrossModuleSettings}.
  */
 final class Plugin implements PluginEntryPointInterface
 {
     public function __invoke(PluginRegistrationSocket $registration, ?SimpleXMLElement $config = null): void
     {
-        // Psalm checks class_exists($handler, false) -- autoloading disabled --
-        // so the handler has to be loaded before it can be registered.
+        // Psalm checks class_exists($handler, false), without autoloading, so the
+        // handler has to be loaded before it can be registered.
         require_once __DIR__ . '/ServiceMapPseudoMethods.php';
         require_once __DIR__ . '/ProvidedDependencyReturnType.php';
         require_once __DIR__ . '/ClassRules.php';
@@ -52,10 +51,8 @@ final class Plugin implements PluginEntryPointInterface
     }
 
     /**
-     * Opt-in with nothing to configure: what it reports is a deprecation rather
-     * than a mistake, so a project decides when its build should start failing
-     * over it. Configured even when absent, so the state is what the current
-     * config says rather than what an earlier one left.
+     * Opt-in, because it reports a deprecation and not a mistake. Configured even when
+     * absent, so no state from an earlier config is left.
      */
     private function registerServiceMapMissing(PluginRegistrationSocket $registration, ?SimpleXMLElement $config): void
     {
@@ -71,8 +68,7 @@ final class Plugin implements PluginEntryPointInterface
     }
 
     /**
-     * Configured even when there is nothing to configure, so the state is what
-     * the current config says rather than what an earlier one left.
+     * Configured even when absent, so no state from an earlier config is left.
      */
     private function registerModuleRules(PluginRegistrationSocket $registration, ?ModuleRulesSettings $settings): void
     {
@@ -87,10 +83,9 @@ final class Plugin implements PluginEntryPointInterface
 
     private function registerCrossModule(PluginRegistrationSocket $registration, ?CrossModuleSettings $settings): void
     {
-        // Two halves of one check, so they are turned on together: one matches
-        // the names a source writes, the other resolves the receivers it does
-        // not. Configured even when there is nothing to configure, so the state
-        // is what the current config says rather than what an earlier one left.
+        // Two halves of one check: one matches written names, the other resolves
+        // receivers. Configured even when absent, so no state from an earlier config
+        // is left.
         CrossModuleRules::configure($settings);
         CrossModuleCallRules::configure($settings);
 

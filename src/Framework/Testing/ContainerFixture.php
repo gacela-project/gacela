@@ -31,11 +31,8 @@ use function register_shutdown_function;
 use function sprintf;
 
 /**
- * PHPUnit trait that provides a one-liner helper to reset Gacela's
- * container, config, and in-memory caches between test methods.
- *
- * The typical usage pattern combines this trait with PHPUnit's
- * `#[Before]` attribute so the reset runs before every test method:
+ * PHPUnit trait that resets Gacela's container, config and in-memory caches
+ * between test methods.
  *
  * ```php
  * use Gacela\Framework\Testing\ContainerFixture;
@@ -59,10 +56,9 @@ use function sprintf;
  * }
  * ```
  *
- * The trait also offers {@see captureContainerState()} and
- * {@see restoreContainerState()} for tests that need to swap state in
- * and out explicitly, plus {@see containerTempDir()} for a unique
- * auto-cleaned scratch directory.
+ * {@see captureContainerState()} and {@see restoreContainerState()} swap state
+ * in and out, and {@see containerTempDir()} creates a scratch directory that is
+ * removed on its own.
  */
 trait ContainerFixture
 {
@@ -72,9 +68,7 @@ trait ContainerFixture
     private bool $containerTempDirsCleanupRegistered = false;
 
     /**
-     * Reset every Gacela singleton + in-memory cache. Drop-in replacement
-     * for the ad-hoc `::resetCache()` / `::resetInstance()` sequence in
-     * `setUp()`; runs in well under 10ms on a medium app.
+     * Reset every Gacela singleton and in-memory cache.
      */
     protected function resetContainer(): void
     {
@@ -82,9 +76,7 @@ trait ContainerFixture
     }
 
     /**
-     * Alias for {@see resetContainer()}. Useful when the test wants to
-     * emphasise that the reset is about Gacela's singletons specifically
-     * rather than a user-owned container.
+     * Alias for {@see resetContainer()}.
      */
     protected function resetGacelaSingletons(): void
     {
@@ -92,14 +84,7 @@ trait ContainerFixture
     }
 
     /**
-     * Resolve another module's Factory to a double, for as long as this test
-     * runs.
-     *
-     * Testing module A in isolation means replacing module B, and until now
-     * that was either a container binding -- which only works when B arrives
-     * through a Provider -- or a reach into `AnonymousGlobal` with a key format
-     * the caller had to know. The Factory is the seam: a consumer constructs
-     * B's Facade itself, and every Facade asks the resolver for its Factory.
+     * Resolve another module's Factory to a double, for as long as this test runs.
      *
      * ```php
      * $this->swapModuleFactory(BlogFacade::class, new class() extends BlogFactory {
@@ -139,12 +124,9 @@ trait ContainerFixture
     }
 
     /**
-     * Capture a snapshot of the current Gacela state.
-     *
-     * The snapshot covers the in-memory class-name cache, the active
-     * config values, the configured application root directory and the
-     * cache directory. It does not capture resolved service instances
-     * because those may hold non-serializable resources.
+     * Capture the in-memory class-name cache, the config values, the application
+     * root and the cache directory. Resolved service instances are left out,
+     * because they may hold resources that cannot be serialized.
      */
     protected function captureContainerState(): ContainerSnapshot
     {
@@ -179,12 +161,9 @@ trait ContainerFixture
     }
 
     /**
-     * Restore a previously captured snapshot of the container state.
-     *
-     * This resets the current singletons first and then re-applies the
-     * captured in-memory cache. It does not rerun the bootstrap cycle,
-     * so any derived caches (e.g. ServiceResolverCache) stay empty and
-     * will be lazily rebuilt.
+     * Reset the current singletons, then apply the captured state. It does not
+     * bootstrap again, so derived caches (e.g. ServiceResolverCache) stay empty and
+     * are rebuilt lazily.
      */
     protected function restoreContainerState(ContainerSnapshot $snapshot): void
     {
@@ -201,14 +180,8 @@ trait ContainerFixture
     }
 
     /**
-     * Create and return a **new** temporary directory, one per call. Two calls
-     * in one test method hand back two directories, which
-     * {@see \GacelaTest\Unit\Framework\Testing\ContainerFixtureTest::test_container_temp_dir_returns_unique_existing_directory}
-     * pins -- so hold the return value rather than calling this again to name
-     * the same place twice.
-     *
-     * Every directory handed out is removed at the end of the PHP process via a
-     * shutdown function, so tests do not need to clean up manually.
+     * Create and return a new temporary directory. Every call returns a different
+     * one, removed when the PHP process ends.
      */
     protected function containerTempDir(): string
     {
@@ -226,10 +199,8 @@ trait ContainerFixture
     }
 
     /**
-     * Remove all temporary directories created via {@see containerTempDir()}
-     * during the current test method. Called automatically from a shutdown
-     * function and callable as a PHPUnit `#[After]` hook when the user
-     * wants synchronous cleanup between methods.
+     * Remove the directories created via {@see containerTempDir()}. Runs at
+     * shutdown, and can be a PHPUnit `#[After]` hook to clean up between methods.
      */
     protected function cleanupContainerTempDirs(): void
     {
@@ -241,15 +212,8 @@ trait ContainerFixture
     }
 
     /**
-     * Puts back the config values, application root and cache directory the
-     * snapshot captured. Without this, `restoreContainerState()` left
-     * `Config::getInstance()` throwing, and a snapshot advertised as
-     * restorable restored a quarter of what it recorded.
-     *
-     * A fresh `SetupGacela` is used rather than the one that was active:
-     * a setup holds closures, and this snapshot is deliberately limited to
-     * data that survives serialization. Only the captured values are put back,
-     * so no service object is constructed by restoring.
+     * Uses a fresh `SetupGacela`: the active one holds closures, and a snapshot
+     * only holds data that survives serialization.
      */
     private function restoreConfigState(ContainerSnapshot $snapshot): void
     {
@@ -257,9 +221,7 @@ trait ContainerFixture
         $cacheDir = $snapshot->cacheDir();
 
         if ($appRootDir === null && $cacheDir === null && $snapshot->config() === []) {
-            // Captured before Gacela was bootstrapped: there is no config state
-            // to restore, and creating one would invent an instance the caller
-            // never had.
+            // Captured before Gacela was bootstrapped: there is nothing to restore.
             return;
         }
 
@@ -281,10 +243,8 @@ trait ContainerFixture
     }
 
     /**
-     * The resolver keys a pillar by its module's namespace and the pillar type,
-     * so a double is registered under the same key the module's own class would
-     * have taken -- whatever that class is named, and whether or not the module
-     * has one at all.
+     * Register the double under the key the resolver derives from the module's
+     * namespace and the pillar type, whatever the module's own class is named.
      *
      * @param class-string<AbstractFacade> $facadeClass
      */
@@ -297,11 +257,10 @@ trait ContainerFixture
         $namespace = (new ReflectionClass($facadeClass))->getNamespaceName();
         AnonymousGlobal::overrideExistingResolvedClass($namespace . '\\' . $resolvableType, $double);
 
-        // A Facade resolved before the swap holds its Factory in a static, a
-        // Factory holds its Config and the container built from its Provider,
-        // and the resolver holds the Factory. A swap nothing re-reads is a swap
-        // that silently did not happen. The container of the application stays:
-        // the test has registered its doubles there.
+        // A Facade holds its Factory in a static, a Factory holds its Config and
+        // container, and the resolver holds the Factory. Without clearing them the
+        // swap has no effect. The application container stays, because the test
+        // has registered its doubles there.
         AbstractFacade::resetCache();
         AbstractFactory::resetModuleContainers();
         AbstractClassResolver::resetInstances();
@@ -371,9 +330,8 @@ trait ContainerFixture
     }
 
     /**
-     * Null rather than throwing when the property is absent: these helpers
-     * reach into framework internals, and a fixture must not break a test suite
-     * because a private field was renamed.
+     * Null when the property is absent: a renamed private field must not break the
+     * test suites that use this trait.
      *
      * @param  class-string|object  $target
      */

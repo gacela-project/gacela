@@ -13,12 +13,9 @@ use function str_contains;
 use function str_starts_with;
 
 /**
- * What one PHP file declares, read from its tokens: the classes and traits it
- * names, and whether it can refer to Gacela's attributes at all.
- *
- * Tokens rather than a pattern, because the result is output: a regex misread
- * a braced namespace, a keyword in another case, or `class` in a comment, and
- * a class it misses is a member silently lost.
+ * The classes and traits one PHP file declares, and whether it can refer to
+ * Gacela's attributes at all. Read from its tokens, because a class that a
+ * pattern misses is a member silently lost.
  *
  * @internal
  */

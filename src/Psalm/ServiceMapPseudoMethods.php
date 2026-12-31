@@ -20,18 +20,10 @@ use function strtolower;
 
 /**
  * Types `getFacade()`/`getFactory()`/`getConfig()` from the `#[ServiceMap]`
- * attribute, the way `ServiceMapMethodsClassReflectionExtension` does for
- * PHPStan.
+ * attribute, the way `ServiceMapMethodsClassReflectionExtension` does for PHPStan.
  *
- * Without this the attribute types nothing for Psalm, so a class declaring its
- * pillar the attribute-first way is *less* checked than one carrying a
- * `@method` docblock -- which Psalm reads natively. That gap is why the
- * docblocks could not simply be deleted when the runtime fallback was
- * deprecated.
- *
- * A pseudo-method is registered rather than a return-type provider because the
- * method does not exist: it is served by `__call` at runtime, and Psalm has to
- * be told it is callable before it can be told what it returns.
+ * A pseudo-method and not a return-type provider, because `__call` serves the
+ * method and Psalm must first know that it is callable.
  */
 final class ServiceMapPseudoMethods implements AfterClassLikeVisitInterface
 {
@@ -41,10 +33,9 @@ final class ServiceMapPseudoMethods implements AfterClassLikeVisitInterface
 
         foreach ($event->getStmt()->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                // The AST is visited before names are resolved in place, so
-                // toString() yields whatever the source wrote -- "ServiceMap"
-                // for an imported attribute. The resolver leaves the
-                // fully-qualified name on the node instead.
+                // toString() yields what the source wrote, such as "ServiceMap" for an
+                // imported attribute. The resolver leaves the fully-qualified name on
+                // the node.
                 if (self::resolvedName($attribute->name) !== ServiceMap::class) {
                     continue;
                 }

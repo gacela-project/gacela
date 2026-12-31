@@ -10,12 +10,8 @@ use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 
 /**
- * Warms Gacela's caches from Symfony's own `cache:warmup`.
- *
- * A Gacela deployment has two warmup steps otherwise, and the second one is
- * the one people forget. This is the same command `vendor/bin/gacela
- * cache:warm` runs, so "warmed" means the same thing either way -- including
- * writing nothing at all when the file cache is disabled.
+ * Warms Gacela's caches from Symfony's own `cache:warmup`, by running the
+ * `cache:warm` command. It writes nothing when the file cache is disabled.
  */
 final class GacelaCacheWarmer implements CacheWarmerInterface
 {

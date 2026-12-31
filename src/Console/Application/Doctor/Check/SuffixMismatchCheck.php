@@ -17,13 +17,9 @@ use function strlen;
 use function usort;
 
 /**
- * Reports a discovered class whose name ends in no suffix configured for its kind.
- *
- * The map it reads is every kind the project configured, not the four pillars:
- * a declared kind owns names too, and a facade called `ReportExporter` in a
- * project that declared an `Exporter` kind is not an unsuffixed facade -- it is
- * a facade whose name another kind already answers to. The two read the same in
- * a report unless the second says who took the name.
+ * Reports a discovered class whose name ends in no suffix configured for its
+ * kind, and says so when the name belongs to another kind, such as a facade
+ * called `ReportExporter` in a project with an `Exporter` kind.
  *
  * @psalm-import-type SuffixTypes from SuffixTypesBuilder
  *
@@ -63,10 +59,8 @@ final class SuffixMismatchCheck implements HealthCheck
         $errors = [];
         $warnings = [];
 
-        // Only the kinds a module carries a slot for. A declared kind is in the
-        // map and names the classes it owns, but module discovery has nowhere to
-        // put one, so there is no such class here to inspect -- and nothing to
-        // report about it either.
+        // Only the kinds a module has a slot for: discovery does not collect the
+        // classes of a declared kind.
         foreach ($this->modules as $module) {
             $this->inspect('Facade', $module->facadeClass(), $errors);
             $this->inspectOptional('Factory', $module->factoryClass(), $warnings);
@@ -127,11 +121,8 @@ final class SuffixMismatchCheck implements HealthCheck
     }
 
     /**
-     * Which other kind the name already belongs to, when one does.
-     *
-     * A name ending in no configured suffix at all is simply unsuffixed. A name
-     * ending in *another* kind's suffix does resolve -- as that kind -- which is
-     * the harder failure to see and the one worth naming.
+     * Which other kind the name belongs to, if any: the class then resolves as that
+     * kind.
      */
     private function claimedBy(string $className, string $kind): string
     {
@@ -167,9 +158,8 @@ final class SuffixMismatchCheck implements HealthCheck
     }
 
     /**
-     * The configured map, read on top of the four pillars rather than instead
-     * of them: `SuffixTypesBuilder` seeds the pillars and can only widen, so a
-     * map naming one kind still has to be read as naming the other four too.
+     * The configured map on top of the four pillars, which always apply, also when
+     * the map does not name them.
      *
      * @param SuffixTypes $suffixTypes
      *
@@ -187,9 +177,8 @@ final class SuffixMismatchCheck implements HealthCheck
     }
 
     /**
-     * Every (kind, suffix) pair, longest suffix first and ambiguous ones
-     * dropped -- the order the resolver matches a class name in, so the kind
-     * reported here is the kind that would really answer to the name.
+     * Every (kind, suffix) pair, longest suffix first and ambiguous ones dropped:
+     * the order the resolver matches a class name in.
      *
      * @param SuffixTypes $suffixTypes
      *

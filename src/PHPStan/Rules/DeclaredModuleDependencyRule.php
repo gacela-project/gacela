@@ -13,10 +13,8 @@ use Gacela\StaticAnalysis\Rules\DeclaredModuleDependencyAnalyser;
 final class DeclaredModuleDependencyRule extends InClassAnalyserRule
 {
     /**
-     * The rules file is read once, when PHPStan builds its container. An
-     * unreadable or malformed file throws there rather than being treated as
-     * "no rules": a boundary check that quietly turns itself off is the one
-     * failure this rule cannot have.
+     * The rules file is read once, when PHPStan builds its container. An unreadable or
+     * malformed file throws there, so the check never turns itself off.
      *
      * @param string       $rulesFile        path to the same JSON file `debug:graph --check --rules` reads
      * @param list<string> $sharedNamespaces namespaces exempt from the rules

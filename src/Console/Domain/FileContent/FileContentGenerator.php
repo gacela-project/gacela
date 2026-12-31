@@ -24,9 +24,8 @@ final class FileContentGenerator implements FileContentGeneratorInterface
     }
 
     /**
-     * Where {@see generate()} would write, without writing it or creating any
-     * directory on the way -- so a command can find out what it is about to
-     * replace while it is still able to refuse.
+     * Where {@see generate()} would write, without writing or creating a directory,
+     * so a command can still refuse to replace a file.
      */
     public function targetPath(CommandArguments $commandArguments, string $filename, bool $withShortName, string $subDirectory): string
     {

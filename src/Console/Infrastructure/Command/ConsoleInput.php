@@ -9,13 +9,9 @@ use Symfony\Component\Console\Input\InputInterface;
 use function is_string;
 
 /**
- * Reads console arguments and options as strings.
- *
- * Symfony types getArgument()/getOption() as `mixed` because an input
- * definition may declare array or boolean values. The Gacela commands only
- * declare scalar, optional arguments and options, so a non-string value means
- * "absent" and collapses to the empty string, keeping the call sites free of
- * unchecked `(string)` casts on `mixed`.
+ * Reads console arguments and options as strings. Symfony types them as `mixed`;
+ * the Gacela commands only declare scalar ones, so a non-string value means
+ * "absent" and becomes the empty string.
  */
 final class ConsoleInput
 {
@@ -30,14 +26,7 @@ final class ConsoleInput
     }
 
     /**
-     * The output format, honouring `--json` as a spelling of `--format=json`.
-     *
-     * Two conventions grew side by side: `--json` where a command has exactly
-     * two formats (`debug:module`, `debug:provides`) and `--format` where it
-     * has more (`debug:graph`, `profile:report`). Both are defensible, and a
-     * reader who learned one met "The --json option does not exist." on the
-     * other. `--json` now works everywhere; `--format` still chooses among the
-     * ones that offer a choice.
+     * The output format, with `--json` as a spelling of `--format=json`.
      */
     public static function format(InputInterface $input, string $default = 'text'): string
     {

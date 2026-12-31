@@ -43,14 +43,12 @@ use function ltrim;
 use function sprintf;
 
 /**
- * Base class for tests that bootstrap a Gacela application.
+ * Base class for tests that bootstrap a Gacela application. Each bootstrap
+ * starts from a clean in-memory state, and tearDown() drops all Gacela
+ * singletons.
  *
- * It removes the reset boilerplate every Gacela test needs: each
- * bootstrap starts from a clean in-memory state, and tearDown() drops all
- * Gacela singletons so state never leaks into the next test.
- *
- * Every bootstrap also records the framework lifecycle events, which
- * powers the container assertions:
+ * Every bootstrap also records the framework lifecycle events, which the
+ * container assertions read:
  *
  * ```php
  * final class CheckoutTest extends GacelaTestCase
@@ -102,8 +100,7 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * Bootstrap one module with its neighbours replaced -- the everyday test of
-     * a modular application.
+     * Bootstrap one module with its neighbours replaced.
      *
      * ```php
      * $this->bootstrapModule(__DIR__, InvoiceFacade::class, doubles: [
@@ -112,46 +109,25 @@ abstract class GacelaTestCase extends TestCase
      * ]);
      * ```
      *
-     * Two things happen. Module discovery is narrowed to the module the Facade
-     * names, so `doctor`, `list:modules` and the boundary assertions answer
-     * about that module rather than about the whole application -- the slice.
-     * And each double is applied through the primitive that fits it, so a
-     * caller does not have to know which of three seams a given dependency
-     * arrives on:
+     * Module discovery is narrowed to the module the Facade names. Each double is
+     * applied according to its key:
      *
      * - an `AbstractFactory`, `AbstractConfig` or `AbstractProvider` instance
-     *   replaces that pillar of the module its key's Facade names, exactly as
-     *   {@see ContainerFixture::swapModuleFactory()} does -- and with the same
-     *   guard, so a key that is not a Facade fails rather than registering a
-     *   double nothing reads;
-     * - anything else keyed by a **class or interface** answers wherever that
-     *   type is asked for: a pillar constructor argument, a `Container::get()`,
-     *   and -- for an object -- the resolver's global instances, which is the
-     *   path a neighbour Facade reached through `getProvidedDependency()` or
-     *   `#[ServiceMap]` travels;
-     * - anything keyed by a **container id** replaces that id wherever it is
-     *   registered.
+     *   replaces that pillar of the module its key's Facade names, like
+     *   {@see ContainerFixture::swapModuleFactory()};
+     * - a class or interface answers wherever that type is asked for: a pillar
+     *   constructor argument, `Container::get()`, `getProvidedDependency()` or
+     *   `#[ServiceMap]`;
+     * - a container id replaces that id wherever it is registered.
      *
-     * Both kinds also replace what the module's own Provider registers under
-     * the same key, also when it builds the service itself.
+     * The last two also replace what the module's own Provider registers under the
+     * same key.
      *
-     * A neighbour worth doubling has to leave its Facade non-`final`: a
-     * consumer that type-hints a `final` class cannot be handed a stand-in for
-     * it by anyone. Where that is not an option, replace the neighbour's
-     * Factory instead -- which is the pillar double above, and needs nothing
-     * from the class it replaces.
+     * A `final` neighbour Facade cannot be doubled for a consumer that type-hints
+     * it. Replace that neighbour's Factory instead.
      *
-     * **What this cannot check.** That the module actually depends on what is
-     * being doubled. From the framework side, reflection sees a module's
-     * `#[Provides]` ids and return types, its `#[ServiceMap]` accessors and its
-     * pillar constructors -- and that misses a plugin-stack interface named
-     * only as a call argument, an app-wide binding autowired into a nested
-     * constructor, and anything a Provider registers from inside a method body.
-     * On the reference application that is four of nine legitimate doubles, so
-     * a "this module does not depend on X" check would refuse real tests. What
-     * *is* checked is precise: an object registered under a class or interface
-     * it is not an instance of would reach a consumer that type-hints the real
-     * one, and that fails here instead of at the call site.
+     * An object that is not an instance of the class or interface it is registered
+     * under fails here. A double the module does not depend on is not detected.
      *
      * Bootstraps once, like {@see bootstrapGacela()}; `tearDown()` drops it.
      *
@@ -248,11 +224,7 @@ abstract class GacelaTestCase extends TestCase
 
     /**
      * Assert that an event of the given class was dispatched since the last
-     * bootstrap.
-     *
-     * Works for the events the application dispatches as readily as for the
-     * framework's own: `bootstrapGacela()` registers a generic listener, and a
-     * project event goes through the same dispatcher.
+     * bootstrap, whether the framework or the application dispatched it.
      *
      * ```php
      * $this->bootstrapGacela(__DIR__);
@@ -262,10 +234,8 @@ abstract class GacelaTestCase extends TestCase
      * $this->assertEventDispatched(InvoiceIssuedEvent::class);
      * ```
      *
-     * Matched by inheritance, the way `registerSpecificListener()` matches, so
-     * naming a parent class or an interface asserts about the whole family
-     * below it. To assert on a payload, read the events instead:
-     * {@see recordedGacelaEventsOf()} returns them typed and in dispatch order.
+     * A parent class or an interface matches every event below it. To assert on a
+     * payload use {@see recordedGacelaEventsOf()}.
      *
      * @param class-string<GacelaEventInterface> $eventClass
      */
@@ -325,11 +295,8 @@ abstract class GacelaTestCase extends TestCase
      * self::assertStringContainsString('INV-1', $message);
      * ```
      *
-     * Catches `PHPUnit\Exception`, PHPUnit's public exception interface: its
-     * `AssertionFailedError` is `@internal`, and a wider catch such as
-     * `RuntimeException` would also swallow the project's own exceptions. Those
-     * pass through, and so does a skip or an incomplete. An assertion that
-     * passes fails the test.
+     * Only `PHPUnit\Exception` is caught, so the project's own exceptions, a skip
+     * and an incomplete pass through. An assertion that passes fails the test.
      *
      * @param Closure():mixed $assertion
      */
@@ -349,11 +316,8 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * The directory the module under test lives in -- the slice.
-     *
-     * Derived from the Facade the same way the pillar swaps derive a module, so
-     * naming anything else fails with the message that already explains why the
-     * Facade is the name a module answers to.
+     * The directory the module under test lives in. Fails when the class is not a
+     * Facade.
      *
      * @param class-string $facadeClass
      */
@@ -365,25 +329,17 @@ abstract class GacelaTestCase extends TestCase
 
         $file = (new ReflectionClass($facadeClass))->getFileName();
 
-        // A Facade is a userland class and always has a file; reflection cannot
-        // say so, and narrowing to a path derived from `false` would point
-        // discovery at the working directory. Not narrowing at all is the
-        // honest fallback.
+        // Reflection types the file as possibly `false`. The application root is
+        // the safe fallback: a path built from `false` would be the working
+        // directory.
         return is_string($file) ? dirname($file) : $appRootDir;
     }
 
     /**
-     * Point module discovery at the module under test, and nowhere else.
+     * Point module discovery at the module under test only.
      *
-     * After the bootstrap rather than inside it, because `gacela.php` merges
-     * *onto* the closure: an application that declares its own module paths --
-     * which is the only kind that has more than one module to narrow away --
-     * would overwrite a narrowing written in the closure, and the slice would
-     * silently be the whole application.
-     *
-     * The setter stays off `SetupGacelaInterface` on purpose: that interface is
-     * the read side, and every setter lives on the final `SetupGacela` that
-     * bootstrap builds. One test helper is no reason to add the first mutator.
+     * Done after the bootstrap, because `gacela.php` merges onto the closure and
+     * its own module paths would overwrite a narrowing written there.
      */
     private function narrowModulePathsTo(string $moduleDir): void
     {
@@ -395,18 +351,12 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * The one thing about a double that can be checked without guessing.
-     *
-     * A double registered under a class or an interface is handed to whoever
-     * asked for that type. One that is not an instance of it gets all the way
-     * to the call site before failing, with a TypeError naming neither the test
-     * nor the id.
+     * Without this check, a double that is not an instance of its key fails at the
+     * call site, with a TypeError that names neither the test nor the id.
      */
     private function assertDoubleIsUsableAs(string $id, mixed $double): void
     {
-        // A pillar double is checked where it is applied: the swap derives the
-        // module from the Facade and refuses anything else, with this same
-        // exception, so a second check here would only move the throw earlier.
+        // The swap already refuses a pillar double whose key is not a Facade.
         if (self::isPillarDouble($double) || $double instanceof Closure) {
             return;
         }
@@ -425,13 +375,8 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * The three pillar swaps, behind the one guard they share.
-     *
-     * A pillar double is registered under the key its module's own class would
-     * have taken, and the resolver derives that key from the Facade. Anything
-     * else names no module, so the double would be registered where nothing
-     * ever reads it -- which is what the guard refuses, and what narrows the
-     * key to the type the swaps are declared for.
+     * The resolver derives a pillar's key from the module's Facade. Under any other
+     * key the double would never be read, so it is refused.
      *
      * @param AbstractConfig|AbstractFactory|AbstractProvider $double
      */
@@ -461,30 +406,17 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * Everything a double needs from the configuration, which is everything
-     * except the pillar swaps and the resolved-class overrides: both of those
-     * are dropped by the reset that a bootstrap begins with.
+     * Register everything a double needs from the configuration. The pillar swaps
+     * and the resolved-class overrides come later, because a bootstrap resets them.
      *
-     * Which registration depends on what the key is, because the two answers an
-     * application gives are reached differently and the registrations do not
-     * compose -- a lazy service registered here satisfies a pending extension
-     * at application level, and the module's Provider then overwrites the
-     * result, so asking for both gets neither.
+     * A class or interface gets a binding, which the class resolver reads for a
+     * pillar's constructor, and a lazy service, which `Container::get()` consults
+     * first and which wins over a binding in `gacela.php`.
      *
-     * A **class or interface** is answered by a binding and a lazy service.
-     * The binding is what the class resolver reads when it builds a pillar's
-     * constructor arguments -- it consults bindings and nothing else. The lazy
-     * service is what `Container::get()` consults first, and it is the only one
-     * of the two that survives `gacela.php`: the application file merges *onto*
-     * the bootstrap closure, so a binding written here loses to one the file
-     * declares for the same class.
-     *
-     * A **container id** is answered by an extension, which replaces the service
-     * wherever `gacela.php` registers it. An id nothing registers anywhere is
-     * left alone: there is nothing for the double to stand in for.
-     *
-     * What a module's Provider registers comes after all of this, and is
-     * replaced in {@see replaceInProviders()}.
+     * A container id gets an extension, which replaces the service wherever
+     * `gacela.php` registers it. Do not combine the two: the module's Provider
+     * would overwrite the result. What a Provider registers is replaced in
+     * {@see replaceInProviders()}.
      *
      * @param Closure(mixed, Container): mixed $extension
      */
@@ -519,12 +451,12 @@ abstract class GacelaTestCase extends TestCase
 
     /**
      * The double as the replacement of what a Provider registers, and as the
-     * extension of what `gacela.php` registers. A module reads an id through
-     * both, and the second leaves what the first has just built, so a closure is
-     * called once for each service.
+     * extension of what `gacela.php` registers. A module reads an id through both,
+     * and the second keeps what the first has just built, so a closure is called
+     * once for each service.
      *
-     * A container keeps the service it has when it is given null, so a double
-     * that turns out to be null would be ignored without a word.
+     * A container ignores a null extension, so a double that turns out to be null
+     * has to be reported.
      *
      * @return array{Closure(Container): mixed, Closure(mixed, Container): mixed}
      */
@@ -553,15 +485,11 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * The double as something the container can call for a value.
+     * The double as something the container can call for a value. A class-string is
+     * resolved, as in `addBinding()`; any other value is the service itself.
      *
-     * A class-string is a recipe rather than a value, so it is resolved the way
-     * the same string in `addBinding()` would be -- handing the string itself
-     * back as the service is never what a caller meant. Any other value is the
-     * service: a Provider can provide a string, a number or a list.
-     *
-     * PHP finds a class in any letter case. Only the exact name counts here, so
-     * the driver name `'pdo'` stays a string.
+     * Only the exact class name counts: PHP finds a class in any letter case, and
+     * the driver name `'pdo'` must stay a string.
      */
     private static function doubleFactory(mixed $double): Closure
     {
@@ -580,14 +508,8 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * The doubles that only exist once Gacela has been bootstrapped: a bootstrap
-     * resets the resolver's global instances, so an override registered before
-     * one is an override that never happened.
-     *
-     * Nothing is re-reset afterwards. The bootstrap this runs behind has just
-     * cleared the Facade and Factory memos, and the pillar swaps clear them
-     * again themselves -- a third clear here would be a call no test could tell
-     * from its absence.
+     * Apply the doubles that must be registered after the bootstrap, because it
+     * resets the resolver's global instances.
      *
      * @param array<string, mixed> $doubles
      */
@@ -600,14 +522,9 @@ abstract class GacelaTestCase extends TestCase
                 /** @var AbstractConfig|AbstractFactory|AbstractProvider $double */
                 $this->swapModulePillarDouble($id, $double);
             } elseif (is_object($double) && !$double instanceof Closure) {
-                // The path a neighbour Facade travels: the Locator consults the
-                // resolver's global instances before the container, which is how
-                // `getProvidedDependency()` and `#[ServiceMap]` both reach one.
-                //
-                // Registered whatever the key is. A key that names no class
-                // takes a slot nothing ever looks up -- the Locator is only ever
-                // asked for a class -- so testing for one would be a branch with
-                // the same outcome on both sides.
+                // The Locator consults the resolver's global instances before the
+                // container, for `getProvidedDependency()` and `#[ServiceMap]` alike.
+                // A key that names no class is never looked up, so it does no harm.
                 Gacela::overrideExistingResolvedClass($id, $double);
             }
         }
@@ -616,16 +533,9 @@ abstract class GacelaTestCase extends TestCase
     /**
      * Answer a class or interface double where a pillar constructor asks for it.
      *
-     * The application-level registrations are not enough: `gacela.php` merges
-     * onto the bootstrap closure, so whatever it binds or registers lazily for
-     * the same type wins there. A contextual binding is read before either, and
-     * scoping it to the pillars of the module under test leaves every other
-     * class that asks for the type with what the application declares.
-     *
-     * Written on the container the pillars are built from, after the bootstrap
-     * that would otherwise discard it. A pillar the module does not have is
-     * skipped: the resolver finds no class for it, and there is no constructor
-     * to fill.
+     * A contextual binding is read before whatever `gacela.php` registers for the
+     * type, and leaves every class outside this module's pillars alone. Written
+     * after the bootstrap, which would discard it.
      *
      * @param class-string         $facadeClass
      * @param array<string, mixed> $doubles
@@ -667,19 +577,9 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * That there is a recording to read at all.
-     *
-     * These assertions answer from events, and only {@see bootstrapGacela()}
-     * registers the listener that collects them. A test that called
-     * `Gacela::bootstrap()` directly -- which is what migrating an existing
-     * test to this base class leaves behind -- records nothing, and every
-     * assertion below then fails with "was not resolved" about a service that
-     * resolved perfectly well while nothing was watching.
-     *
-     * Checked first so the failure names the cause rather than the symptom.
-     * A bootstrap through `bootstrapGacela()` records its own start and finish,
-     * so an empty recording means that the listener was never registered, or
-     * that the application turned listeners off.
+     * Fail with the cause when nothing was recorded. Only {@see bootstrapGacela()}
+     * registers the listener, so after a direct `Gacela::bootstrap()` every
+     * assertion would say "was not resolved" about services that were.
      */
     private function assertGacelaEventsAreBeingRecorded(): void
     {
@@ -709,13 +609,8 @@ abstract class GacelaTestCase extends TestCase
     }
 
     /**
-     * The distinct event classes recorded, in dispatch order.
-     *
-     * Named in the failure message because the useful answer to "my event was
-     * not dispatched" is usually another event that was -- a listener wired to
-     * the wrong class, or a flow that stopped earlier than the test assumed.
-     * Distinct, because the resolver events alone would otherwise fill the
-     * message hundreds of lines deep.
+     * The distinct event classes recorded, in dispatch order, for the failure
+     * message.
      */
     private function dispatchedClassList(): string
     {

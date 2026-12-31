@@ -9,12 +9,10 @@ use Attribute;
 /**
  * Marks a provider method as a container service factory.
  *
- * The annotated method's return value is registered under `$id` in the
- * Container; the method is wrapped in a lazy closure, so it is only invoked
- * when the service is resolved. If the method signature declares a
- * `Container` or either `ContainerInterface` parameter, the Container is passed through on resolve.
+ * The return value is registered under `$id`, and the method only runs when the
+ * service is resolved. A `Container` or `ContainerInterface` parameter receives
+ * the container.
  *
- * Example:
  * ```php
  * use Gacela\Framework\AbstractProvider;
  * use Gacela\Framework\Attribute\Provides;

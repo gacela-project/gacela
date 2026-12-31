@@ -61,9 +61,7 @@ final class PropertyMerger
     }
 
     /**
-     * Accumulated, and deduplicated: two sources refusing the same package are
-     * agreeing, not refusing it twice, and the list is read back by `doctor`
-     * and by `debug:container` where a repeated name reads as a mistake.
+     * Accumulated and deduplicated: `doctor` and `debug:container` print the list.
      *
      * @param list<string> $list
      */
@@ -116,14 +114,9 @@ final class PropertyMerger
     }
 
     /**
-     * Union per property, unlike the config schema above.
-     *
-     * A config key has one owner, so later-wins is right for it. A shape does
-     * not: the module that declared it first reads the same generated class, so
-     * a later declarer redefining a property would break code that already
-     * compiles against it. Adding a property is safe and is the point -- a
-     * project extends a packaged shape without owning its file. Redefining one
-     * is refused where it is declared.
+     * Union per property, unlike the config schema above. A later declarer may add
+     * a property, but not redefine one, because the module that declared it first
+     * reads the same generated class.
      *
      * @param DtoSchemaMap $schema
      */
@@ -222,9 +215,8 @@ final class PropertyMerger
     }
 
     /**
-     * A stack is a collection too, and an ordered one: the later setup appends
-     * to what the earlier declared, seed first. A class declared twice appears
-     * once, so a config source re-stating the seed does not run it twice.
+     * The later setup appends to what the earlier one declared. A class declared
+     * twice appears once.
      *
      * @param PluginStacksMap $list
      */
@@ -233,9 +225,8 @@ final class PropertyMerger
         $merged = $this->setup->getPluginStacks();
 
         foreach ($list as $contract => $plugins) {
-            // Appended one at a time rather than merged-then-deduplicated: the
-            // result stays a list without a reindex step, and a class both
-            // sources declared keeps the position the first one gave it.
+            // Appended one at a time, so a class both sources declared keeps its
+            // first position and the result stays a list.
             $current = $merged[$contract] ?? [];
 
             foreach ($plugins as $plugin) {
@@ -251,9 +242,8 @@ final class PropertyMerger
     }
 
     /**
-     * A tag is a collection, so the later setup adds to it rather than replacing
-     * it -- and an id both setups declared appears once, matching what the
-     * container's own tag registry does.
+     * The later setup adds to a tag rather than replacing it. An id both setups
+     * declared appears once.
      *
      * @param TagsMap $list
      */
@@ -286,9 +276,8 @@ final class PropertyMerger
     }
 
     /**
-     * Sources are an ordered layer stack, not a keyed map, so the later setup's
-     * sources go on top: they are the overrides, and the container applies the
-     * last one to register.
+     * The later setup's sources go last, because the container lets the last one
+     * win.
      *
      * @param DefinitionSources $list
      */
@@ -307,8 +296,8 @@ final class PropertyMerger
     }
 
     /**
-     * Appended, so the base setup's listeners keep running and keep running
-     * first -- the order they are registered in is the order they fire in.
+     * Appended, because listeners run in the order they are registered and the base
+     * setup's go first.
      *
      * @param list<callable> $list
      */

@@ -15,17 +15,11 @@ use function count;
 use function sprintf;
 
 /**
- * Reports `#[Cacheable]` methods running on the in-memory default storage.
+ * Reports `#[Cacheable]` methods running on the in-memory default storage. Under
+ * PHP-FPM that lasts one request, so the attribute saves nothing.
  *
- * The default backend lives and dies with the process. Under PHP-FPM that is
- * one request, so a method annotated for an hour's TTL is recomputed every
- * time and the attribute buys nothing -- silently, because a cache that misses
- * is indistinguishable from one that was never asked to hold anything.
- *
- * A warning rather than an error, because the default is right for anything
- * that is not per-request: a CLI batch, a queue worker, a long-running server
- * where the process outlives the work. `--strict` is how a project that
- * deploys under FPM opts into failing on it.
+ * A warning, because the default is right for a CLI batch, a queue worker or a
+ * long-running server. `--strict` turns it into a failure.
  */
 final class CacheableStorageCheck implements HealthCheck
 {
@@ -92,9 +86,6 @@ final class CacheableStorageCheck implements HealthCheck
      */
     private function cacheableMethodsOf(string $className): array
     {
-        // No guard around this: the pillars arrive as `class-string`, so the
-        // reflection cannot fail, and a catch here would be a branch no input
-        // can reach.
         $reflection = new ReflectionClass($className);
         $methods = [];
 

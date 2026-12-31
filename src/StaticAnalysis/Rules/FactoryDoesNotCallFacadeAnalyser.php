@@ -21,11 +21,9 @@ use PhpParser\NodeFinder;
 use function sprintf;
 
 /**
- * A Factory wires its own module up; it does not reach for a Facade to do it.
- *
- * Both halves are reported separately because they are different mistakes with
- * different corrections: instantiating a Facade bypasses the Provider, calling
- * `$this->getFacade()` bypasses the Factory itself.
+ * A Factory builds its own module and does not use a Facade for that. Instantiating a
+ * Facade bypasses the Provider, and calling `$this->getFacade()` bypasses the Factory
+ * itself, so the two are reported separately.
  */
 final class FactoryDoesNotCallFacadeAnalyser implements ClassAnalyserInterface
 {

@@ -50,13 +50,11 @@ use const PREG_OFFSET_CAPTURE;
 /**
  * Small, typed, file-backed cache primitive.
  *
- * Fixed behaviour (intentionally NOT pluggable in v1):
  *   - Serialization: {@see var_export}. Entries must be `var_export`-safe.
  *   - Atomic write: stage to a sibling `.tmp`, then {@see rename}.
  *   - Key hashing: {@see sha1}.
  *   - Eviction: none. Entries live until TTL expiry or explicit {@see clear}.
  *   - Concurrency: per-file atomic rename + an index-file `flock` for batch commits.
- *   - Opcode cache: {@see opcache_invalidate} invoked on write when available.
  *   - Degradation: an unusable directory disables persistence; entries then
  *     live only in memory (see {@see isPersistent}).
  *
@@ -112,10 +110,8 @@ final class FileCache
 
     /**
      * Same TTL contract as {@see CacheStorageInterface::set()}: a positive
-     * lifetime expires that many seconds from now, 0 stores without expiry
-     * (which is also this cache's default), and a negative one is already
-     * expired when written -- the tests use that to exercise eviction without
-     * sleeping.
+     * lifetime expires that many seconds from now, 0 stores without expiry (the
+     * default), and a negative one is already expired when written.
      *
      * @param T $value
      */
@@ -184,9 +180,7 @@ final class FileCache
 
         $indexPath = CacheFilePath::inDirectory($this->directory, self::INDEX_FILENAME);
 
-        // Nowhere to write: the entries are already in memory, which is the
-        // whole of what a cache with no directory holds. There is no index to
-        // lock and nothing for the fallback below to write.
+        // Nowhere to write: the entries are already in memory.
         if ($indexPath === null) {
             return;
         }
@@ -242,10 +236,9 @@ final class FileCache
     }
 
     /**
-     * The array a cache file returns, or null when the file is missing, does
-     * not parse, or returns anything else: a miss, so the next write replaces
-     * it. A shared cache directory gets truncated and emptied by full disks and
-     * by other processes, and one bad file must not fail every bootstrap.
+     * The array a cache file returns, or null when the file is missing, does not
+     * parse, or returns anything else. Null is a miss, so the next write replaces a
+     * broken file instead of every bootstrap failing on it.
      *
      * @return array<array-key, mixed>|null
      */
@@ -316,9 +309,8 @@ final class FileCache
     }
 
     /**
-     * Atomically write a PHP-returning file, staging to a sibling `.tmp` then
-     * renaming. Returns false instead of throwing or warning when the directory
-     * is unusable or the write fails, so callers can degrade gracefully.
+     * Atomically write a PHP-returning file. Returns false instead of throwing or
+     * warning when the directory is unusable or the write fails.
      *
      * @param mixed $value any `var_export`-safe payload
      */
@@ -328,11 +320,8 @@ final class FileCache
     }
 
     /**
-     * Atomically write pre-rendered file contents, staging to a sibling `.tmp`
-     * then renaming. Shares the writability short-circuit and false-on-failure
-     * guarantees of {@see writeAtomically}, without wrapping/serializing the
-     * payload, so callers can persist raw content (compiled PHP source, reports,
-     * text artifacts) through the same primitive.
+     * Like {@see writeAtomically}, for contents that are already rendered (compiled
+     * PHP source, reports, text artifacts).
      */
     public static function writeContentsAtomically(string $file, string $content): bool
     {
@@ -375,10 +364,8 @@ final class FileCache
     }
 
     /**
-     * Remove a cache file the same way this class writes one: tolerate an
-     * already-absent file (read-only dir, race) and invalidate any compiled
-     * opcode so a stale bytecode copy is not served after the file is gone.
-     * Shared by every Gacela cache-clear path so they stay consistent.
+     * Remove a cache file, tolerating one that is already absent, and invalidate
+     * its compiled opcode so a stale copy is not served.
      */
     public static function delete(string $file): bool
     {
@@ -510,8 +497,8 @@ final class FileCache
     {
         $path = $this->entryPath((string) $key);
 
-        // A cache with nowhere to write keeps its entries in memory, as the
-        // class documents. Writing anyway put them at the filesystem root.
+        // A cache with nowhere to write keeps its entries in memory. Writing
+        // anyway would put them at the filesystem root.
         if ($path === null) {
             return;
         }
@@ -577,16 +564,11 @@ final class FileCache
     }
 
     /**
-     * Defensive normalization of the cache directory input:
+     * Normalize the cache directory: trim it, use `DIRECTORY_SEPARATOR` and collapse
+     * repeated separators, keeping a leading `\\` UNC prefix on Windows.
      *
-     *   - trim surrounding whitespace
-     *   - if a Windows-style absolute path (e.g. `C:\...`) is embedded mid-string,
-     *     keep only the substring from the last such occurrence. This protects against
-     *     callers that accidentally concatenate `getcwd()` with an already-absolute
-     *     path such as `sys_get_temp_dir()` on Windows
-     *   - fold both `/` and `\` to `DIRECTORY_SEPARATOR`, preserving a leading
-     *     `\\` UNC prefix on Windows
-     *   - collapse runs of the separator and trim trailing separators
+     * A Windows absolute path (e.g. `C:\...`) in the middle of the string wins over
+     * what precedes it, for callers that prepend `getcwd()` to an absolute path.
      */
 
     private function normalizeDirectory(string $dir): string

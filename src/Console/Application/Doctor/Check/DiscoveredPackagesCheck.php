@@ -19,17 +19,11 @@ use function is_file;
 use function sprintf;
 
 /**
- * Reports a package whose declared Gacela config cannot do what it says.
+ * Reports a package whose declared Gacela config cannot be used. Discovery skips
+ * it, because `composer require` must never stop an application from booting.
  *
- * Discovery is deliberately forgiving -- a broken declaration is skipped rather
- * than fatal, because `composer require` must never be able to stop an
- * application from booting. That forgiveness is only safe if something says so
- * out loud afterwards, and this is that something: without it a package author
- * ships a typo and every consumer sees a package that silently does nothing.
- *
- * It also reports the two ways an opt-out can be wrong, which are both invisible
- * otherwise: one written where it arrives too late to have refused anything, and
- * one naming a package that is not installed.
+ * Also reports an opt-out written where it is read too late, and one that names a
+ * package that is not installed.
  */
 final class DiscoveredPackagesCheck implements HealthCheck
 {
@@ -94,11 +88,8 @@ final class DiscoveredPackagesCheck implements HealthCheck
             }
         }
 
-        // Discovery deliberately never opened these, so nothing recorded a
-        // verdict on them. Whether the file is *there* is still answerable
-        // without running it, and it is the mistake worth catching: a package
-        // refused today was installed for its config, and a missing one would
-        // otherwise wait to surprise whoever removes the opt-out.
+        // Discovery never opened these, so only whether the file exists is
+        // checked. A missing one would surprise whoever removes the opt-out.
         foreach ($this->unopenedDeclarations() as $declaration) {
             if (!is_file($declaration->configFile)) {
                 $findings[] = sprintf(
@@ -151,8 +142,8 @@ final class DiscoveredPackagesCheck implements HealthCheck
     private function uselessOptOuts(): array
     {
         $findings = [];
-        // Keyed rather than searched: two `in_array()` negations on one name in
-        // a row read to Psalm as the same question asked twice.
+        // Keyed, because Psalm reports two `in_array()` negations on one name as
+        // redundant.
         $declared = array_fill_keys($this->report->declaredNames(), true);
         $discovered = array_fill_keys($this->report->discoveredNames(), true);
 

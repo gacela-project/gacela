@@ -16,18 +16,8 @@ use function count;
 
 /**
  * Types `getProvidedDependency(Foo::class)` as `Foo`, the way
- * {@see \Gacela\PHPStan\Reflection\GetProvidedDependencyReturnTypeExtension}
- * does for PHPStan.
- *
- * The signature returns `mixed` because the key is a plain string, so every call
- * site restores the type by hand with a `@var` the analyser has to take on faith
- * -- and which keeps claiming the old type after the Provider changes. When the
- * key *is* a class-string, the type was never unknown; it was thrown away at the
- * boundary.
- *
- * A string key (`'some.service'`) still returns `mixed`. Nothing in the type
- * system says what it resolves to, and a guess would be worse than `mixed`:
- * `mixed` is honestly unknown, a guess is confidently wrong and trusted.
+ * {@see \Gacela\PHPStan\Reflection\GetProvidedDependencyReturnTypeExtension} does
+ * for PHPStan. A string key (`'some.service'`) still returns `mixed`.
  */
 final class ProvidedDependencyReturnType implements MethodReturnTypeProviderInterface
 {
@@ -61,12 +51,9 @@ final class ProvidedDependencyReturnType implements MethodReturnTypeProviderInte
     }
 
     /**
-     * Read through the inferred type, not the AST, so a class-string held in a
-     * variable resolves the same as one written at the call site.
-     *
-     * A union is scanned rather than sampled: the PHPStan extension walks every
-     * constant string it is given and stops at the first that names something,
-     * so a `Foo::class|'some.service'` has to answer `Foo` here too.
+     * Read through the inferred type, so a class-string held in a variable resolves
+     * too. A union answers with the first string that names a class, as in the PHPStan
+     * extension.
      */
     private static function resolvableClassName(MethodReturnTypeProviderEvent $event, Arg $arg): ?string
     {
@@ -76,10 +63,8 @@ final class ProvidedDependencyReturnType implements MethodReturnTypeProviderInte
         }
 
         foreach ($type->getLiteralStrings() as $literal) {
-            // Resolved through the autoloader rather than Psalm's own codebase
-            // so that this and the PHPStan extension answer identically for the
-            // same key -- two analysers disagreeing about what a Provider
-            // supplies would be worse than either being conservative.
+            // Through the autoloader and not Psalm's codebase, so that this and the
+            // PHPStan extension answer the same.
             if (LoadedClass::exists($literal->value)) {
                 return $literal->value;
             }

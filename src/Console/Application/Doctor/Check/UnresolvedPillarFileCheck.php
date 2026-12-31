@@ -25,27 +25,15 @@ use function sprintf;
 use function trim;
 
 /**
- * Reports a pillar file that is on disk and resolved to nothing.
+ * Reports a pillar file that is on disk and resolved to nothing, which
+ * `list:modules` and `debug:module` show as a missing pillar.
  *
- * A module whose `BlogFactory.php` did not resolve is still a module: the Facade
- * resolves, discovery keeps it, and the Factory simply comes back `null`. So
- * `list:modules` prints a blank cell, `debug:module` says `(not found)`, and
- * the reader is told they have no Factory while looking at the file they
- * wrote.
+ * There are two causes: a namespace that does not match the psr-4 prefix, or a
+ * constructor that throws, for example for an unbound interface. What was thrown
+ * is named on the line.
  *
- * Two different things end there, and this check used to name only one of them.
- * A namespace disagreeing with the psr-4 prefix is the first; the second is the
- * pillar's own constructor, where an unbound interface throws
- * `DependencyNotFoundException` from a class that loads perfectly. Reporting
- * both as "nothing can load it -- check the `namespace` declaration" sent
- * readers of the second to the one place already known to be fine (#884, #890),
- * so what was thrown is named on the line and the namespace advice waits until
- * the class really is not there.
- *
- * Nothing else reports it. `FilenameMismatchCheck` scans the same directory
- * but compares the declared class name against the filename, and those agree
- * in both cases. The undiscovered-facades check answers the same question one
- * level up, for the Facade that would have made the whole module vanish.
+ * `FilenameMismatchCheck` does not see either, because the class name matches
+ * the filename.
  *
  * @psalm-import-type SuffixTypes from SuffixTypesBuilder
  */
@@ -97,10 +85,8 @@ final class UnresolvedPillarFileCheck implements HealthCheck
     }
 
     /**
-     * One remediation is printed for the whole finding, so it has to be the one
-     * still worth following. Naming the failure is right only when every line
-     * has one *and* every class loads; anything else leaves a file that really
-     * might not be loadable, and for that the namespace tip is what helps.
+     * One remediation is printed for the whole finding. The namespace tip is only
+     * left out when every line has a reason and every class loads.
      */
     private function remediationFor(bool $everyOneExplained): string
     {
@@ -125,9 +111,8 @@ final class UnresolvedPillarFileCheck implements HealthCheck
 
         $unresolved = [];
 
-        // The Facade is not asked about: a module whose Facade did not resolve
-        // is not in this list at all, and the undiscovered-facades check is
-        // what answers for it.
+        // Not the Facade: without one there is no module, and
+        // UndiscoveredFacadeCheck reports that.
         $pillars = [
             ResolvableTypes::FACTORY => $module->factoryClass(),
             ResolvableTypes::CONFIG => $module->configClass(),
@@ -164,9 +149,8 @@ final class UnresolvedPillarFileCheck implements HealthCheck
     }
 
     /**
-     * The thrown class and message, folded onto one line: a detail is one line
-     * of the report, and `DependencyNotFoundException` spans five and ends in a
-     * URL. The words are what the reader needs, not the newlines between them.
+     * The thrown class and message on one line, because
+     * `DependencyNotFoundException` spans five.
      */
     private function reasonFor(?PillarResolutionFailure $failure): string
     {
@@ -178,9 +162,8 @@ final class UnresolvedPillarFileCheck implements HealthCheck
     }
 
     /**
-     * Whether the class the file should declare is there, which is the only
-     * thing that separates a namespace that disagrees with its directory from a
-     * class that loads perfectly and then fails to build.
+     * Whether the class the file should declare can be loaded, which tells a wrong
+     * namespace from a class that loads and then fails to build.
      */
     private function classLoads(AppModule $module, string $file): bool
     {
@@ -189,10 +172,8 @@ final class UnresolvedPillarFileCheck implements HealthCheck
         try {
             return class_exists($className);
         } catch (Throwable) {
-            // Asking is asking PHP to load it, and a file it could not compile
-            // the first time throws again here. The reason is already on the
-            // detail line; all this decides is which remediation to print, and
-            // for a file PHP cannot load the namespace tip is the right one.
+            // PHP throws again for a file it cannot compile. The reason is already
+            // on the detail line, and the namespace tip is the right one here.
             return false;
         }
     }
@@ -212,9 +193,6 @@ final class UnresolvedPillarFileCheck implements HealthCheck
             $files[] = $directory . DIRECTORY_SEPARATOR . $suffix . '.php';
         }
 
-        // No dedup here: the suffixes arrive unique, so two entries can only
-        // differ. Deduping in both places made each one invisible -- removing
-        // either alone changed nothing, because the other still covered it.
         return $files;
     }
 
@@ -223,9 +201,7 @@ final class UnresolvedPillarFileCheck implements HealthCheck
      */
     private function suffixesOf(string $kind): array
     {
-        // Indexed rather than defaulted: only the three built-in pillar kinds
-        // reach here, and a fallback for a kind that cannot arrive is a branch
-        // no test can reach.
+        // Only the three built-in pillar kinds reach here.
         $suffixes = ResolvableTypes::BUILT_IN[$kind];
 
         foreach ($this->suffixTypes[$kind] ?? [] as $suffix) {

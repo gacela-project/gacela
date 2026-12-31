@@ -11,22 +11,11 @@ use function count;
 use function sprintf;
 
 /**
- * Reports an `appModulePaths` entry that is not a directory.
+ * Reports an `appModulePaths` entry that is not a directory. Discovery skips it,
+ * so every module check passes without having seen that part of the project.
  *
- * Discovery skips one, and every module-scoped check works from the modules
- * discovery returned -- so a single mistyped entry narrows all of them at once
- * and the run still ends in a screen of ticks. That is the shape of failure
- * this command exists to catch: nothing is broken, everything passes, and the
- * part of the project nobody looked at is the part that was wrong.
- *
- * Gacela already `trigger_error`s about these while building the iterator, on
- * a stream a command's own output may not share and which a reader scanning a
- * report has no reason to be watching. The report says it where the reader is.
- *
- * A warning rather than an error, matching {@see UndiscoveredFacadeCheck}: a
- * project may point at a directory some environment generates, and a naming
- * coincidence should not fail a build on its own. `--strict` is how a project
- * that knows its paths are fixed opts into failing.
+ * A warning, because an environment may generate the directory. `--strict` turns
+ * it into a failure.
  */
 final class ModulePathCheck implements HealthCheck
 {

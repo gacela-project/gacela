@@ -35,10 +35,8 @@ final class ConfigLoader
     }
 
     /**
-     * Layer by layer across every config item, as the precedence is documented:
-     * all base files, then each environment and dimension layer, then the
-     * local files. Item by item, a second `addAppConfig()` base file overrode
-     * the first one's environment and local files.
+     * Merge layer by layer across every config item, not item by item: all base
+     * files, then each environment and dimension layer, then the local files.
      *
      * @return array<string,mixed>
      */
@@ -73,14 +71,8 @@ final class ConfigLoader
     }
 
     /**
-     * Every file `loadAll()` would read, in the order it reads them.
-     *
-     * Exposed so `doctor` can compare the merged-config cache against its
-     * sources without re-deriving the patterns — a second copy of this logic
-     * would drift, and the check would then be answering about different files
-     * than the ones actually loaded. Both go through {@see filesOf()}, so the
-     * environment layers the base pattern matched are excluded from this list
-     * exactly when they are excluded from the merge.
+     * Every file `loadAll()` would read, in the order it reads them, so `doctor`
+     * can compare the merged-config cache against its sources.
      *
      * @return list<string>
      */
@@ -111,9 +103,7 @@ final class ConfigLoader
      * subdirectory counts), and the local override's directory (so creating it
      * later counts).
      *
-     * The environment and dimension layers are not listed apart: they only
-     * change the file name, so the base pattern's directories already cover
-     * them. Duplicates are harmless, since stamps are keyed by path.
+     * Duplicates are harmless, since stamps are keyed by path.
      *
      * @return list<string>
      */
@@ -139,11 +129,9 @@ final class ConfigLoader
         foreach ($this->gacelaConfigFile->getConfigCacheWatchPaths() as $watched) {
             $pattern = $this->watchPattern($watched);
 
-            // A plain path is its own stamp, empty while it is missing, so
-            // creating it counts. A glob adds the files it matches and the
-            // directory they are in, so a file that matches later counts too.
-            // Not the directory of a plain path: that is often the root, which
-            // anything writing a cache or a dotfile there would change.
+            // A missing plain path has an empty stamp, so creating it counts. Its
+            // directory is not watched: that is often the root, where any cache or
+            // dotfile written would count as a change. A glob's directory is.
             $escapedRoot = !$this->isAbsolute($watched);
             if (!$this->hasPattern($pattern, $escapedRoot)) {
                 $paths[] = $escapedRoot ? GlobLiteral::unescape($pattern) : $pattern;
@@ -161,9 +149,9 @@ final class ConfigLoader
     }
 
     /**
-     * The declared config paths and watched paths: a change to what is
-     * declared is a change to the merged config even when every file is
-     * untouched. Static so a cache hit can ask it without building a loader.
+     * The declared config paths and watched paths: changing them changes the merged
+     * config even when every file is untouched. Static so a cache hit can ask it
+     * without building a loader.
      */
     public static function declarationSignatureOf(GacelaConfigFileInterface $gacelaConfigFile): string
     {
@@ -178,12 +166,8 @@ final class ConfigLoader
 
     /**
      * The files the base patterns matched and the base layer does not read.
-     *
-     * `doctor` reports these, and it has to: the rule is about filenames rather
-     * than about intent, so a project whose `config/app-extra.php` is not an
-     * environment file at all would otherwise have it silently stop loading.
-     * Naming every exclusion is what makes the trade a reported non-load instead
-     * of a second silent one.
+     * `doctor` reports them, because the rule only looks at filenames and may
+     * exclude a file that is not meant for an environment.
      *
      * @see EnvironmentLayer for the rule and why the declared alphabet cannot answer it
      *
@@ -205,10 +189,6 @@ final class ConfigLoader
     /**
      * The distinct base patterns this project declared.
      *
-     * Distinct rather than one per config item: the same path declared twice is
-     * one claim about where configuration lives, and counting it twice would
-     * report "1 of 2 paths load nothing" for a project that wrote exactly one.
-     *
      * @return list<string>
      */
     public function declaredPatterns(): array
@@ -227,20 +207,10 @@ final class ConfigLoader
     }
 
     /**
-     * The declared config paths that matched no file at all.
+     * The declared config paths that matched no file at all, such as a typo.
      *
-     * Only the base pattern of each item, never the environment-and-dimensions
-     * chain: `config/app-prod.php` is meant to be absent everywhere it does not
-     * apply, so reporting it would fire on every correctly configured project.
-     * The base pattern is the one the project wrote out and expects to load,
-     * and a typo in it costs nothing at bootstrap -- the values are simply not
-     * there, and the first thing to read one fails somewhere else entirely.
-     *
-     * Asked of the base *files* rather than of the glob, so it answers about
-     * what the base layer reads after the environment layers are excluded. It
-     * cannot start reporting a pattern that used to match: an excluded file is
-     * always a layer of a shorter one that was matched too, so at least one file
-     * survives whenever the glob found anything at all.
+     * Only the base pattern of each item: an environment file is expected to be
+     * missing wherever it does not apply.
      *
      * @return list<string>
      */
@@ -261,10 +231,6 @@ final class ConfigLoader
 
     /**
      * Every file one config item contributes, in the order they are merged.
-     *
-     * The single answer to "which files" -- `loadAll()`, `sourceFiles()` and the
-     * `doctor` checks behind them all read it, so the base layer's exclusion of
-     * the environment files cannot apply to one of them and not another.
      *
      * @return list<string>
      */
@@ -296,8 +262,7 @@ final class ConfigLoader
      */
     private function baseLayerFiles(GacelaConfigItem $configItem): array
     {
-        // Globbed once and handed to the rule: this runs on the bootstrap path,
-        // where the pattern is the one thing every config item has.
+        // Globbed once, because this runs on every bootstrap.
         $matches = $this->basePatternMatches($configItem);
         $layers = EnvironmentLayer::within($matches);
 
@@ -308,9 +273,7 @@ final class ConfigLoader
     }
 
     /**
-     * Not re-indexed: every caller either filters through `array_values()` or
-     * only looks the paths up by name, so the glob's own keys are nobody's
-     * business.
+     * Not re-indexed: no caller reads the keys.
      *
      * @return array<array-key,string>
      */
@@ -322,11 +285,9 @@ final class ConfigLoader
     }
 
     /**
-     * A relative path is resolved against the root like a config path, glob
-     * included. An absolute one is taken as it is, wherever it is: the code
-     * that computes config values can live outside the application, in a
-     * global Composer install or inside a PHAR (`phar://...`), and its
-     * upgrade is the change to watch for.
+     * A relative path is resolved against the root like a config path. An absolute
+     * one is taken as it is, because the watched code can live outside the
+     * application, in a global Composer install or a PHAR.
      */
     private function watchPattern(string $watched): string
     {

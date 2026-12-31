@@ -21,24 +21,17 @@ use function is_object;
 use function sprintf;
 
 /**
- * Honors `#[Inject]` on properties and setters of Laravel-resolved services.
+ * Honors `#[Inject]` on properties and setters of Laravel-resolved services, by
+ * injecting into the instance in `afterResolving`. That is too late for
+ * constructor parameters, which {@see Attribute\Inject} handles.
  *
- * The compiler pass covers Symfony because Symfony has definitions to rewrite;
- * Laravel builds classes it has never been told about, so the bridge listens
- * to `afterResolving` instead and injects into the instance Laravel just
- * built. Constructor parameters are {@see Attribute\Inject}'s job -- an
- * `afterResolving` listener arrives too late for a constructor.
- *
- * Either namespace of the attribute is honored (`IS_INSTANCEOF`, the same
- * contract Gacela's own resolver keeps), so a class annotated for Gacela
- * behaves the same when Laravel is the one building it.
+ * The attribute of either namespace works, as in Gacela's own resolver.
  */
 final class GacelaInjectListener
 {
     /**
-     * Class definitions cannot change within a process, so the plan survives
-     * across applications on purpose -- most classes have no `#[Inject]`
-     * member, and being told "none" once is enough.
+     * Kept across applications: a class cannot change within a process, and most have
+     * no `#[Inject]` member.
      *
      * @var array<class-string, array{props: list<ReflectionProperty>, methods: list<ReflectionMethod>}|null>
      */
@@ -93,8 +86,8 @@ final class GacelaInjectListener
 
         $methods = [];
         foreach ($reflection->getMethods() as $method) {
-            // Laravel already called the constructor; calling it again ran its
-            // side effects twice, and failed on a readonly promoted property.
+            // Laravel already called the constructor. A second call would repeat its
+            // side effects, and fail on a readonly promoted property.
             if ($method->isConstructor()) {
                 continue;
             }
@@ -150,15 +143,12 @@ final class GacelaInjectListener
             ));
         }
 
-        // The target is computed before the initialized-check on purpose: an
-        // untyped property is always initialized (implicitly, to null), so
-        // checking value-state first would turn "this can never work" into
-        // silence -- the failure the attribute exists to prevent.
+        // Before the initialized-check: an untyped property is always
+        // initialized, so its error would never be reported.
         $target = self::propertyTarget($property);
 
-        // Null is no decision: a nullable property defaulting to it, or an
-        // untyped one, is injected, as Gacela's own container does. A value
-        // construction did set is kept.
+        // A null value is injected over, as Gacela's own container does. A
+        // value the constructor set is kept.
         if ($property->isInitialized($object) && $property->getValue($object) !== null) {
             return;
         }
@@ -178,9 +168,7 @@ final class GacelaInjectListener
 
         $attribute = $method->getAttributes(Inject::class, ReflectionAttribute::IS_INSTANCEOF)[0]->newInstance();
 
-        // Refused rather than guessed at: with two parameters there is no
-        // saying which one the override was meant for, and every other misuse
-        // in this class fails loudly too.
+        // With two parameters it is unknown which one the override is for.
         if ($attribute->implementation !== null && $method->getNumberOfParameters() !== 1) {
             throw new LogicException(sprintf(
                 'Cannot #[Inject(%s)] through %s::%s(): an explicit implementation needs exactly one parameter to receive it.',

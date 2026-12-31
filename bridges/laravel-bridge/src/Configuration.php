@@ -18,12 +18,8 @@ use function is_string;
 use function sprintf;
 
 /**
- * What `config/gacela.php` may say.
- *
- * The bundle validates with a TreeBuilder at compile time; Laravel has no
- * compile step, so the same philosophy runs at boot: an unknown or mistyped
- * key fails there, where it is a five-second fix, instead of at the first use
- * of whatever it was supposed to configure.
+ * What `config/gacela.php` may say. An unknown or mistyped key fails at boot,
+ * because Laravel has no compile step.
  *
  * @psalm-type GacelaBridgeConfig = array{
  *     enabled: bool,
@@ -57,11 +53,6 @@ final class Configuration
             $unknownKeys = array_keys($unknown);
             $allowedKeys = array_keys($defaults);
 
-            // The suggestion on top of the list, not instead of it. Symfony's
-            // own config tree answers the same mistake with "Did you mean
-            // ...?", and Gacela already reads this helper for a mistyped
-            // config key -- a typo in `config/gacela.php` is the same mistake
-            // in a different file.
             throw new InvalidArgumentException(sprintf(
                 'Unknown gacela config key(s): "%s". Allowed keys: "%s".%s',
                 implode('", "', $unknownKeys),

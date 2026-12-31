@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The Laravel bridge supports Laravel 13. It still supports 11 and 12
+
 ### Deprecated
 
 - `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object

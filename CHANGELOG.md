@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `debug:module` shows the module's directory and the methods of its Facade with their signatures, so you can call a module without opening its files. In `--json` they are `path` and `facadeMethods`
+
 ### Deprecated
 
 - `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object

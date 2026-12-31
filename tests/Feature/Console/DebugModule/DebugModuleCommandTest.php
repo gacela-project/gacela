@@ -66,6 +66,40 @@ final class DebugModuleCommandTest extends TestCase
         self::assertStringContainsString('(no dependencies)', $display);
     }
 
+    public function test_shows_where_the_module_is_and_what_its_facade_offers(): void
+    {
+        $display = $this->debugModule(['module' => 'CheckoutModule'])->getDisplay(true);
+
+        self::assertMatchesRegularExpression('/Path\b[^\n]* CheckoutModule\n/', $display);
+        self::assertStringContainsString(
+            "Facade methods:\n    placeOrder(int \$customerId, string \$currency = '<info>'): ?" . OrderSummary::class . "\n  Provides",
+            $display,
+        );
+    }
+
+    public function test_a_module_whose_facade_adds_no_method_says_so(): void
+    {
+        $display = $this->debugModule(['module' => 'GadgetModule'])->getDisplay(true);
+
+        self::assertStringContainsString("Facade methods:\n    (none)\n", $display);
+    }
+
+    public function test_a_module_outside_the_application_root_keeps_its_full_path(): void
+    {
+        Gacela::bootstrap(__DIR__ . '/SimilarNames/Admin', static function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->setAppModulePaths([__DIR__ . '/Fixtures']);
+        });
+
+        $tester = new CommandTester(new DebugModuleCommand());
+        $tester->execute(['module' => 'WiredModule', '--json' => true]);
+
+        /** @var list<array<string, mixed>> $decoded */
+        $decoded = json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame(str_replace('\\', '/', __DIR__) . '/Fixtures/WiredModule', $decoded[0]['path']);
+    }
+
     public function test_partial_module_marks_missing_types(): void
     {
         $tester = $this->debugModule(['module' => 'GadgetModule'], $this->withStripeBinding());
@@ -271,7 +305,9 @@ final class DebugModuleCommandTest extends TestCase
         self::assertSame([[
             'module' => 'WiredModule',
             'fullModuleName' => 'GacelaTest\\Feature\\Console\\DebugModule\\Fixtures\\WiredModule',
+            'path' => 'WiredModule',
             'facade' => WiredModuleFacade::class,
+            'facadeMethods' => [],
             'factory' => null,
             'config' => null,
             'provider' => null,

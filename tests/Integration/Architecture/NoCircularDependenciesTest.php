@@ -37,27 +37,20 @@ final class NoCircularDependenciesTest extends TestCase
      */
     private const ALLOWED_CLASS_CYCLES = [
         // The bootstrap knot. Config needs a ConfigFactory to read `gacela.php`, that
-        // file produces a SetupGacela, setup resolves extenders and health checks
-        // through the Container, and the Container reads its bindings back off Config:
+        // file produces a SetupGacela, setup resolves extenders through the Container,
+        // and the Container reads its bindings back off Config:
         //
         //   Config -> ConfigFactory -> GacelaConfigUsingGacelaPhpFileFactory
-        //     -> SetupGacela -> {GacelaConfigExtender, HealthCheckRegistry}
-        //     -> Container -> Config
+        //     -> SetupGacela -> GacelaConfigExtender -> Container -> Config
         //
-        // `Container::withConfig(Config)` is the single edge every path returns
-        // through, and inverting it (Config builds the Container, not the reverse)
-        // is what unpicks this component. That is a BC break on a public method, so
-        // it is deferred; until then the whole component is listed.
-        //
-        // A second, smaller edge for the same 2.0 pass: `SetupGacelaInterface`
-        // declares `merge(SetupGacela $other)`, naming its own implementation in
-        // its own contract, which no other implementation could satisfy. Dropping
-        // it from the interface needs `ConfigFactory` and
-        // `GacelaConfigUsingGacelaPhpFileFactory` to type-hint the concrete
-        // `SetupGacela`; both are public non-@internal constructors, so it cannot
-        // be done in a minor. Deprecating it early was tried and reverted: nothing
-        // in Gacela itself could satisfy the deprecation, so it only produced a
-        // warning no caller could act on.
+        // No single edge unpicks it. `Container::withConfig(Config)` closes the path
+        // above, but the Container also reaches setup through
+        // `GacelaFileCache -> ConfigInterface -> SetupGacelaInterface`, and
+        // `SetupGacelaInterface` declares `merge(SetupGacela $other)`, naming its own
+        // implementation in its own contract. Changing either breaks public
+        // signatures, so it cannot be done in a minor. Deprecating `merge()` early was
+        // tried and reverted: nothing in Gacela itself could satisfy the deprecation,
+        // so it only produced a warning no caller could act on.
         //
         // Two sub-clusters inside it are cohesive on their own merits and are
         // expected to survive even after the knot is cut:
@@ -74,7 +67,6 @@ final class NoCircularDependenciesTest extends TestCase
         // Package\PackageDiscovery) both close through the knot above, and cutting
         // that knot cuts these with it.
         \Gacela\Framework\Bootstrap\AbstractSetupGacela::class
-            . ' | Gacela\Framework\Bootstrap\GacelaConfig'
             . ' | Gacela\Framework\Bootstrap\Package\DiscoveredPackage'
             . ' | Gacela\Framework\Bootstrap\Package\PackageContribution'
             . ' | Gacela\Framework\Bootstrap\Package\PackageDiscovery'
@@ -92,8 +84,7 @@ final class NoCircularDependenciesTest extends TestCase
             . ' | Gacela\Framework\Config\ConfigInterface'
             . ' | Gacela\Framework\Config\GacelaFileConfig\Factory\GacelaConfigUsingGacelaPhpFileFactory'
             . ' | Gacela\Framework\Container\Container'
-            . ' | Gacela\Framework\Container\Locator'
-            . ' | Gacela\Framework\Health\HealthCheckRegistry',
+            . ' | Gacela\Framework\Container\Locator',
     ];
 
     /**
@@ -151,7 +142,6 @@ final class NoCircularDependenciesTest extends TestCase
             . ' | Gacela\Framework\Container'
             . ' | Gacela\Framework\Event\ClassResolver'
             . ' | Gacela\Framework\Event\ClassResolver\ClassNameFinder'
-            . ' | Gacela\Framework\Health'
             . ' | Gacela\Framework\Plugins\Membership'
             . ' | Gacela\Framework\ServiceResolver',
 

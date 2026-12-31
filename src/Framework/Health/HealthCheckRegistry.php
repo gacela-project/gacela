@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\Health;
 
-use Gacela\Framework\Container\Container;
+use Gacela\Container\ContainerInterface;
 use ReflectionClass;
 use Throwable;
 
@@ -43,10 +43,10 @@ final class HealthCheckRegistry
     }
 
     /**
-     * @param ?Container $container used to resolve registered class-string checks;
-     *                              when null, checks are instantiated directly
+     * @param ?ContainerInterface $container used to resolve registered class-string checks;
+     *                                       when null, checks are instantiated directly
      */
-    public static function createHealthChecker(?Container $container = null): HealthChecker
+    public static function createHealthChecker(?ContainerInterface $container = null): HealthChecker
     {
         return new HealthChecker(self::resolveAll($container));
     }
@@ -54,7 +54,7 @@ final class HealthCheckRegistry
     /**
      * @return list<ModuleHealthCheckInterface>
      */
-    private static function resolveAll(?Container $container): array
+    private static function resolveAll(?ContainerInterface $container): array
     {
         $resolved = [];
 
@@ -84,7 +84,7 @@ final class HealthCheckRegistry
      *
      * @throws HealthCheckNotResolvableException
      */
-    private static function instantiate(string $className, ?Container $container): ModuleHealthCheckInterface
+    private static function instantiate(string $className, ?ContainerInterface $container): ModuleHealthCheckInterface
     {
         // Checked before anything is built: building a class that is not a
         // check ran its constructor for nothing, then built it again without
@@ -101,11 +101,11 @@ final class HealthCheckRegistry
     /**
      * @param class-string<ModuleHealthCheckInterface> $className
      */
-    private static function build(string $className, ?Container $container): ModuleHealthCheckInterface
+    private static function build(string $className, ?ContainerInterface $container): ModuleHealthCheckInterface
     {
         $reflection = new ReflectionClass($className);
 
-        if ($container instanceof Container && ($reflection->isInstantiable() || $container->has($className))) {
+        if ($container instanceof ContainerInterface && ($reflection->isInstantiable() || $container->has($className))) {
             /** @var mixed $instance */
             $instance = $container->get($className);
             if ($instance instanceof ModuleHealthCheckInterface) {

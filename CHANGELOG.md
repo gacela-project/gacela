@@ -5,14 +5,17 @@
 ### Added
 
 - `debug:module` shows the module's directory and the methods of its Facade with their signatures, so you can call a module without opening its files. In `--json` they are `path` and `facadeMethods`
+- The Laravel bridge supports Laravel 13. It still supports 11 and 12
 
 ### Deprecated
 
 - `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object
 - `FileCache` entries written by 2.8.0 or older. They still work, and 3.0 stops reading them. See [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30)
+- What 3.0 changes for `getConfig()` without a Config, for cache files of older versions, and for `new CacheWarmedEvent()` is in the same [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30) list
 
 ### Fixed
 
+- The error for an accessor with no declared class shows how to add `#[ServiceMap]` to that class. It also recommended the `@method` docblock that 3.0 stops reading, and linked to a page that does not exist
 - `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`
 - The Psalm plugin types `getProvidedDependency()` as every class its key can name, as PHPStan does. With a key that can be one of several classes, it named the first one only. This can report a call that passed before
 - `getFactory()` and `getConfig()` on a class whose docblock names no Factory or Config no longer warn about a `@method` tag that is not there. `getFactory()` is silent. `getConfig()` says that the class is missing and that 3.0 will throw

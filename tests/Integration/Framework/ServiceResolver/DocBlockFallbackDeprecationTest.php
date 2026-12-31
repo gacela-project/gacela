@@ -13,6 +13,8 @@ use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeFacade;
 use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeFqcnDocBlockCommand;
 use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeRepeatedCommand;
 use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeSuggestionCommand;
+use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeUndeclaredConfigCommand;
+use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeUndeclaredFactoryCommand;
 use GacelaTest\Integration\Framework\ServiceResolver\Module\FakeUseStatementCommand;
 use PHPUnit\Framework\TestCase;
 
@@ -134,6 +136,29 @@ final class DocBlockFallbackDeprecationTest extends TestCase
         });
 
         self::assertSame([], $notices, 'the attribute is the primary path and must stay silent');
+    }
+
+    /**
+     * The same class without a docblock gets the same Factory and no notice.
+     */
+    public function test_a_docblock_that_names_no_factory_raises_nothing(): void
+    {
+        $notices = $this->capturingDeprecations(static function (): void {
+            (new FakeUndeclaredFactoryCommand())->__call('getFactory');
+        });
+
+        self::assertSame([], $notices);
+    }
+
+    public function test_a_docblock_that_names_no_config_says_so(): void
+    {
+        $notices = $this->capturingDeprecations(static function (): void {
+            (new FakeUndeclaredConfigCommand())->__call('getConfig');
+        });
+
+        self::assertCount(1, $notices);
+        self::assertStringContainsString('FakeUndeclaredConfigCommand::getConfig() names no Config class', $notices[0]);
+        self::assertStringNotContainsString('@method docblock', $notices[0]);
     }
 
     private function bootstrapFresh(): void

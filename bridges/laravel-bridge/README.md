@@ -4,6 +4,8 @@ Gacela inside a Laravel application: the service provider does the wiring every 
 
 ## Install
 
+Works with Laravel 11.28 or newer, 12 and 13.
+
 The provider ships inside the framework package, so there is nothing extra to require:
 
 ```

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace GacelaTest\Integration\Console\CacheWarm;
 
+use Gacela\Console\Application\CacheWarm\CacheWarmOutputFormatter;
 use Gacela\Console\Application\CacheWarm\CacheWarmService;
 use Gacela\Console\Application\CacheWarm\ClassNotFoundException;
+use Gacela\Console\Application\CacheWarm\ModuleWarmer;
 use Gacela\Console\Domain\AllAppModules\AppModule;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\ClassResolver\Cache\ClassNamePhpCache;
@@ -18,11 +20,16 @@ use GacelaTest\Integration\Console\CacheWarm\AttributeWarm\AttributeWarmReposito
 use GacelaTest\Integration\Console\CacheWarm\AttributeWarm\AttributeWarmService;
 use GacelaTest\Integration\Console\CacheWarm\AttributeWarm\AttributeWarmServiceInterface;
 use GacelaTest\Integration\Console\CacheWarm\AttributeWarm\AttributeWarmTypedFacade;
+use GacelaTest\Integration\Console\CacheWarm\UnbuildableModule\UnbuildableModuleFacade;
+use GacelaTest\Integration\Console\CacheWarm\UnbuildableModule\UnbuildableModuleFactory;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Output\BufferedOutput;
 
+use function array_map;
 use function array_values;
 use function class_exists;
 use function implode;
+use function ltrim;
 use function rmdir;
 use function uniqid;
 use function unlink;
@@ -62,6 +69,34 @@ final class CacheWarmServiceTest extends TestCase
         self::assertStringContainsString('Module1Factory', $resolved);
         self::assertStringContainsString('Module1Config', $resolved);
         self::assertStringContainsString('Module1Provider', $resolved);
+    }
+
+    public function test_a_pillar_that_cannot_be_built_is_named_and_its_class_name_is_cached(): void
+    {
+        $problems = (new CacheWarmService())->warmClassResolution(UnbuildableModuleFacade::class);
+
+        self::assertSame(['Factory' => 'no database <here>'], $problems);
+        self::assertContains(UnbuildableModuleFactory::class, array_map(
+            static fn (string $className): string => ltrim($className, '\\'),
+            array_values(ClassNamePhpCache::all()),
+        ));
+    }
+
+    public function test_the_warm_output_names_a_pillar_that_cannot_be_built(): void
+    {
+        $output = new BufferedOutput();
+        $warmer = new ModuleWarmer(new CacheWarmService(), new CacheWarmOutputFormatter($output));
+
+        $stats = $warmer->warmModule(
+            new AppModule('UnbuildableModule', 'UnbuildableModule', UnbuildableModuleFacade::class, UnbuildableModuleFactory::class),
+            warmAttributes: false,
+        );
+
+        self::assertSame([2, 0, 0], $stats);
+        self::assertStringContainsString(
+            'Factory could not be built here, only its class name is cached: no database <here>',
+            $output->fetch(),
+        );
     }
 
     public function test_warm_class_resolution_is_idempotent(): void

@@ -60,13 +60,14 @@ final class ServiceMapMigrator
     {
         try {
             $ast = $this->parser->parse($phpCode);
-        } catch (Throwable) {
-            // A file that cannot be parsed is reported as unchanged, so it does not
-            // stop the rest.
-            return MigrationResult::unchanged($path, $phpCode);
+        } catch (Throwable $throwable) {
+            // Without a `@method` there was nothing to migrate in it.
+            return str_contains($phpCode, '@method')
+                ? MigrationResult::leftAlone($path, $phpCode, 'it cannot be parsed: ' . $throwable->getMessage())
+                : MigrationResult::unchanged($path, $phpCode);
         }
 
-        if ($ast === null || count($this->nodeFinder->findInstanceOf($ast, Namespace_::class)) > 1) {
+        if ($ast === null) {
             return MigrationResult::unchanged($path, $phpCode);
         }
 
@@ -76,6 +77,12 @@ final class ServiceMapMigrator
 
         /** @var list<ClassLike> $classes */
         $classes = $this->nodeFinder->findInstanceOf($ast, ClassLike::class);
+
+        if (count($this->nodeFinder->findInstanceOf($ast, Namespace_::class)) > 1) {
+            return $this->anyMissesAnAccessor($classes)
+                ? MigrationResult::leftAlone($path, $phpCode, 'it declares more than one namespace')
+                : MigrationResult::unchanged($path, $phpCode);
+        }
 
         $imports = $this->importStatements($ast);
         $attribute = $this->attributeName($phpCode, $ast, $classes, $imports);
@@ -92,7 +99,7 @@ final class ServiceMapMigrator
             // Edits are whole lines above the class, so in a one-line file they
             // would end up above `<?php`. Such a file is left as it is.
             if (!$this->startsItsLine($phpCode, $class->getStartFilePos())) {
-                return MigrationResult::unchanged($path, $phpCode);
+                return MigrationResult::leftAlone($path, $phpCode, 'the class does not start on a line of its own');
             }
 
             $line = $class->getStartLine();
@@ -117,7 +124,7 @@ final class ServiceMapMigrator
             ? []
             : $this->importInsertion($phpCode, $ast, $imports);
         if ($importInsertion !== [] && !$this->importsStartTheirLines($phpCode, $ast, $imports)) {
-            return MigrationResult::unchanged($path, $phpCode);
+            return MigrationResult::leftAlone($path, $phpCode, 'the namespace or an import does not start on a line of its own');
         }
 
         return new MigrationResult(
@@ -125,6 +132,20 @@ final class ServiceMapMigrator
             $this->rebuild($phpCode, $insertions, $importInsertion),
             $declared,
         );
+    }
+
+    /**
+     * @param list<ClassLike> $classes
+     */
+    private function anyMissesAnAccessor(array $classes): bool
+    {
+        foreach ($classes as $class) {
+            if ($this->analyser->missingAccessors($class) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

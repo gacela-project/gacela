@@ -148,7 +148,7 @@ final class ConsoleFacade extends AbstractFacade
      * Writes the `#[ServiceMap]` attribute the static analysis reports as missing,
      * across every scanned file.
      *
-     * @return list<MigrationResult> only the files that changed
+     * @return list<MigrationResult> the files that changed, and those left alone with a problem
      */
     public function migrateServiceMaps(string $filter = '', bool $dryRun = false): array
     {

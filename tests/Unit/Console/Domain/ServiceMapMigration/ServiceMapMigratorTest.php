@@ -783,6 +783,35 @@ final class ServiceMapMigratorTest extends TestCase
 
         self::assertFalse($result->hasChanges());
         self::assertSame($broken, $result->migratedCode);
+        self::assertNull($result->problem);
+    }
+
+    #[DataProvider('filesLeftAlone')]
+    public function test_a_file_it_cannot_edit_says_why(string $code, string $problem): void
+    {
+        $result = $this->migrator->migrate('Left.php', $code);
+
+        self::assertFalse($result->hasChanges());
+        self::assertSame($code, $result->migratedCode);
+        self::assertStringContainsString($problem, (string) $result->problem);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function filesLeftAlone(): iterable
+    {
+        $class = "/** @method WalletFacade getFacade() */\nfinal class WalletCommand { use \\Gacela\\Framework\\ServiceResolverAwareTrait; }";
+
+        yield 'broken' => ["<?php\n/** @method WalletFacade getFacade() */\nfinal class Broken {", 'it cannot be parsed: '];
+        yield 'two namespaces' => ["<?php\nnamespace A {\n{$class}\n}\nnamespace B {\n}\n", 'it declares more than one namespace'];
+        yield 'class on a shared line' => ['<?php /** @method WalletFacade getFacade() */ final class WalletCommand { use \Gacela\Framework\ServiceResolverAwareTrait; }', 'the class does not start on a line of its own'];
+        yield 'import on a shared line' => ["<?php\nnamespace App; use App\\Zoo;\n{$class}\n", 'an import does not start on a line of its own'];
+    }
+
+    public function test_two_namespaces_without_an_accessor_are_no_problem(): void
+    {
+        self::assertNull($this->migrator->migrate('Two.php', "<?php\nnamespace A {\n}\nnamespace B {\n}\n")->problem);
     }
 
     public function test_a_class_without_the_resolver_trait_is_left_alone(): void

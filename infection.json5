@@ -192,9 +192,8 @@
         // that are dead code on the POSIX machines running this suite.
         // findFacadeClass()/getNamespace(): the realPath and file_get_contents
         // false-branches need a file that vanishes or turns unreadable between the
-        // directory scan and the read, i.e. a filesystem race. buildClassName()'s
-        // `strpos() !== false` needs an extensionless file, which the .php filter
-        // above has already rejected. fullModuleName() handles a facade with no
+        // directory scan and the read, i.e. a filesystem race.
+        // fullModuleName() handles a facade with no
         // namespace separator at all, unreachable from the finder because the
         // namespace guard rejects those first (see the global-namespace test).
         // asPathFilter(): realpath() can only fail for a path is_dir() just

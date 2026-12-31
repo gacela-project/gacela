@@ -726,8 +726,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Prefer {@see stats()}, whose shape the container's backward compatibility
-     * promise covers.
+     * @deprecated since 2.12, use {@see stats()}. Version 3.0 of the container
+     *             package removes it.
      *
      * @return StatsArray
      */

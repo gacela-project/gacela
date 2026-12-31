@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Deprecated
+
+- `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object
+- `FileCache` entries written by 2.8.0 or older. They still work, and 3.0 stops reading them. See [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30)
+
 ### Fixed
 
 - `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`

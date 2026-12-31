@@ -8,6 +8,9 @@ use Gacela\Console\Domain\ConsoleException;
 use Gacela\Framework\AbstractConfig;
 use JsonException;
 
+use function is_array;
+use function sprintf;
+
 /**
  * Composer accepts a directory or a list of them as a psr-4 target.
  *
@@ -64,7 +67,7 @@ final class ConsoleConfig extends AbstractConfig
     }
 
     /**
-     * @throws ConsoleException|JsonException
+     * @throws ConsoleException
      *
      * @return ComposerJsonContent
      */
@@ -75,13 +78,32 @@ final class ConsoleConfig extends AbstractConfig
             throw ConsoleException::composerJsonNotFound();
         }
 
-        /** @var string $content */
-        $content = file_get_contents($filename);
+        $content = @file_get_contents($filename);
+        if ($content === false) {
+            throw ConsoleException::composerJsonNotUsable('it cannot be read.');
+        }
 
-        /** @var ComposerJsonContent $jsonDecode */
-        $jsonDecode = json_decode(json: $content, associative: true, flags: JSON_THROW_ON_ERROR);
+        try {
+            /** @var mixed $decoded */
+            $decoded = json_decode(json: $content, associative: true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw ConsoleException::composerJsonNotUsable('it is not valid JSON: ' . $jsonException->getMessage(), $jsonException);
+        }
 
-        return $jsonDecode;
+        if (!is_array($decoded)) {
+            throw ConsoleException::composerJsonNotUsable('it is not a JSON object.');
+        }
+
+        foreach (['autoload', 'autoload-dev'] as $section) {
+            /** @var mixed $autoload */
+            $autoload = $decoded[$section] ?? [];
+            if (!is_array($autoload) || !is_array($autoload['psr-4'] ?? [])) {
+                throw ConsoleException::composerJsonNotUsable(sprintf('"%s" does not map namespaces to directories under "psr-4".', $section));
+            }
+        }
+
+        /** @var ComposerJsonContent $decoded */
+        return $decoded;
     }
 
     private function getCommandTemplateContent(string $filename): string

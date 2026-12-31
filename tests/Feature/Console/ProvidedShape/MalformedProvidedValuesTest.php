@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace GacelaTest\Feature\Console\ProvidedShape;
 
 use Gacela\Console\ConsoleFacade;
+use Gacela\Console\ConsoleFactory;
 use Gacela\Console\ConsoleProvider;
 use Gacela\Console\Domain\CommandArguments\CommandArguments;
+use Gacela\Console\Domain\ConsoleException;
 use Gacela\Console\Infrastructure\ConsoleBootstrap;
 use Gacela\Framework\Bootstrap\GacelaConfig;
 use Gacela\Framework\Gacela;
@@ -124,6 +126,22 @@ final class MalformedProvidedValuesTest extends TestCase
             new CommandArguments('App\\Checkout', $this->moduleDir),
             'Broken',
         );
+    }
+
+    public function test_a_built_in_template_the_provider_left_out_is_not_published_empty(): void
+    {
+        Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->extendService(
+                ConsoleProvider::TEMPLATE_BY_FILENAME_MAP,
+                static fn (array $map): array => ['Facade' => 'only this one'],
+            );
+        });
+
+        $this->expectException(ConsoleException::class);
+        $this->expectExceptionMessage("No template for 'Factory'");
+
+        (new ConsoleFactory())->builtInStubs();
     }
 
     private function removeDirectory(string $directory): void

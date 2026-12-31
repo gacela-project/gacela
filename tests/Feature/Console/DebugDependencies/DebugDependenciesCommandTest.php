@@ -25,8 +25,10 @@ use Symfony\Component\Console\Tester\CommandTester;
 use function array_column;
 use function array_keys;
 use function bin2hex;
+use function chmod;
 use function file_put_contents;
 use function is_file;
+use function is_readable;
 use function json_decode;
 use function random_bytes;
 
@@ -58,6 +60,22 @@ final class DebugDependenciesCommandTest extends TestCase
         }
 
         $this->sourceFiles = [];
+    }
+
+    public function test_a_file_that_cannot_be_read_is_not_said_to_declare_nothing(): void
+    {
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gacela-unreadable-' . bin2hex(random_bytes(4)) . '.php';
+        file_put_contents($file, '<?php class Unreadable {}');
+        $this->sourceFiles[] = $file;
+        chmod($file, 0);
+        if (is_readable($file)) {
+            self::markTestSkipped('chmod(0) does not make a file unreadable here');
+        }
+
+        $tester = new CommandTester(new DebugDependenciesCommand());
+
+        self::assertSame(Command::FAILURE, $tester->execute(['class' => $file]));
+        self::assertStringContainsString(sprintf('File "%s" cannot be read', $file), $tester->getDisplay());
     }
 
     public function test_unknown_class_fails(): void

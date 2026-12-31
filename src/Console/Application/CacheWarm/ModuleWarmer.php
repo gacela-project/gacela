@@ -66,11 +66,15 @@ final class ModuleWarmer
             try {
                 $this->cacheWarmService->resolveClass($classInfo['className']);
 
-                if ($warmAttributes) {
-                    $this->cacheWarmService->warmAttributeCache($classInfo['className']);
-                }
+                $problem = $warmAttributes
+                    ? $this->cacheWarmService->warmAttributeCache($classInfo['className'])
+                    : null;
 
                 $this->formatter->writeClassResolved($classInfo['type'], $classInfo['className']);
+                if ($problem !== null) {
+                    $this->formatter->writeAccessorsNotCached($classInfo['type'], $problem);
+                }
+
                 ++$resolvedCount;
             } catch (ClassNotFoundException) {
                 $this->formatter->writeClassSkipped($classInfo['type'], $classInfo['className']);
@@ -82,7 +86,9 @@ final class ModuleWarmer
         }
 
         try {
-            $this->cacheWarmService->warmClassResolution($module->facadeClass());
+            foreach ($this->cacheWarmService->warmClassResolution($module->facadeClass()) as $kind => $problem) {
+                $this->formatter->writePillarNotBuilt($kind, $problem);
+            }
         } catch (Throwable $throwable) {
             // A module that cannot be resolved during warm (even via a PHP Error) must be
             // reported and counted as failed, not abort warming for every remaining module.

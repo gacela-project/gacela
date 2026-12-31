@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Application\CacheWarm;
 
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function count;
@@ -81,6 +82,16 @@ final class CacheWarmOutputFormatter
     public function writeClassFailed(string $type, string $className, string $errorMessage): void
     {
         $this->output->writeln(sprintf('  <fg=red>✗ Failed %s:</> %s (%s)', $type, $className, $errorMessage));
+    }
+
+    public function writePillarNotBuilt(string $type, string $errorMessage): void
+    {
+        $this->output->writeln(sprintf('  <fg=yellow>⚠ %s could not be built here, only its class name is cached:</> %s', $type, OutputFormatter::escape($errorMessage)));
+    }
+
+    public function writeAccessorsNotCached(string $type, string $errorMessage): void
+    {
+        $this->output->writeln(sprintf('  <fg=yellow>⚠ Not every #[ServiceMap] accessor of the %s is cached:</> %s', $type, OutputFormatter::escape($errorMessage)));
     }
 
     public function writeEmptyLine(): void

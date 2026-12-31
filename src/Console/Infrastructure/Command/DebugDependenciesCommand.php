@@ -236,7 +236,13 @@ final class DebugDependenciesCommand extends Command
             return ltrim($argument, '\\');
         }
 
-        $contents = (string) file_get_contents($argument);
+        $contents = @file_get_contents($argument);
+        if ($contents === false) {
+            $this->writeError($output, sprintf('File "%s" cannot be read', $argument), $asJson);
+
+            return null;
+        }
+
         $fqcn = $this->extractFqcnFromSource($contents);
 
         if ($fqcn === null) {

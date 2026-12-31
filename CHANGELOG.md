@@ -4,26 +4,39 @@
 
 ### Added
 
-- `debug:module` shows the module's directory and the methods of its Facade with their signatures, so you can call a module without opening its files. In `--json` they are `path` and `facadeMethods`
 - The Laravel bridge supports Laravel 13. It still supports 11 and 12
+- `debug:module` shows the module's directory and its Facade methods with their signatures, so you can call a module without opening its files. In `--json` they are `path` and `facadeMethods`
+
+### Changed
+
+This can fail a build that passed:
+
+- The Psalm plugin types `getProvidedDependency()` as every class its key can name, as PHPStan does. With a key that can be one of several classes, it named only the first, so Psalm can now report a call that is missing on another one
 
 ### Deprecated
 
+All of these still work in 2.x. [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30) says what to do before 3.0:
+
 - `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object
-- `FileCache` entries written by 2.8.0 or older. They still work, and 3.0 stops reading them. See [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30)
-- What 3.0 changes for `getConfig()` without a Config, for cache files of older versions, and for `new CacheWarmedEvent()` is in the same [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30) list
+- `getConfig()` on a class whose docblock names no Config. 3.0 throws
+- `FileCache` entries written by 2.8.0 or older, and other cache files of older versions. 3.0 does not read or clear them
+- `new CacheWarmedEvent()` without its third argument, `$skippedCount`
 
 ### Fixed
 
-- The error for an accessor with no declared class shows how to add `#[ServiceMap]` to that class. It also recommended the `@method` docblock that 3.0 stops reading, and linked to a page that does not exist
-- `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`
-- The Psalm plugin types `getProvidedDependency()` as every class its key can name, as PHPStan does. With a key that can be one of several classes, it named the first one only. This can report a call that passed before
-- `getFactory()` and `getConfig()` on a class whose docblock names no Factory or Config no longer warn about a `@method` tag that is not there. `getFactory()` is silent. `getConfig()` says that the class is missing and that 3.0 will throw
+#### Console
+
 - `migrate:service-map` names the files it left alone and why: one that cannot be read or parsed, declares two namespaces, or has its class or imports on a shared line. It said "Nothing to migrate"
-- `cache:warm` says when a Factory, Config or Provider could not be built, and why. The exit code does not change, because the class name is still cached
-- `debug:dependencies` says that a file cannot be read. It said that the file declares no class
 - `make:module` and `make:file` say what is wrong with a `composer.json` that is not valid JSON or has no usable `psr-4` map. They stopped with a `JsonException` or a `TypeError`
 - `make:module --minimal` and `stubs:publish` stop when a Provider that replaces the templates leaves one out. They wrote an empty file
+- `cache:warm` says when a Factory, Config or Provider could not be built, and why. The exit code does not change
+- `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`
+- `debug:dependencies` says when a file cannot be read. It said that the file declares no class
+
+#### Service resolution
+
+- The error for an accessor with no declared class shows how to add `#[ServiceMap]` to that class. It also recommended the `@method` docblock that 3.0 stops reading, and linked to a page that does not exist
+- `getFactory()` and `getConfig()` on a class whose docblock names no Factory or Config no longer warn about a `@method` tag that is not there. `getFactory()` is silent, and `getConfig()` says that the class is missing
 
 ## [2.11.0](https://github.com/gacela-project/gacela/compare/2.10.0...2.11.0) - 2026-12-24
 

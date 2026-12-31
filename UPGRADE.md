@@ -461,6 +461,9 @@ If you were relying on one of those to stand in for a real kind, `addResolvableT
 
 - **`Container::getStats()`**: use `stats()`, which returns the same counters as a typed `ContainerStats`.
 - **`FileCache` entries written by 2.8.0 or older**: 3.0 will not read or clear files whose name does not start with `gacela-fc-`. Call `clear()` on each `FileCache` directory once before you upgrade to 3.0, or let the entries expire. An entry stored without a TTL never expires.
+- **`getConfig()` on a class whose docblock names no Config**: 3.0 throws instead of returning an empty Config. Declare the Config with `#[ServiceMap]`. A notice names each class.
+- **Cache files of older versions**: `cache:clear` in 3.0 removes only the names that 3.0 writes. It no longer looks for the merged config cache of 2.4 and older, or for resolver cache files whose name is not tied to one application. Run `cache:clear` once before you upgrade to 3.0.
+- **`new CacheWarmedEvent($moduleCount, $failedCount)`**: 3.0 requires the third argument, `$skippedCount`. This affects only code that creates the event itself, such as a test of your listener.
 
 ## Deprecated in 2.0, removed in 3.0
 

@@ -6,6 +6,7 @@
 
 - `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object
 - `FileCache` entries written by 2.8.0 or older. They still work, and 3.0 stops reading them. See [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30)
+- What 3.0 changes for `getConfig()` without a Config, for cache files of older versions, and for `new CacheWarmedEvent()` is in the same [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30) list
 
 ### Fixed
 

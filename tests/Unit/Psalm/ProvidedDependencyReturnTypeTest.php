@@ -22,6 +22,7 @@ use Psalm\NodeTypeProvider;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\StatementsSource;
 use Psalm\Type\Atomic\TLiteralString;
+use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Atomic\TString;
 use Psalm\Type\Union;
 use ReflectionClass;
@@ -110,20 +111,34 @@ final class ProvidedDependencyReturnTypeTest extends TestCase
         self::assertNull($this->returnTypeFor($this->literal('App\Nope\NotAClass')));
     }
 
-    /**
-     * The PHPStan extension walks every constant string it is given and stops at
-     * the first that names something, so a union has to answer the same here --
-     * sampling only the first would depend on which branch Psalm happened to
-     * order first.
-     */
-    public function test_a_union_is_scanned_past_a_key_that_names_nothing(): void
+    public function test_a_union_of_classes_is_typed_as_all_of_them(): void
     {
         $type = $this->returnTypeFor(new Union([
-            new TLiteralString('some.service'),
             new TLiteralString(ProvidedClock::class),
+            new TLiteralString(ProvidedContract::class),
         ]));
 
-        self::assertSame(ProvidedClock::class, (string)$type);
+        self::assertInstanceOf(Union::class, $type);
+        self::assertEqualsCanonicalizing(
+            [ProvidedClock::class, ProvidedContract::class],
+            array_keys($type->getAtomicTypes()),
+        );
+    }
+
+    public function test_a_union_with_a_key_that_names_nothing_is_left_alone(): void
+    {
+        self::assertNull($this->returnTypeFor(new Union([
+            new TLiteralString('some.service'),
+            new TLiteralString(ProvidedClock::class),
+        ])));
+    }
+
+    public function test_a_union_with_something_that_is_not_a_literal_is_left_alone(): void
+    {
+        self::assertNull($this->returnTypeFor(new Union([
+            new TLiteralString(ProvidedClock::class),
+            new TNull(),
+        ])));
     }
 
     /**

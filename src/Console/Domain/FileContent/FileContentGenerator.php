@@ -11,6 +11,9 @@ use RuntimeException;
 use function preg_match;
 use function sprintf;
 
+/**
+ * @psalm-import-type ScaffoldFile from FileContentGeneratorInterface
+ */
 final class FileContentGenerator implements FileContentGeneratorInterface
 {
     public function __construct(
@@ -38,7 +41,7 @@ final class FileContentGenerator implements FileContentGeneratorInterface
     }
 
     /**
-     * @param list<array{string, string}> $files [filename, subDirectory] pairs
+     * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
      * @return list<string>
      */

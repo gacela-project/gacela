@@ -6,6 +6,8 @@ namespace Gacela\Framework\Plugins\Membership;
 
 /**
  * One `#[Tag]` declaration: a class that joins a tag.
+ *
+ * @psalm-type TagMemberRow = array{0: string, 1: class-string}
  */
 final class TagMember
 {
@@ -19,7 +21,7 @@ final class TagMember
     }
 
     /**
-     * @param array{0: string, 1: class-string} $row
+     * @param TagMemberRow $row
      */
     public static function fromRow(array $row): self
     {
@@ -27,7 +29,7 @@ final class TagMember
     }
 
     /**
-     * @return array{0: string, 1: class-string}
+     * @return TagMemberRow
      */
     public function toRow(): array
     {

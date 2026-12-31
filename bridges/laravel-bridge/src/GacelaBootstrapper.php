@@ -18,13 +18,15 @@ use Psr\Container\ContainerInterface;
  * Package tests build fresh applications constantly, so bootstrapping is
  * idempotent by being repeated: each boot re-runs it, and the latest
  * configuration is the one in force.
+ *
+ * @psalm-import-type BootstrapOptions from IntegrationBootstrapper
  */
 final class GacelaBootstrapper
 {
     private readonly IntegrationBootstrapper $inner;
 
     /**
-     * @param array{cache_dir: ?string, file_cache: ?bool, project_namespaces: list<string>} $options
+     * @param BootstrapOptions $options
      * @param array<string, string> $externalServices gacela key => laravel binding id
      */
     public function __construct(

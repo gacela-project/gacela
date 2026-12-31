@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Console\Domain\FilenameSanitizer;
 
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 use RuntimeException;
 
 use function count;
@@ -24,13 +25,13 @@ use function strtolower;
  */
 final class FilenameSanitizer implements FilenameSanitizerInterface
 {
-    public const FACADE = 'Facade';
+    public const FACADE = ResolvableTypes::FACADE;
 
-    public const FACTORY = 'Factory';
+    public const FACTORY = ResolvableTypes::FACTORY;
 
-    public const CONFIG = 'Config';
+    public const CONFIG = ResolvableTypes::CONFIG;
 
-    public const PROVIDER = 'Provider';
+    public const PROVIDER = ResolvableTypes::PROVIDER;
 
     /**
      * The pillars, which every project has. `make:module` scaffolds exactly

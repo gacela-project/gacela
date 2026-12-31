@@ -11,10 +11,14 @@ use function count;
  * What one scan of the module paths found: the `#[Plugin]`, `#[Tag]` and
  * `#[AsListener]` declarations.
  *
+ * @psalm-import-type PluginMemberRow from PluginMember
+ * @psalm-import-type TagMemberRow from TagMember
+ * @psalm-import-type ListenerMemberRow from ListenerMember
+ *
  * @psalm-type MembersRows = array{
- *     plugins: list<array{0: class-string, 1: class-string, 2: int}>,
- *     tags?: list<array{0: string, 1: class-string}>,
- *     listeners?: list<array{0: class-string, 1: class-string, 2: string}>,
+ *     plugins: list<PluginMemberRow>,
+ *     tags?: list<TagMemberRow>,
+ *     listeners?: list<ListenerMemberRow>,
  * }
  */
 final class Members

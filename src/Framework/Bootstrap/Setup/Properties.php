@@ -33,6 +33,8 @@ use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type ConfigKeyValues from SetupGacelaInterface
  * @psalm-import-type SpecificListenerList from ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class Properties
 {
@@ -75,10 +77,10 @@ final class Properties
     /** @var ?ConfigKeyValues */
     public ?array $configKeyValues = null;
 
-    /** @var ?array<array-key, ConfigType> */
+    /** @var ?ConfigTypesMap */
     public ?array $configSchema = null;
 
-    /** @var ?array<string, array<string, DtoType>> */
+    /** @var ?DtoSchemaMap */
     public ?array $dtoSchema = null;
 
     public ?bool $shouldValidateConfigSchemaOnBoot = null;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\ClassResolver\Config;
 
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\AbstractConfig;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
 use Gacela\Framework\ClassResolver\ClassInfo;
@@ -13,7 +14,7 @@ use function sprintf;
 
 final class ConfigResolver extends AbstractClassResolver
 {
-    public const TYPE = 'Config';
+    public const TYPE = ResolvableTypes::CONFIG;
 
     /** @var object|class-string|null */
     private object|string|null $caller = null;

@@ -30,6 +30,7 @@ use const PREG_OFFSET_CAPTURE;
  * optional `as` aliases -- and nothing else.
  *
  * @psalm-type ImportedName = array{name: string, line: int}
+ * @psalm-type LexerToken = array{0: int, 1: string, 2: int}|string
  */
 final class PhpImportParser
 {
@@ -124,7 +125,7 @@ final class PhpImportParser
      * The match is loose: the word in a comment or a string only moves the cut
      * further down, never in front of an import.
      *
-     * @return list<array{0: int, 1: string, 2: int}|string>
+     * @return list<LexerToken>
      */
     private function tokensUpToTheLastImport(string $phpSource): array
     {
@@ -150,7 +151,7 @@ final class PhpImportParser
     /**
      * The index of the `;` or the `{` that ends `namespace App\Billing`.
      *
-     * @param list<array{0: int, 1: string, 2: int}|string> $tokens
+     * @param list<LexerToken> $tokens
      */
     private function endOfNamespaceDeclaration(array $tokens, int $index): int
     {
@@ -165,7 +166,7 @@ final class PhpImportParser
      * `function () use ($rate)` binds variables, and `#[Route(use: 'x')]` names
      * an argument. Neither imports anything.
      *
-     * @param list<array{0: int, 1: string, 2: int}|string> $tokens
+     * @param list<LexerToken> $tokens
      */
     private function opensAnImport(array $tokens, int $useIndex): bool
     {

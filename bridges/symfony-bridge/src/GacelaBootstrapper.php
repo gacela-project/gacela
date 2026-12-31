@@ -18,13 +18,15 @@ use Psr\Container\ContainerInterface;
  * A kernel can boot more than once in one process (functional tests do it
  * constantly), so bootstrapping is idempotent by being repeated: each boot
  * re-runs it, and the latest configuration is the one in force.
+ *
+ * @psalm-import-type BootstrapOptions from IntegrationBootstrapper
  */
 final class GacelaBootstrapper
 {
     private readonly IntegrationBootstrapper $inner;
 
     /**
-     * @param array{cache_dir: ?string, file_cache: ?bool, project_namespaces: list<string>} $options
+     * @param BootstrapOptions $options
      * @param array<string, string> $externalServices gacela key => symfony service id
      */
     public function __construct(

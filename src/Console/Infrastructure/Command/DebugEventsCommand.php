@@ -59,6 +59,8 @@ use const JSON_UNESCAPED_SLASHES;
  * is one no `registerSpecificListener()` can be checked against.
  *
  * @method ConsoleFacade getFacade()
+ *
+ * @psalm-import-type AttributeListener from EventCatalog
  */
 #[ServiceMap(method: 'getFacade', className: ConsoleFacade::class)]
 final class DebugEventsCommand extends Command
@@ -456,7 +458,7 @@ final class DebugEventsCommand extends Command
      * Read the way the runtime reads them, without writing the cache: this is
      * a report.
      *
-     * @return list<array{0: class-string, 1: string}>
+     * @return list<AttributeListener>
      */
     private function attributeListeners(): array
     {

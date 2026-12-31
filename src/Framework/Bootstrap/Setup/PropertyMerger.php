@@ -34,6 +34,8 @@ use function in_array;
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type ConfigKeyValues from SetupGacelaInterface
  * @psalm-import-type SpecificListenerList from \Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class PropertyMerger
 {
@@ -107,7 +109,7 @@ final class PropertyMerger
      * Per key, later wins: an extended config refining one key's declaration
      * says nothing about the keys it did not mention.
      *
-     * @param array<array-key, ConfigType> $schema
+     * @param ConfigTypesMap $schema
      */
     public function mergeConfigSchema(array $schema): void
     {
@@ -125,7 +127,7 @@ final class PropertyMerger
      * project extends a packaged shape without owning its file. Redefining one
      * is refused where it is declared.
      *
-     * @param array<string, array<string, DtoType>> $schema
+     * @param DtoSchemaMap $schema
      */
     public function mergeDtoSchema(array $schema): void
     {

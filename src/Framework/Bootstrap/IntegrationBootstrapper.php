@@ -30,11 +30,13 @@ use function interface_exists;
  * The host is reached through a closure rather than a PSR-11 container so that
  * this carries no dependency an integration might not have, and so an
  * integration whose lookup is not a container can still use it.
+ *
+ * @psalm-type BootstrapOptions = array{cache_dir: ?string, file_cache: ?bool, project_namespaces: list<string>}
  */
 final class IntegrationBootstrapper
 {
     /**
-     * @param array{cache_dir: ?string, file_cache: ?bool, project_namespaces: list<string>} $options
+     * @param BootstrapOptions $options
      * @param Closure(string): object $resolveService looks a host service up by its id
      * @param array<string, string> $externalServices gacela key => host service id
      */

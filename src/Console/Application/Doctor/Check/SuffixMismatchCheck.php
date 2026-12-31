@@ -26,13 +26,14 @@ use function usort;
  * a report unless the second says who took the name.
  *
  * @psalm-import-type SuffixTypes from SuffixTypesBuilder
+ * @psalm-type Mismatch = array{kind: string, suffix: string}
  */
 final class SuffixMismatchCheck implements HealthCheck
 {
     /** @var SuffixTypes */
     private readonly array $suffixTypes;
 
-    /** @var list<array{kind: string, suffix: string}> */
+    /** @var list<Mismatch> */
     private readonly array $matchOrder;
 
     /**
@@ -191,7 +192,7 @@ final class SuffixMismatchCheck implements HealthCheck
      *
      * @param SuffixTypes $suffixTypes
      *
-     * @return list<array{kind: string, suffix: string}>
+     * @return list<Mismatch>
      */
     private function matchOrder(array $suffixTypes): array
     {
@@ -218,8 +219,8 @@ final class SuffixMismatchCheck implements HealthCheck
     }
 
     /**
-     * @param array{kind: string, suffix: string} $a
-     * @param array{kind: string, suffix: string} $b
+     * @param Mismatch $a
+     * @param Mismatch $b
      */
     private function byLongestSuffix(array $a, array $b): int
     {

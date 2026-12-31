@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\ClassResolver\Factory;
 
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\AbstractConfig;
 use Gacela\Framework\AbstractFactory;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
@@ -14,7 +15,7 @@ use function sprintf;
 
 final class FactoryResolver extends AbstractClassResolver
 {
-    public const TYPE = 'Factory';
+    public const TYPE = ResolvableTypes::FACTORY;
 
     /** @var object|class-string|null */
     private object|string|null $caller = null;

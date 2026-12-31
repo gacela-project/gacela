@@ -6,6 +6,7 @@ namespace Gacela\Console\Infrastructure\Command;
 
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\CommandArguments\ModulePath;
+use Gacela\Console\Domain\FileContent\FileContentGeneratorInterface;
 use Gacela\Console\Domain\FilenameSanitizer\FilenameSanitizer;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
@@ -23,6 +24,8 @@ use function sprintf;
 
 /**
  * @method ConsoleFacade getFacade()
+ *
+ * @psalm-import-type ScaffoldFile from FileContentGeneratorInterface
  */
 #[ServiceMap(method: 'getFacade', className: ConsoleFacade::class)]
 final class MakeModuleCommand extends Command
@@ -192,7 +195,7 @@ final class MakeModuleCommand extends Command
      * write: two lists would let the check and the writing disagree, which is
      * precisely the disagreement that loses a file.
      *
-     * @return list<array{string, string}>
+     * @return list<ScaffoldFile>
      */
     private function filesFor(string $template, bool $withTests): array
     {

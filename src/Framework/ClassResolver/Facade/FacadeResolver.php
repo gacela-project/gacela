@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\ClassResolver\Facade;
 
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\AbstractFacade;
 use Gacela\Framework\AbstractFactory;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
 
 final class FacadeResolver extends AbstractClassResolver
 {
-    public const TYPE = 'Facade';
+    public const TYPE = ResolvableTypes::FACADE;
 
     /**
      * @param object|class-string $caller

@@ -39,6 +39,8 @@ use const DIRECTORY_SEPARATOR;
  * {@see \Gacela\Console\Domain\ProjectEvents\ProjectEventFinder} and handed to
  * {@see inspect()}, which marks each row with the {@see EventSource} it came
  * from.
+ *
+ * @psalm-type AttributeListener = array{0: class-string, 1: string}
  */
 final class EventCatalog
 {
@@ -117,7 +119,7 @@ final class EventCatalog
      * @param int                 $genericListenerCount   registerGenericListener() callables
      * @param list<class-string>  $projectEventClasses    what the application declared, from
      *   {@see \Gacela\Console\Domain\ProjectEvents\ProjectEventFinder}
-     * @param list<array{0: class-string, 1: string}> $attributeListeners each `#[AsListener]` method's
+     * @param list<AttributeListener> $attributeListeners each `#[AsListener]` method's
      *   event and its `Class::method()` name. Matched against the project's events only: a
      *   module's dispatcher serves them, and the framework's dispatch sites never do
      *
@@ -191,7 +193,7 @@ final class EventCatalog
     }
 
     /**
-     * @param list<array{0: class-string, 1: string}> $attributeListeners
+     * @param list<AttributeListener> $attributeListeners
      *
      * @return list<string>
      */

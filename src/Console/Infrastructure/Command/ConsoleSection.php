@@ -6,6 +6,7 @@ namespace Gacela\Console\Infrastructure\Command;
 
 use Composer\Autoload\ClassLoader;
 use Gacela\Console\Domain\AllAppModules\UndiscoveredFacadeFile;
+use Gacela\Console\Domain\FileContent\FileContentGeneratorInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
@@ -21,6 +22,8 @@ use const PATHINFO_FILENAME;
 /**
  * Renders the shared "section" banner used across the Gacela console commands,
  * keeping the width and styling defined in a single place.
+ *
+ * @psalm-import-type PlannedFile from FileContentGeneratorInterface
  */
 final class ConsoleSection
 {
@@ -142,7 +145,7 @@ final class ConsoleSection
      * preview that called both "would write" would hide exactly the case
      * somebody runs a preview to check.
      *
-     * @param list<array{path: string, exists: bool}> $planned
+     * @param list<PlannedFile> $planned
      */
     public static function plannedFiles(OutputInterface $output, array $planned): void
     {

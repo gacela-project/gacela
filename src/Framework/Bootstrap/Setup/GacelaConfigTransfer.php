@@ -32,6 +32,8 @@ use Gacela\Framework\Event\Dispatcher\EventDispatcherInterface;
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type ConfigKeyValues from SetupGacelaInterface
  * @psalm-import-type SpecificListenerList from ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class GacelaConfigTransfer
 {
@@ -57,8 +59,8 @@ final class GacelaConfigTransfer
      * @param TagsMap $tags
      * @param AfterResolvingMap $afterResolvingCallbacks
      * @param DefinitionSources $definitions
-     * @param ?array<array-key, ConfigType> $configSchema
-     * @param ?array<string, array<string, DtoType>> $dtoSchema
+     * @param ?ConfigTypesMap $configSchema
+     * @param ?DtoSchemaMap $dtoSchema
      */
     public function __construct(
         public readonly AppConfigBuilder $appConfigBuilder,

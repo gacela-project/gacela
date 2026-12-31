@@ -6,6 +6,10 @@ namespace Gacela\Console\Domain\FileContent;
 
 use Gacela\Console\Domain\CommandArguments\CommandArguments;
 
+/**
+ * @psalm-type ScaffoldFile = array{string, string}
+ * @psalm-type PlannedFile = array{path: string, exists: bool}
+ */
 interface FileContentGeneratorInterface
 {
     /**
@@ -27,7 +31,7 @@ interface FileContentGeneratorInterface
      * them: a module half replaced is worse than one refused, the same reason
      * an unusable path is rejected before generation rather than during it.
      *
-     * @param list<array{string, string}> $files [filename, subDirectory] pairs
+     * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
      * @return list<string> the paths that exist, in the order given
      */
@@ -40,9 +44,9 @@ interface FileContentGeneratorInterface
      * generation does, so a preview cannot disagree with the run it previews --
      * which is the only property that makes a preview worth reading.
      *
-     * @param list<array{string, string}> $files [filename, subDirectory] pairs
+     * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
-     * @return list<array{path: string, exists: bool}> in the order given
+     * @return list<PlannedFile> in the order given
      */
     public function plannedTargets(CommandArguments $commandArguments, array $files, bool $withShortName): array;
 

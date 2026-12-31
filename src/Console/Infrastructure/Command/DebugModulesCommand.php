@@ -33,6 +33,8 @@ use const JSON_UNESCAPED_SLASHES;
 
 /**
  * @method ConsoleFacade getFacade()
+ *
+ * @psalm-type InspectedModules = array{modules: list<array{name: string, pillars: list<ConstructorInspection>}>, moduleCount: int, pillarCount: int, unresolvable: int, faults: int, notInspected: int}
  */
 #[ServiceMap(method: 'getFacade', className: ConsoleFacade::class)]
 final class DebugModulesCommand extends Command
@@ -122,7 +124,7 @@ final class DebugModulesCommand extends Command
      *
      * @param list<AppModule> $modules
      *
-     * @return array{modules: list<array{name: string, pillars: list<ConstructorInspection>}>, moduleCount: int, pillarCount: int, unresolvable: int, faults: int, notInspected: int}
+     * @return InspectedModules
      */
     private function inspect(array $modules): array
     {
@@ -172,7 +174,7 @@ final class DebugModulesCommand extends Command
      * every run, but the exit code still only changes under `--check`, so
      * adding `--json` to an existing command cannot alter what a build does.
      *
-     * @param array{modules: list<array{name: string, pillars: list<ConstructorInspection>}>, moduleCount: int, pillarCount: int, unresolvable: int, faults: int, notInspected: int} $inspected
+     * @param InspectedModules $inspected
      *
      * @return array<string, mixed>
      */

@@ -43,6 +43,8 @@ use function sprintf;
  * @psalm-import-type DefinitionSources from ContainerConfigurationInterface
  * @psalm-import-type ContextualBindingsMap from ContainerConfigurationInterface
  * @psalm-import-type SpecificListenerList from \Gacela\Framework\Event\Dispatcher\ConfigurableEventDispatcher
+ * @psalm-import-type ConfigTypesMap from SetupGacelaInterface
+ * @psalm-import-type DtoSchemaMap from SetupGacelaInterface
  */
 final class GacelaConfig
 {
@@ -75,10 +77,10 @@ final class GacelaConfig
     /** @var ConfigKeyValues */
     private ?array $configKeyValues = null;
 
-    /** @var ?array<array-key, ConfigType> */
+    /** @var ?ConfigTypesMap */
     private ?array $configSchema = null;
 
-    /** @var ?array<string, array<string, DtoType>> */
+    /** @var ?DtoSchemaMap */
     private ?array $dtoSchema = null;
 
     private ?bool $shouldValidateConfigSchemaOnBoot = null;
@@ -530,7 +532,7 @@ final class GacelaConfig
      * Called twice, or reached again through `extendGacelaConfig()`, the
      * declarations merge per key and the later one wins.
      *
-     * @param array<array-key, ConfigType> $schema
+     * @param ConfigTypesMap $schema
      */
     public function declareConfigSchema(array $schema): self
     {

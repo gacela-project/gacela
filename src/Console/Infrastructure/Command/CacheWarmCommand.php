@@ -39,6 +39,8 @@ use function in_array;
 
 /**
  * @method ConsoleFacade getFacade()
+ *
+ * @psalm-import-type WarmStats from ModuleWarmer
  */
 #[ServiceMap(method: 'getFacade', className: ConsoleFacade::class)]
 final class CacheWarmCommand extends Command
@@ -153,7 +155,7 @@ final class CacheWarmCommand extends Command
      *
      * @param list<AppModule> $modules
      *
-     * @return array{0: int, 1: int, 2: int} [resolvedCount, skippedCount, failedCount]
+     * @return WarmStats [resolvedCount, skippedCount, failedCount]
      */
     private function warmInOneBatch(ModuleWarmer $moduleWarmer, array $modules, bool $warmAttributes): array
     {

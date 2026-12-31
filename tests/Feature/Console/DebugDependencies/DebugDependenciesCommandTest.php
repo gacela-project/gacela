@@ -69,6 +69,8 @@ final class DebugDependenciesCommandTest extends TestCase
         $this->sourceFiles[] = $file;
         chmod($file, 0);
         if (is_readable($file)) {
+            // Windows made it read-only, and would refuse to delete it.
+            chmod($file, 0o644);
             self::markTestSkipped('chmod(0) does not make a file unreadable here');
         }
 

@@ -144,6 +144,25 @@ final class MalformedProvidedValuesTest extends TestCase
         (new ConsoleFactory())->builtInStubs();
     }
 
+    public function test_a_minimal_module_is_not_written_with_an_empty_facade(): void
+    {
+        Gacela::bootstrap(__DIR__, static function (GacelaConfig $config): void {
+            $config->resetInMemoryCache();
+            $config->extendService(
+                ConsoleProvider::TEMPLATE_BY_FILENAME_MAP,
+                static fn (array $map): array => ['Factory' => 'only this one'],
+            );
+        });
+
+        $this->expectException(ConsoleException::class);
+        $this->expectExceptionMessage("No template for 'Facade'");
+
+        (new ConsoleFacade())->generateMinimalFileContent(
+            new CommandArguments('App\\Checkout', $this->moduleDir),
+            'Facade',
+        );
+    }
+
     private function removeDirectory(string $directory): void
     {
         if (!is_dir($directory)) {

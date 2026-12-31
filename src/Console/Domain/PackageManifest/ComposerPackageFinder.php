@@ -42,7 +42,7 @@ final class ComposerPackageFinder
                 continue;
             }
 
-            $package = ComposerPackage::fromDecodedJson($decoded, $manifestPath, dirname($manifestPath));
+            $package = ComposerPackage::fromDecodedJson($decoded, dirname($manifestPath));
 
             if ($package instanceof ComposerPackage) {
                 $packages[] = $package;

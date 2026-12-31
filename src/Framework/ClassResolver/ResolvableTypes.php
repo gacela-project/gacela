@@ -125,22 +125,6 @@ final class ResolvableTypes
     }
 
     /**
-     * @return array<string, list<string>>
-     */
-    public static function all(): array
-    {
-        return self::$suffixes;
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function kinds(): array
-    {
-        return array_keys(self::$suffixes);
-    }
-
-    /**
      * The kinds a project declared, without the four that always exist.
      *
      * @return list<string>
@@ -156,14 +140,6 @@ final class ResolvableTypes
         }
 
         return $declared;
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function suffixesOf(string $kind): array
-    {
-        return self::$suffixes[$kind] ?? [$kind];
     }
 
     /**

@@ -138,7 +138,6 @@ final class ServiceMapMigrator
 
         return new MigrationResult(
             $path,
-            $phpCode,
             $this->rebuild($phpCode, $insertions, $importInsertion),
             $declared,
         );

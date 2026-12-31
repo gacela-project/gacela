@@ -46,7 +46,7 @@ final class NamespacePackageMap
                 continue;
             }
 
-            $package = ComposerPackage::fromDecodedJson($installed, '', '');
+            $package = ComposerPackage::fromDecodedJson($installed, '');
 
             if ($package instanceof ComposerPackage) {
                 $packages[] = $package;

@@ -82,7 +82,6 @@ final class NamespacePackageMapTest extends TestCase
     {
         $package = ComposerPackage::fromDecodedJson(
             ['name' => 'acme/local', 'autoload' => ['psr-4' => ['Acme\Local\\' => 'src']]],
-            '/repo/composer.json',
             '/repo',
         );
         self::assertInstanceOf(ComposerPackage::class, $package);

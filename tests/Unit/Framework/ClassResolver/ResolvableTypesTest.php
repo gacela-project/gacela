@@ -18,7 +18,7 @@ final class ResolvableTypesTest extends TestCase
 
     public function test_without_a_declaration_only_the_pillars_exist(): void
     {
-        self::assertSame(['Facade', 'Factory', 'Config', 'Provider'], ResolvableTypes::kinds());
+        self::assertEqualsCanonicalizing(['Facade', 'Factory', 'Config', 'Provider'], array_values(ResolvableTypes::matchOrder()));
         self::assertSame([], ResolvableTypes::declaredKinds());
     }
 
@@ -27,7 +27,7 @@ final class ResolvableTypesTest extends TestCase
         ResolvableTypes::syncFrom([...ResolvableTypes::BUILT_IN, 'Exporter' => ['Exporter', 'Feed']]);
 
         self::assertSame(['Exporter'], ResolvableTypes::declaredKinds());
-        self::assertSame(['Exporter', 'Feed'], ResolvableTypes::suffixesOf('Exporter'));
+        self::assertSame(['Exporter', 'Feed'], array_keys(ResolvableTypes::matchOrder(), 'Exporter', true));
     }
 
     public function test_every_declared_kind_is_reported_not_just_the_first(): void
@@ -37,16 +37,10 @@ final class ResolvableTypesTest extends TestCase
         self::assertSame(['Exporter', 'Reader'], ResolvableTypes::declaredKinds());
     }
 
-    public function test_an_unknown_kind_answers_to_its_own_name(): void
-    {
-        self::assertSame(['Nothing'], ResolvableTypes::suffixesOf('Nothing'));
-    }
-
     public function test_syncing_nothing_leaves_the_pillars_in_place(): void
     {
-        ResolvableTypes::syncFrom([]);
-
-        self::assertSame(ResolvableTypes::BUILT_IN, ResolvableTypes::all());
+        self::assertFalse(ResolvableTypes::syncFrom([]));
+        self::assertFalse(ResolvableTypes::syncFrom(ResolvableTypes::BUILT_IN));
     }
 
     /**

@@ -5,6 +5,7 @@
 ### Fixed
 
 - `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`
+- The Psalm plugin types `getProvidedDependency()` as every class its key can name, as PHPStan does. With a key that can be one of several classes, it named the first one only
 
 ## [2.11.0](https://github.com/gacela-project/gacela/compare/2.10.0...2.11.0) - 2026-12-24
 

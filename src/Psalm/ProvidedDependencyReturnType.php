@@ -39,37 +39,39 @@ final class ProvidedDependencyReturnType implements MethodReturnTypeProviderInte
             return null;
         }
 
-        $className = self::resolvableClassName($event, $args[0]);
-
-        // Returning null rather than mixed leaves the declared return type in
-        // place, and lets another plugin have a go at the same call.
-        if ($className === null) {
-            return null;
-        }
-
-        return new Union([new TNamedObject($className)]);
+        // Null rather than mixed leaves the declared return type in place, and lets
+        // another plugin have a go at the same call.
+        return self::providedType($event, $args[0]);
     }
 
     /**
      * Read through the inferred type, so a class-string held in a variable resolves
-     * too. A union answers with the first string that names a class, as in the PHPStan
-     * extension.
+     * too. Every key the argument may hold counts, because the call can return any
+     * of them, as in the PHPStan extension.
      */
-    private static function resolvableClassName(MethodReturnTypeProviderEvent $event, Arg $arg): ?string
+    private static function providedType(MethodReturnTypeProviderEvent $event, Arg $arg): ?Union
     {
         $type = $event->getSource()->getNodeTypeProvider()->getType($arg->value);
         if (!$type instanceof Union) {
             return null;
         }
 
-        foreach ($type->getLiteralStrings() as $literal) {
-            // Through the autoloader and not Psalm's codebase, so that this and the
-            // PHPStan extension answer the same.
-            if (LoadedClass::exists($literal->value)) {
-                return $literal->value;
-            }
+        $literals = $type->getLiteralStrings();
+        if ($literals === [] || count($literals) !== count($type->getAtomicTypes())) {
+            return null;
         }
 
-        return null;
+        $classes = [];
+        foreach ($literals as $literal) {
+            // Through the autoloader and not Psalm's codebase, so that this and the
+            // PHPStan extension answer the same.
+            if (!LoadedClass::exists($literal->value)) {
+                return null;
+            }
+
+            $classes[] = new TNamedObject($literal->value);
+        }
+
+        return new Union($classes);
     }
 }

@@ -4,39 +4,39 @@
 
 ### Added
 
-- The Laravel bridge supports Laravel 13. It still supports 11 and 12
-- `debug:module` shows the module's directory and its Facade methods with their signatures, so you can call a module without opening its files. In `--json` they are `path` and `facadeMethods`
+- Laravel 13 support in the Laravel bridge, next to 11 and 12
+- `debug:module` shows the module's directory and its Facade methods with their signatures. In `--json` they are `path` and `facadeMethods`
 
 ### Changed
 
 This can fail a build that passed:
 
-- The Psalm plugin types `getProvidedDependency()` as every class its key can name, as PHPStan does. With a key that can be one of several classes, it named only the first, so Psalm can now report a call that is missing on another one
+- The Psalm plugin types `getProvidedDependency()` as every class its key can name, as PHPStan does. It used only the first, so Psalm can now report a method that another one does not have
 
 ### Deprecated
 
-All of these still work in 2.x. [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30) says what to do before 3.0:
+These still work in 2.x. [UPGRADE](UPGRADE.md#deprecated-in-212-removed-in-30) says what to do before 3.0:
 
 - `Container::getStats()`. Use `stats()`, which returns the same counters as a typed object
 - `getConfig()` on a class whose docblock names no Config. 3.0 throws
-- `FileCache` entries written by 2.8.0 or older, and other cache files of older versions. 3.0 does not read or clear them
+- Cache files of older versions, such as `FileCache` entries written by 2.8.0 or older. 3.0 does not read or clear them
 - `new CacheWarmedEvent()` without its third argument, `$skippedCount`
 
 ### Fixed
 
-#### Console
+#### Commands that hid or misreported an error
 
-- `migrate:service-map` names the files it left alone and why: one that cannot be read or parsed, declares two namespaces, or has its class or imports on a shared line. It said "Nothing to migrate"
-- `make:module` and `make:file` say what is wrong with a `composer.json` that is not valid JSON or has no usable `psr-4` map. They stopped with a `JsonException` or a `TypeError`
+- `migrate:service-map` names each file it left alone and why. It said "Nothing to migrate"
+- `make:module` and `make:file` explain what is wrong with an invalid `composer.json` or its `psr-4` map. They crashed
 - `make:module --minimal` and `stubs:publish` stop when a Provider that replaces the templates leaves one out. They wrote an empty file
-- `cache:warm` says when a Factory, Config or Provider could not be built, and why. The exit code does not change
-- `debug:graph --compare-to` names the file when its JSON is not a module graph. It stopped with a `TypeError`
-- `debug:dependencies` says when a file cannot be read. It said that the file declares no class
+- `cache:warm` says which Factory, Config or Provider could not be built, and why. The exit code does not change
+- `debug:graph --compare-to` names the file when its JSON is not a module graph. It crashed
+- `debug:dependencies` says when it cannot read a file. It said that the file declares no class
 
 #### Service resolution
 
-- The error for an accessor with no declared class shows how to add `#[ServiceMap]` to that class. It also recommended the `@method` docblock that 3.0 stops reading, and linked to a page that does not exist
-- `getFactory()` and `getConfig()` on a class whose docblock names no Factory or Config no longer warn about a `@method` tag that is not there. `getFactory()` is silent, and `getConfig()` says that the class is missing
+- The error for an accessor with no declared class shows the `#[ServiceMap]` to add. It also recommended the `@method` docblock that 3.0 stops reading, and its link was dead
+- `getFactory()` and `getConfig()` no longer warn about a `@method` tag that the class does not have. When no Config is named, `getConfig()` says so
 
 ## [2.11.0](https://github.com/gacela-project/gacela/compare/2.10.0...2.11.0) - 2026-12-24
 

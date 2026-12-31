@@ -6,11 +6,6 @@ namespace Gacela\Framework\Bootstrap\Package;
 
 /**
  * A package that declared a Gacela config which was not merged, and why.
- *
- * Both reasons are things an operator has to be able to see: an opt-out that is
- * working looks exactly like a package that was never installed, and a
- * declaration pointing at a file that is not there looks exactly like a package
- * that contributes nothing.
  */
 final class RefusedPackage
 {

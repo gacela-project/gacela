@@ -120,15 +120,8 @@ final class GacelaConfigFile implements GacelaConfigFileInterface
         $new->warmedConfigCacheVerified = $this->warmedConfigCacheVerified || $other->isWarmedConfigCacheVerified();
         // Not a spread, which would renumber an id such as '404'.
         $new->bindings = array_replace($this->bindings, $other->getBindings());
-        // Every kind either side declared, not the four that used to be the
-        // only ones: a project-declared kind pushed in through setSuffixTypes()
-        // did not survive a merge, which made it unusable in a gacela.php that
-        // is merged with another.
-        // Keyed union rather than concatenated key lists: a kind both sides
-        // declare appeared twice, so filterList ran a second time over the same
-        // two inputs and overwrote its own answer with an identical one. `+`
-        // keeps this side's order and appends the kinds only the other declares,
-        // which is the order the concatenation produced.
+        // Every kind either side declared, project-declared ones included. `+`
+        // keeps this side's order and appends the kinds only the other declares.
         $otherSuffixTypes = $other->getSuffixTypes();
 
         $merged = [];

@@ -5,14 +5,8 @@ declare(strict_types=1);
 namespace Gacela\Console\Domain\AllAppModules;
 
 /**
- * A file named like a Facade that produced no module.
- *
- * Discovery accepts a module by asking whether the class descends from
- * `AbstractFacade`, and both ways of failing that question are silent: a class
- * PHP cannot load is skipped, and one that loads but extends something else is
- * skipped too. Either way the file sits on disk looking like a module, and the
- * only symptom is a module missing from `list:modules`, `doctor`, `debug:graph`
- * and `cache:warm` alike.
+ * A file named like a Facade that produced no module, because PHP cannot load its
+ * class or because it does not extend `AbstractFacade`.
  */
 final class UndiscoveredFacadeFile
 {

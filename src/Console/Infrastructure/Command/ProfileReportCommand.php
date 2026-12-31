@@ -23,11 +23,8 @@ final class ProfileReportCommand extends Command
     private const SORTS = ['duration', 'memory', 'operation'];
 
     /**
-     * Unreachable: the value was checked against the list above before we got
-     * here. It is a throw rather than a `default` arm doing something sensible
-     * because the way this becomes reachable is adding an entry to one of those
-     * lists and not wiring it up -- and then a `default` would quietly render
-     * the table for a format someone just added.
+     * Reached only when a value is added to one of the lists above and not handled
+     * below. A `default` arm would hide that.
      */
     private const UNWIRED = 'A value accepted by %s reached a match that does not handle it: "%s".';
 
@@ -56,15 +53,12 @@ final class ProfileReportCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $profiler = Profiler::getInstance();
-        // Read before the early returns below, both of which a `--format=json`
-        // consumer reaches: those are the two runs where there is nothing to
-        // report, which is exactly when a CI job is parsing the output.
+        // Read before the early returns below, which must honour the format too.
         $format = ConsoleInput::format($input, 'table');
         $sortBy = ConsoleInput::option($input, 'sort');
 
-        // Both refused before the early returns below, so a misspelling is
-        // reported on a run with nothing to report too -- otherwise `--sort=meory`
-        // is only ever answered when the profiler happens to have entries.
+        // Refused before the early returns below, so a misspelling is reported
+        // also when the profiler has no entries.
         foreach ([['format', $format, self::FORMATS], ['sort', $sortBy, self::SORTS]] as [$option, $value, $allowed]) {
             $unknown = ConsoleChoice::unknown($option, $value, $allowed);
             if ($unknown !== null) {
@@ -108,9 +102,6 @@ final class ProfileReportCommand extends Command
 
         $entries = $this->sortEntries($entries, $sortBy);
 
-        // `table` by name rather than as the default arm: the value is one of
-        // self::FORMATS by now, so an arm that catches "anything else" would
-        // only catch a format added to that list and never wired up here.
         match ($format) {
             'json' => $this->outputJson($entries, $profiler, $output),
             'summary' => $this->outputSummary($profiler, $output),
@@ -128,11 +119,8 @@ final class ProfileReportCommand extends Command
     }
 
     /**
-     * The operations still open when the report ran.
-     *
-     * An operation missing from the report because its `stop()` misspelled the
-     * subject looks exactly like one that was never instrumented. This is the
-     * difference, and it is the reason a reader would look here at all.
+     * The operations still open when the report ran. One whose `stop()` misspelled the
+     * subject is missing from the report, and shows up here.
      *
      * @param array<string, int> $unfinished
      */

@@ -16,20 +16,9 @@ use function sprintf;
 /**
  * Reports a handler registered under a key that cannot satisfy its registry.
  *
- * The sibling of {@see PluginStackCheck}, for the keyed half of the same idea,
- * and the case for it is stronger. `LazyHandlerRegistry` resolves a key through
- * the container on first access, so:
- *
- *  - a class that does not exist raises a `TypeError` wherever that key is
- *    first looked up -- late, and on the consumer rather than on the
- *    registration;
- *  - a class that does not implement the registry's contract is *not* refused
- *    at all. It is handed back, and the failure surfaces as a call to a method
- *    it does not have, somewhere else entirely.
- *
- * A registry is looked up by key, so the keys a run does not take are exactly
- * the registrations nobody has checked -- which is most of them, most of the
- * time.
+ * `LazyHandlerRegistry` resolves a key on first access. A missing class then
+ * fails with a `TypeError` in the consumer, and one that does not implement the
+ * contract is handed back without an error.
  */
 final class HandlerRegistryCheck implements HealthCheck
 {
@@ -82,9 +71,8 @@ final class HandlerRegistryCheck implements HealthCheck
     }
 
     /**
-     * The key is named in every finding. A registry is a map, so "which
-     * handler" is not enough to act on -- the same class can be registered
-     * under more than one key, and the key is what a consumer asks for.
+     * The key is named in every finding, because the same class can be registered
+     * under several keys.
      *
      * @param class-string $handler
      */

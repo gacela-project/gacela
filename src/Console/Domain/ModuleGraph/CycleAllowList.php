@@ -11,14 +11,8 @@ use function is_string;
 use function sort;
 
 /**
- * The set of module cycles a reviewer has accepted, and the reason each was.
- *
- * A cycle in a Markdown file is a decision the tooling cannot see, which makes a
- * reviewed cycle and a cycle nobody noticed the same byte sequence. This makes
- * the decision machine-readable -- and, just as importantly, self-invalidating:
- * an allowance that no longer matches a real cycle is reported as loudly as an
- * undeclared cycle. An allow-list that outlives what it allows becomes fiction,
- * and then it is only a way to keep the check quiet.
+ * The module cycles a reviewer has accepted, and the reason for each. An allowance
+ * that no longer matches a real cycle is reported too.
  */
 final class CycleAllowList
 {
@@ -36,15 +30,15 @@ final class CycleAllowList
     }
 
     /**
-     * Whatever `json_decode()` produced, which is the point: the file is the
-     * user's, so it is only a list of entries once this has said so.
+     * Whatever `json_decode()` produced: the file is written by the user, so its shape
+     * is not known yet.
      *
      * @param array<array-key, mixed> $decoded
      */
     public static function fromDecodedJson(array $decoded): self
     {
-        // The file's shape first: an object's values used to be walked as if
-        // they were entries, so a wrong shape was reported as a wrong entry.
+        // The file's shape first, or a wrong shape would be reported as a wrong
+        // entry.
         if (!array_is_list($decoded)) {
             // Keys as decoded: a JSON object gives strings, and `{"0": …, "2": …}`
             // gives ints, which are as worth naming and print the same.

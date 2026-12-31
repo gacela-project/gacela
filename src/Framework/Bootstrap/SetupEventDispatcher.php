@@ -11,10 +11,6 @@ use Gacela\Framework\Event\Dispatcher\NullEventDispatcher;
 
 /**
  * The one place a dispatcher is derived from a setup.
- *
- * `SetupMerger` used to build a second one of its own, registering the incoming
- * listeners by hand -- which is how the merged listeners stopped being visible
- * to anything reading the setup, and how a supplied dispatcher got replaced.
  */
 final class SetupEventDispatcher
 {
@@ -23,9 +19,8 @@ final class SetupEventDispatcher
         $supplied = $setupGacela->getSuppliedEventDispatcher();
 
         if (!$setupGacela->canCreateEventDispatcher()) {
-            // A supplied dispatcher takes precedence over
-            // `disableEventListeners()`: the switch governs the dispatcher
-            // Gacela would *build*, and this is one it does not build.
+            // `disableEventListeners()` only governs the dispatcher Gacela would
+            // build, not a supplied one.
             return $supplied ?? new NullEventDispatcher();
         }
 

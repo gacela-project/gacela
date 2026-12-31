@@ -22,11 +22,8 @@ final class Profiler
     private array $entries = [];
 
     /**
-     * A stack of start times per `operation:subject`, not a single one. The
-     * same operation can be in flight more than once -- nested or recursive
-     * calls carry identical labels -- and storing one timestamp let the inner
-     * start overwrite the outer, so the pair produced a single entry and the
-     * outer span was lost.
+     * A stack of start times per `operation:subject`, because nested or recursive
+     * calls carry the same label.
      *
      * @var array<non-empty-string, non-empty-list<float>>
      */
@@ -54,10 +51,8 @@ final class Profiler
     {
         $this->enabled = false;
 
-        // A span still open when profiling is turned off can never be closed,
-        // because stop() does nothing while disabled. Keeping it would let a
-        // later enable() pair a fresh stop() with a stale start and record the
-        // time the profiler spent switched off.
+        // stop() does nothing while disabled, so an open span would be closed
+        // after a later enable() and include the time in between.
         $this->activeOperations = [];
     }
 
@@ -111,17 +106,9 @@ final class Profiler
     }
 
     /**
-     * Operations started and never stopped, with how many of each are still
-     * open.
-     *
-     * A `stop()` whose operation or subject does not match its `start()` is
-     * ignored -- there is no start time to measure from -- so a typo in either
-     * costs the entry *and* says nothing, in the one tool whose job is telling
-     * a reader what happened. The unmatched start is still here, and naming it
-     * is what turns "my operation is missing from the report" into the typo
-     * that caused it.
-     *
-     * Keyed `operation:subject`, the same shape the report reads.
+     * Operations started and never stopped, with how many of each are still open,
+     * keyed `operation:subject`. A stop() that does not match its start() is
+     * ignored, so this is where a typo in either shows up.
      *
      * @return array<string, int>
      */
@@ -179,9 +166,7 @@ final class Profiler
         foreach ($tally as $operation => $stats) {
             $byOperation[$operation] = [
                 'count' => $stats['count'],
-                // Rounded like every other duration in this payload. Averaged
-                // from the summed value rather than this one, so the rounding
-                // is applied once at the end instead of compounding.
+                // Averaged from the unrounded sum, so rounding does not compound.
                 'total_duration' => round($stats['total_duration'], 6),
                 'avg_duration' => $this->average($stats['total_duration'], $stats['count']),
             ];
@@ -205,12 +190,8 @@ final class Profiler
     }
 
     /**
-     * Takes the innermost start time off the stack, so a stop closes the span
-     * its matching start opened.
-     *
-     * The key is dropped once its stack empties, which keeps `isset()` the
-     * whole "is anything in flight for this key" question rather than one of
-     * two conditions every caller would have to repeat.
+     * Takes the innermost start time off the stack. The key is dropped once its
+     * stack is empty, so `isset()` says whether anything is still open.
      *
      * @param non-empty-string $key
      */

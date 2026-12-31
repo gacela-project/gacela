@@ -10,18 +10,9 @@ use function is_object;
 use function sprintf;
 
 /**
- * A method called on the stand-in a module gets when it declares no pillar of
- * that kind.
- *
- * `Factory` and `Config` resolve to an empty anonymous subclass when the module
- * has none, so a module that never touches them still works. The cost is that
- * the first call to one lands on that stand-in, and PHP reports
- * `Call to undefined method Gacela\Framework\AbstractFactory@anonymous::createThing()`
- * -- which names neither the module nor the file that is missing, and reads
- * like a framework fault rather than a module without a Factory.
- *
- * `Provider` has said this properly since it has no stand-in to fall back to.
- * This is the same answer for the two kinds that do.
+ * A method called on the empty `Factory` or `Config` a module gets when it
+ * declares none. PHP's own error would name an anonymous class, and neither the
+ * module nor the missing file.
  */
 final class MissingPillarMethodException extends RuntimeException
 {
@@ -62,9 +53,8 @@ final class MissingPillarMethodException extends RuntimeException
     }
 
     /**
-     * "Add `WalletFactory`" is the wrong instruction whenever the file is
-     * written and misnamed, which is the common way a module ends up on the
-     * stand-in. The same hint the resolver exceptions carry answers it here.
+     * The file often exists under a wrong name, and then "Add `WalletFactory`" is
+     * the wrong advice.
      *
      * @param object|class-string|null $caller
      */

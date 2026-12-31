@@ -12,9 +12,8 @@ use function is_a;
  * The dispatcher a module gets from `getProvidedDependency(EventDispatcherInterface::class)`:
  * the application's, plus the `#[AsListener]` methods.
  *
- * Only modules dispatch through it. The framework's own dispatch sites keep
- * asking the application's dispatcher, so a resolution guard costs what it
- * did, and the listeners are looked for on the first event a module asks about.
+ * The framework's own events do not go through it, so they never trigger the
+ * search for those listeners.
  *
  * @psalm-import-type SpecificListenerList from ConfigurableEventDispatcher
  */

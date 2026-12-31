@@ -12,11 +12,8 @@ use function array_values;
 use function strtolower;
 
 /**
- * The {@see AnalysedClassInterface} seam, answered from Psalm's class storage.
- *
- * The PHPStan counterpart is `Gacela\PHPStan\Rules\ReflectionAnalysedClass`;
- * between the two of them they are the entire host-specific half of the
- * architecture rules.
+ * {@see AnalysedClassInterface}, answered from Psalm's class storage. The PHPStan
+ * counterpart is `Gacela\PHPStan\Rules\ReflectionAnalysedClass`.
  *
  * @internal
  */
@@ -35,8 +32,7 @@ final class StorageAnalysedClass implements AnalysedClassInterface
 
     public function extendsClass(string $parent): bool
     {
-        // Keyed by lowercase name, and it holds the whole ancestry rather than
-        // the immediate parent -- which is what the rules ask about.
+        // Keyed by lowercase name, and holds the whole ancestry.
         return isset($this->storage->parent_classes[strtolower($parent)]);
     }
 

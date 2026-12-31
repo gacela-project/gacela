@@ -44,14 +44,9 @@ final class CacheClearCommand extends Command
         $output->writeln('<info>Clearing Gacela cache...</info>');
         $output->writeln('');
 
-        // The container memoizes reflection output -- property plans, #[Lazy],
-        // #[Singleton]/#[Factory], instantiability -- statically, so it outlives
-        // every container and no file on disk holds it. Cleared before the
-        // file-count check, since "no cache files found" says nothing about the
-        // in-process memos, and unconditionally because clearing caches is this
-        // command's whole job. Free here, where the process ends a moment later;
-        // Gacela::resetCache() deliberately skips it, running per bootstrap for
-        // memos that never go stale.
+        // The container keeps reflection output in statics, which no file on disk
+        // holds, so they are cleared even when no cache files are found.
+        // Gacela::resetCache() skips them, because it runs on every bootstrap.
         GacelaContainer::resetStaticCaches();
 
         $clearedFiles = $cacheManager->getExistingCacheFilesWithSize();

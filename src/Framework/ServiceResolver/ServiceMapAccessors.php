@@ -8,15 +8,10 @@ use ReflectionAttribute;
 use ReflectionClass;
 
 /**
- * The one answer to "which pillar accessors does this class declare, and to
- * what class does each resolve".
- *
- * Both the runtime resolver and the PHPStan extension ask it, and the answer
- * has semantics beyond "read the attribute": the attribute is repeatable, the
- * first declaration of a method wins, and parents are never consulted because
- * attributes do not inherit. Re-derived per caller, those rules drift, and then
- * the analyser and the runtime disagree about the same line of code. Asked
- * here, they can only be differently stale.
+ * Which pillar accessors a class declares, and the class each resolves to. The
+ * runtime resolver and the PHPStan extension both use it, so they agree: the
+ * first declaration of a method wins, and parents are not consulted, because
+ * attributes do not inherit.
  *
  * @internal
  */
@@ -26,12 +21,9 @@ final class ServiceMapAccessors
     private static array $classNames = [];
 
     /**
-     * The class one accessor resolves to, or null when this class declares no
-     * such accessor.
-     *
-     * Kept separate from declaredOn() rather than reading a key out of it: this
-     * is the runtime's cold-resolution path, and it stops at the accessor it
-     * was asked for instead of instantiating the attributes nobody asked about.
+     * The class one accessor resolves to, or null when this class declares no such
+     * accessor. It stops at the one it was asked for, because this is the runtime's
+     * cold-resolution path.
      *
      * @param ReflectionClass<object> $reflectionClass
      *
@@ -58,10 +50,7 @@ final class ServiceMapAccessors
         foreach (self::serviceMapAttributes($reflectionClass) as $attribute) {
             $serviceMap = $attribute->newInstance();
 
-            // First declaration wins, matching classNameFor() and the runtime
-            // it was extracted from. A later repeat of the same method is the
-            // one that never resolves, so reporting it would describe a call
-            // that does not happen.
+            // First declaration wins, matching classNameFor().
             $accessors[$serviceMap->method] ??= $serviceMap->className;
         }
 
@@ -87,13 +76,7 @@ final class ServiceMapAccessors
     }
 
     /**
-     * Where the semantics live: this class only. getAttributes() does not walk
-     * parents and neither does the runtime, so a subclass of a mapped class
-     * declares nothing; being more generous here would type calls that fail.
-     *
-     * IS_INSTANCEOF is carried over from the readers this replaces. It matches
-     * nothing extra while ServiceMap is final, and is what would keep them
-     * agreeing if it ever stopped being.
+     * Of this class only: neither getAttributes() nor the runtime walks parents.
      *
      * @param ReflectionClass<object> $reflectionClass
      *

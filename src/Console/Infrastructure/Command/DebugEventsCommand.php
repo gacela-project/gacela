@@ -33,24 +33,9 @@ use function str_repeat;
 use function strlen;
 
 /**
- * Every event Gacela can dispatch, which of them anything listens to, and which
- * sit on the hot path -- and the same for the events the application declares
- * itself.
- *
- * Until now the only way to know a listener is registered was that it fired,
- * and the only way to know one is dead was `doctor` -- which reports a target
- * that can never match, not a target that matches nothing this deployment
- * raises. Neither says the other half: which of the events a project could
- * observe nothing is watching.
- *
- * It reads as the counterpart to the matching rule. A listener registered
- * against `AbstractGacelaClassResolverEvent` covers four events, and this is
- * where you see the four.
- *
- * A project's own events are listed under their own heading, marked `project`.
- * For those the question is often the other one -- not "what listens to this"
- * but "does Gacela see my event at all" -- and a class missing from this table
- * is one no `registerSpecificListener()` can be checked against.
+ * Lists every event Gacela can dispatch and those the application declares, what
+ * listens to each, and which are on the hot path. A listener registered against a
+ * parent class shows up at every event it covers.
  *
  * @method ConsoleFacade getFacade()
  *
@@ -124,14 +109,9 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * The summary counts the whole catalog, never the filtered view: "3 of 28
-     * events have listeners" is the fact somebody ran this for, and it does not
-     * change because the argument narrowed the table.
-     *
-     * `status` carries the verdict on every run the way `debug:modules --json`
-     * does, and for the same reason the exit code does not follow it: this
-     * command reports, and a command that reports must not start failing builds
-     * because somebody added `--json` to it.
+     * The summary counts the whole catalog, not the filtered view. `status` carries
+     * the verdict, but the exit code does not follow it, because this command only
+     * reports.
      *
      * @param list<EventInspection> $all
      * @param list<EventInspection> $shown
@@ -237,9 +217,8 @@ final class DebugEventsCommand extends Command
         $name = $inspection->shortName();
         $padding = str_repeat(' ', $width - strlen($name));
 
-        // Trimmed: the source column is padded so the listener note lines up,
-        // and a row with neither would otherwise carry the padding to the end
-        // of the line, which every diff of captured output then argues about.
+        // Trimmed: the source column is padded so the listener note lines up, and a
+        // row with neither would end in spaces.
         return rtrim(sprintf(
             '%s %s%s %s%s',
             $marker,
@@ -251,14 +230,9 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * One column carrying both facts, because they cannot both be true: the hot
-     * path is the framework's list of events dispatched on every warm resolve,
-     * and a project event is never on it.
-     *
-     * A project event is marked rather than left blank. The group heading above
-     * it is a namespace, which a reader may or may not recognise as their own,
-     * and the fact worth stating in a report of "every event there is" is which
-     * of them the application declared.
+     * One column for both facts, because a project event is never on the hot path. A
+     * project event is marked, because the namespace heading alone may not tell the
+     * reader it is theirs.
      */
     private function sourceColumn(EventInspection $inspection): string
     {
@@ -274,9 +248,8 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * The targets are the point rather than the count: an event covered by a
-     * parent-class listener reads as "1 listener" and leaves you looking for a
-     * registration naming this class, which is not there.
+     * Names the targets and not only their count: for an event covered by a
+     * parent-class listener, no registration names this class.
      */
     private function listenerNote(EventInspection $inspection): string
     {
@@ -321,10 +294,8 @@ final class DebugEventsCommand extends Command
             count($this->hotPathOf($all)),
         ));
 
-        // Only when there are any: an application that dispatches none of its
-        // own should not be told about a number that is always zero, and a
-        // project that expected some and reads "0 declared by this project" is
-        // being told the scan found nothing -- which is the answer it needs.
+        // Only when there are any: an application without events of its own needs no
+        // line that is always zero.
         if ($project > 0) {
             $output->writeln(sprintf(
                 '<fg=cyan>Of these:</> %d declared by this project',
@@ -339,10 +310,8 @@ final class DebugEventsCommand extends Command
         $customDispatcher = $this->customDispatcherClass();
 
         if ($customDispatcher !== null) {
-            // Without this the table is half the story: the listeners above are
-            // what the *configuration* registered, and a supplied dispatcher
-            // carries every event on to whatever the application does with it,
-            // which this command cannot see into.
+            // A supplied dispatcher passes every event on, and this command cannot see
+            // what listens there.
             $output->writeln(sprintf(
                 '<comment>setEventDispatcher(%s) is in effect, so every event above also reaches it.</comment>',
                 ShortName::of($customDispatcher),
@@ -353,9 +322,7 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * Both messages speak for the whole listing, the project's events included:
-     * "no Gacela event contains this" beside a table that also holds the
-     * reader's own events answers a narrower question than the one they asked.
+     * Both messages cover the whole listing, the project's events included.
      */
     private function nothingToShow(string $filter, bool $listenedOnly): string
     {
@@ -435,9 +402,8 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * Read off the concrete setup, the way `doctor` reads the same map: the
-     * listener registry is not part of `SetupGacelaInterface`, and widening a
-     * public contract to reach a diagnostic would be the tail wagging the dog.
+     * Read from the concrete setup, because the listener registry is not part of
+     * `SetupGacelaInterface`.
      *
      * @return array<class-string, int>
      */
@@ -492,11 +458,8 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * The dispatcher the application handed over, if it did.
-     *
-     * Reported because the listener table is only half of what happens to an
-     * event once one is installed: the configured listeners run, and then the
-     * event goes on to a bus this command knows nothing about.
+     * The dispatcher the application supplied, if any. The configured listeners run,
+     * and then the event goes on to it.
      *
      * @return class-string|null
      */
@@ -518,14 +481,9 @@ final class DebugEventsCommand extends Command
     }
 
     /**
-     * Whether a registered listener would run.
-     *
-     * `canCreateEventDispatcher()` answers false for two different situations --
-     * `disableEventListeners()` was called, and nothing was registered at all --
-     * and only the first is a project being told something. So a project that
-     * registered nothing is reported as enabled: there is no listener for the
-     * switch to be suppressing, and "listeners are disabled" beside an empty
-     * table would send somebody hunting for a call that is not there.
+     * Whether a registered listener would run. `canCreateEventDispatcher()` is also
+     * false when nothing is registered, and that is reported as enabled: only
+     * `disableEventListeners()` turns them off.
      */
     private function listenersEnabled(): bool
     {

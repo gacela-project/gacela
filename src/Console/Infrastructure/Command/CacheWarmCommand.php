@@ -90,8 +90,7 @@ final class CacheWarmCommand extends Command
         $failedCount += $brokenCount;
 
         if (self::shouldDispatch(CacheWarmedEvent::class)) {
-            // Named, because three same-typed counters read positionally is what
-            // put the skipped count into failedCount in the first place.
+            // Named, because three counters of the same type are easy to swap.
             self::dispatchEvent(new CacheWarmedEvent(
                 moduleCount: count($modules),
                 failedCount: $failedCount,
@@ -149,9 +148,7 @@ final class CacheWarmCommand extends Command
     }
 
     /**
-     * Batching turns the per-class cache writes into a single atomic write per
-     * cache file. It is a write strategy, not a behaviour: the resulting cache
-     * is identical either way.
+     * One atomic write per cache file, instead of one per class.
      *
      * @param list<AppModule> $modules
      *
@@ -217,8 +214,8 @@ final class CacheWarmCommand extends Command
 
     /**
      * Their modules are in no list, so nothing below can say that they were not
-     * warmed. One that cannot be parsed counts as failed, like any other pillar;
-     * a parent class can be missing on purpose, with a package that is not installed.
+     * warmed. One that cannot be parsed counts as failed; a parent class can be
+     * missing on purpose, with a package that is not installed.
      */
     private function reportFacadesThatStop(CacheWarmOutputFormatter $formatter): int
     {

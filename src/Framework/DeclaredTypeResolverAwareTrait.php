@@ -10,12 +10,8 @@ use function array_key_exists;
 
 /**
  * Reach this module's class of a declared kind, the way
- * {@see ConfigResolverAwareTrait} reaches its Config.
- *
- * The pillars each get a named accessor because there are four of them and the
- * names are part of the vocabulary. A declared kind names itself, so the kind
- * is the argument -- and a project that wants `getReader()` writes one method
- * over this one.
+ * {@see ConfigResolverAwareTrait} reaches its Config. The kind is the argument;
+ * a project that wants `getReader()` writes one method that calls this.
  */
 trait DeclaredTypeResolverAwareTrait
 {

@@ -7,17 +7,11 @@ namespace Gacela\Console\Domain\PackageManifest;
 use function is_array;
 
 /**
- * Which package provides a namespace.
+ * Which package provides a namespace, from `vendor/composer/installed.json` and
+ * the repository's own manifests. No class is loaded.
  *
- * Built from `vendor/composer/installed.json` plus the repository's own
- * manifests, and read without executing an autoloader: the question is what a
- * manifest *promises*, and loading a class only proves what happens to be on
- * this machine's include path today.
- *
- * Longest prefix wins, which is composer's own rule and the one that matters
- * here: a monorepo publishes `Gacela\` and `Gacela\LaravelBridge\` as separate
- * packages, so an import resolved by the shorter prefix would name the wrong
- * package and send a reader to fix the wrong manifest.
+ * The longest prefix wins, as in Composer: a monorepo publishes `Gacela\` and
+ * `Gacela\LaravelBridge\` as separate packages.
  */
 final class NamespacePackageMap
 {
@@ -37,10 +31,6 @@ final class NamespacePackageMap
     {
         $packages = $localPackages;
 
-        // Installed entries are read through ComposerPackage rather than parsed
-        // again here: what counts as an autoload prefix is one decision, and
-        // two readers of it drift into disagreeing about which package provides
-        // a namespace.
         foreach ($installedPackages as $installed) {
             if (!is_array($installed)) {
                 continue;
@@ -57,10 +47,8 @@ final class NamespacePackageMap
 
         foreach ($packages as $package) {
             foreach ($package->autoloadPrefixes as $prefix => $_directory) {
-                // Every claimant is kept, not the first: Laravel publishes
-                // `Illuminate\Support\` from both illuminate/support and
-                // illuminate/collections, and picking one arbitrarily reports a
-                // package as missing that the manifest already has.
+                // Every package is kept, not only the first: illuminate/support and
+                // illuminate/collections both publish `Illuminate\Support\`.
                 $map[$prefix][$package->name] = $package->name;
             }
         }

@@ -49,10 +49,8 @@ final class IdeMetaCommand extends Command
     }
 
     /**
-     * An id two providers register with different types is reported here rather
-     * than written, because the editor map is application-wide while
-     * `getProvidedDependency()` reads the calling module's container. Silence
-     * would leave the id looking simply unsupported.
+     * An id two providers register with different types is not written, because the
+     * editor map covers the whole application. Reporting it says why it is missing.
      */
     private function writeAmbiguous(IdeMetadataResult $result, OutputInterface $output): void
     {

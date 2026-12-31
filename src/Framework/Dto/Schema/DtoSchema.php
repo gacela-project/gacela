@@ -18,11 +18,8 @@ use function preg_match;
 use function strtolower;
 
 /**
- * Every shape an application declares, by the class each generates.
- *
- * Checked where it is declared rather than where it is read: a shape that
- * cannot generate a class is a mistake in `gacela.php`, and reporting it at
- * generation time would name a file nobody wrote.
+ * Every shape an application declares, by the class each generates. Checked when
+ * declared, so the error points at `gacela.php`.
  */
 final class DtoSchema
 {

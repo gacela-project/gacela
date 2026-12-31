@@ -26,8 +26,8 @@ use function substr;
 final class AnonymousGlobal
 {
     /**
-     * A Facade is deliberately absent: overriding one globally would replace
-     * the module's whole public surface, which is what a module double is for.
+     * No Facade: overriding one globally would replace the module's whole public API,
+     * and a module double does that.
      */
     private const ALLOWED_BUILT_IN_TYPES = [
         'Config',
@@ -85,9 +85,8 @@ final class AnonymousGlobal
     }
 
     /**
-     * Add an anonymous class as 'Config', 'Factory' or 'Provider' as a global resource
-     * bound to the context that it's pass as first argument. It can be the string-key
-     * (from a non-class/file context) or the class/object itself.
+     * Register an anonymous 'Config', 'Factory' or 'Provider' for a context: a
+     * string key (from a non-class/file context) or the class/object itself.
      */
     public static function addGlobal(object|string $context, object $resolvedClass): void
     {
@@ -171,9 +170,9 @@ final class AnonymousGlobal
     }
 
     /**
-     * A pillar is told by its base class, not its name. `PriceConfig` next to
-     * `ShopConfig` is a class of its own unless it extends `AbstractConfig`, so
-     * it keeps its own key: sharing one hands the double of either to both.
+     * A pillar is told by its base class, not its name. A `PriceConfig` that does
+     * not extend `AbstractConfig` keeps its own key, or its double would also
+     * replace `ShopConfig`.
      */
     private static function getGlobalKeyFromClassName(string $className): string
     {

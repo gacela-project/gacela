@@ -27,10 +27,8 @@ final class ModuleDoubleException extends RuntimeException
     }
 
     /**
-     * The double is registered under an id the application resolves by type, so
-     * a consumer receives it where it asked for the real class. An object of
-     * another type gets there and fails at the call site, naming neither the
-     * test that registered it nor the id it was registered under.
+     * An object of another type would fail at the call site, with an error that
+     * names neither the test nor the id.
      */
     public static function notAnInstanceOf(string $id, mixed $double): self
     {

@@ -12,9 +12,7 @@ use function sprintf;
 final class HealthCheckNotResolvableException extends RuntimeException
 {
     /**
-     * A registered class-string that resolves to nothing is usually a namespace
-     * typo or an autoloader that has not seen the file yet, so this carries the
-     * tips for that alongside the call to check.
+     * Usually a namespace typo, or an autoloader that has not seen the file yet.
      */
     public static function classNotFound(string $className): self
     {

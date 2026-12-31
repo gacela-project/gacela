@@ -16,9 +16,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function array_values;
 
 /**
- * Who joins each plugin stack and tag, and who listens by `#[AsListener]`,
- * with where each was declared. A member joining by attribute is named
- * nowhere in `gacela.php`, so this is where to see it.
+ * Who joins each plugin stack and tag, and who listens by `#[AsListener]`, with
+ * where each was declared. `gacela.php` does not name the attribute members.
  */
 final class DebugPluginsCommand extends Command
 {

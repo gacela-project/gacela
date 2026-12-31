@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace Gacela\StaticAnalysis\ModuleRules;
 
 /**
- * One dependency a rule forbids, and the reason somebody wrote down for it.
- *
- * The reason travels with the finding rather than being looked up again by
- * whoever reports it: a violation that cannot say why it is one leaves the
- * reader with a rule file to go read.
+ * One dependency a rule forbids, and the reason written down for it.
  */
 final class ModuleRuleViolation
 {

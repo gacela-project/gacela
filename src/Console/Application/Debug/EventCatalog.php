@@ -26,19 +26,13 @@ use function usort;
 use const DIRECTORY_SEPARATOR;
 
 /**
- * Every event Gacela can dispatch, and what listens to it.
+ * Every event Gacela can dispatch, and what listens to it. Read from the event
+ * directory, so a new event is included on its own.
  *
- * Read off the directory rather than listed here: a catalog restating the
- * classes is a second place to forget, which is the fault `docs/events.md`
- * already has -- two events were added in #867 and had to be remembered.
- *
- * {@see eventClasses()} stays the framework's own, and nothing else: it is what
- * `EventCatalogDocsTest` compares `docs/events.md` against in both directions,
- * and a project's events appearing in it would make that page's tables either
- * wrong or impossible to satisfy. An application's events are found by
- * {@see \Gacela\Console\Domain\ProjectEvents\ProjectEventFinder} and handed to
- * {@see inspect()}, which marks each row with the {@see EventSource} it came
- * from.
+ * {@see eventClasses()} returns only the framework's events, because
+ * `EventCatalogDocsTest` compares it with `docs/events.md`. The application's
+ * come from {@see \Gacela\Console\Domain\ProjectEvents\ProjectEventFinder} and
+ * are passed to {@see inspect()}.
  *
  * @psalm-type AttributeListener = array{0: class-string, 1: string}
  */
@@ -49,15 +43,10 @@ final class EventCatalog
     private const string EVENT_FILE_SUFFIX = 'Event.php';
 
     /**
-     * The events dispatched on every warm resolve, which is what makes a
-     * listener on one worth knowing about: it runs on a path measured in
-     * hundreds of nanoseconds.
+     * The events dispatched on every warm resolve, where a listener costs the most.
      *
-     * Written out rather than derived. `docs/events.md` marks the same eight in
-     * a "Hot path" column, but that is a markdown table read by people, and
-     * parsing prose to drive behaviour makes the prose load-bearing in a way
-     * nobody editing it would expect. `EventHotPathDocsTest` compares the two
-     * instead, so the list and the column cannot drift apart quietly.
+     * `EventHotPathDocsTest` checks this list against the "Hot path" column in
+     * `docs/events.md`.
      *
      * @var list<string>
      */
@@ -82,8 +71,7 @@ final class EventCatalog
 
     /**
      * Every `*Event.php` under the framework's event directory, found from the
-     * installed package rather than a path relative to a project, so this works
-     * the same from `vendor/bin/gacela` as it does from this repository.
+     * installed package, so it also works from `vendor/bin/gacela`.
      *
      * @return list<class-string>
      */
@@ -153,12 +141,9 @@ final class EventCatalog
             );
         }
 
-        // Source first, so the framework's catalog and the project's own events
-        // are two runs rather than one interleaved list -- a reader scanning for
-        // "my events" should not have to read the whole table. Then by group, so
-        // a namespace is contiguous: sorting the class names instead splits
-        // `ClassResolver` around its own subdirectories, with `ClassResolver\Cache`
-        // between the abstract parent and the four `ResolvedClass*` events.
+        // Source first, so the framework's events and the project's stay apart,
+        // then by group. Sorting by class name would split `ClassResolver` around
+        // its own subdirectories.
         usort(
             $inspections,
             static fn (EventInspection $a, EventInspection $b): int => [$a->source->order(), $a->group, $a->shortName()]
@@ -210,10 +195,8 @@ final class EventCatalog
     }
 
     /**
-     * The dispatcher's own rule, asked of a class name: a listener covers an
-     * event when the event is that class or descends from it. `is_a()` with
-     * `allow_string` answers without an instance, which is the only thing there
-     * is here -- nothing is being dispatched.
+     * The dispatcher's own rule: a listener covers an event when the event is that
+     * class or descends from it.
      *
      * @param array<class-string, int> $specificListenerCounts
      *
@@ -233,12 +216,9 @@ final class EventCatalog
     }
 
     /**
-     * The namespace below `Gacela\Framework\Event\`, empty for an event sitting
-     * directly in it.
-     *
-     * A project's event is grouped by its own namespace instead, written out in
-     * full: there is no root to make it relative to, and the namespace is
-     * exactly what tells a reader which module the event belongs to.
+     * The namespace below `Gacela\Framework\Event\`, empty for an event directly in
+     * it. A project's event is grouped by its full namespace, which shows the module
+     * it belongs to.
      */
     private function groupOf(string $eventClass, EventSource $source): string
     {
@@ -260,8 +240,7 @@ final class EventCatalog
     {
         $file = (new ReflectionClass(GacelaEventInterface::class))->getFileName();
 
-        // Reflection reports false only for an internal class, and this one is
-        // ours; the cast keeps the types honest without a branch nothing takes.
+        // getFileName() is false only for an internal class.
         return dirname((string)$file);
     }
 

@@ -29,9 +29,8 @@ use function sprintf;
 /**
  * Assembles the configuration during bootstrap, before any module exists.
  *
- * Deliberately not an AbstractFactory: that base is for module factories and
- * pulls in the container, the config resolver and the provider resolvers —
- * none of which are available (or needed) this early.
+ * Not an AbstractFactory: that base needs the container and the resolvers,
+ * which are not available this early.
  */
 final class ConfigFactory
 {
@@ -44,12 +43,9 @@ final class ConfigFactory
     private static ?GacelaConfigFileInterface $gacelaFileConfig = null;
 
     /**
-     * What the memo above was built from. The memo is keyed on identity rather
-     * than served unconditionally, because a second `Gacela::bootstrap()` in
-     * one process builds a new setup and used to be handed the first one's
-     * merged config — bindings included — unless the caller opted into
-     * `resetInMemoryCache()`. Holding the instance rather than a hash of it
-     * keeps the comparison exact and rules out `spl_object_id()` reuse.
+     * What the memo above was built from. A second `Gacela::bootstrap()` in one
+     * process builds a new setup and must not get the first one's merged config.
+     * The instance is kept because `spl_object_id()` values are reused.
      */
     private static ?SetupGacelaInterface $memoizedSetup = null;
 
@@ -61,14 +57,9 @@ final class ConfigFactory
     private GacelaConfigUsingGacelaPhpFileFactory|false|null $projectFile = null;
 
     /**
-     * @param ?Closure(): string $cacheDirProvider where the resolved list of
-     *                                             package config files is
-     *                                             remembered between boots.
-     *                                             Null means it is not: this
-     *                                             factory is also built directly,
-     *                                             and `Config` is the only thing
-     *                                             that knows where the cache
-     *                                             directory is.
+     * @param ?Closure(): string $cacheDirProvider where to remember the resolved
+     *                                             list of package config files, or
+     *                                             null to read it on every boot
      */
     public function __construct(
         private readonly string $appRootDir,
@@ -104,10 +95,8 @@ final class ConfigFactory
 
         $projectFactory = $this->projectFile($fileIo) ?: null;
 
-        // Read before anything is merged, and memoized there so the file is
-        // still read exactly once: the discovery below runs arbitrary PHP from
-        // every installed package that declares a config, and what a project
-        // refuses is written in this very file.
+        // Read before the packages are discovered, because this file says which
+        // packages the project refuses. Memoized, so it is still read once.
         $projectSetup = $projectFactory?->createSetup();
         $gacelaPhpPath = $this->getGacelaPhpPathFromEnv();
         $envFactory = $fileIo->existsFile($gacelaPhpPath)
@@ -142,10 +131,7 @@ final class ConfigFactory
             (new GacelaConfigFromBootstrapFactory($this->setup))->createGacelaFileConfig(),
         );
 
-        // Only the merged file knows every kind the project declared: each
-        // source assembles its own, and a kind declared in `gacela.php` is
-        // invisible to the bootstrap closure's. So this is also where the
-        // ambiguity rule has to run -- two sources can each declare the same
+        // Checked on the merged file: two sources can each declare the same
         // suffix for a different kind and both pass their own builder's check.
         $suffixTypes = $merged->getSuffixTypes();
         ResolvableTypes::assertUnambiguous($suffixTypes);
@@ -184,13 +170,8 @@ final class ConfigFactory
     }
 
     /**
-     * One event per discovered package, in merge order.
-     *
-     * After the merge rather than during it: the dispatcher is derived from the
-     * merged listeners, so a listener registered in `gacela.php` -- the natural
-     * place to log what a boot picked up -- does not exist yet while the packages
-     * are being merged. Called by the bootstrap, which may merge twice when
-     * `gacela.php` asks for a reset.
+     * One event per discovered package, in merge order. Called after the merge, so
+     * that a listener registered in `gacela.php` receives them.
      *
      * @internal
      */
@@ -213,28 +194,15 @@ final class ConfigFactory
      * The configuration every installed package declared, merged before the
      * project's own.
      *
-     * The opt-out is read from both places a project can write it: the bootstrap
-     * closure, which built the base setup, and `gacela.php`, whose setup was
-     * built above without being merged yet. It cannot be read from
-     * `gacela-{APP_ENV}.php` -- that file is merged after this returns, by which
-     * time the code it would refuse has run. `doctor` reports an opt-out written
-     * there rather than letting it look effective.
+     * The opt-out is read from the bootstrap closure and from `gacela.php`. An
+     * environment file is merged too late for it, and `doctor` reports that.
      *
      * @return list<GacelaConfigFileInterface>
      */
     private function discoverPackages(FileIoInterface $fileIo, ?SetupGacela $projectSetup, bool $deferCache): array
     {
-        // One `is_file()` before anything at all is built, because for most
-        // applications the answer is "nothing to discover" and it should cost
-        // about that much. There is no manifest under a directory Composer never
-        // installed into -- a fixture used as an application root, a checkout
-        // with no `vendor/` of its own.
-        //
-        // Measured, not assumed: without this, `BootstrapBench` came to +12.24%
-        // warm on CI against a +/-10% gate, and every bit of it was spent finding
-        // out there was nothing to read. An application that does have a manifest
-        // still pays for the cached declaration list, which is the honest price
-        // of the feature.
+        // Most applications have nothing to discover, so check for the manifest
+        // before building anything. This runs on every bootstrap.
         if (!$fileIo->existsFile((new InstalledPackagesReader($this->appRootDir))->path())) {
             PackageDiscoveryRegistry::reset();
 
@@ -264,13 +232,9 @@ final class ConfigFactory
 
         $path = $this->getGacelaPhpDefaultPath();
 
-        // `SetupGacela::fromFile()` lets a caller build the setup from this very
-        // file, and the base of the merge is assembled from that setup -- so
-        // everything it declares is already in. Reading it again as a separate
-        // source merges a second copy onto the first: two config items for one
-        // addAppConfig(), and a plugin declared once running twice, since a
-        // plugin is a class-string or a closure and has none of the identity a
-        // plugin *stack* deduplicates by.
+        // With `SetupGacela::fromFile()` the base already holds everything this
+        // file declares. Merging it again would add each config item twice and
+        // run each plugin twice.
         $alreadyInTheBase = $this->setup instanceof SetupGacela && $this->setup->wasBuiltFrom($path);
 
         return $this->projectFile = !$alreadyInTheBase && $fileIo->existsFile($path)
@@ -321,9 +285,8 @@ final class ConfigFactory
     }
 
     /**
-     * Null when there is nowhere to remember the answer, which makes every boot
-     * read `installed.json` again. `setFileCache(false)` is a project asking for
-     * exactly that trade for class resolution, and this is the same trade.
+     * Null when the file cache is off: every boot then reads `installed.json`
+     * again.
      *
      * @return ?Closure(): string
      */

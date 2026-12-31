@@ -48,9 +48,7 @@ trait ClassResolverExceptionTrait
             }
         }
 
-        // Directly under the candidate list, because that is what these lines
-        // are about: a file already in the directory that one of the names
-        // above was meant to reach.
+        // Directly under the candidate list, because the hints refer to it.
         $hints = ModuleDirectoryHint::findNear($caller, $resolvableType, $candidates);
         if ($hints !== []) {
             $message .= 'Found in the module directory:' . "\n";
@@ -63,9 +61,8 @@ trait ClassResolverExceptionTrait
     }
 
     /**
-     * Reproduce the class-name candidates the finder would attempt, so the
-     * developer can see exactly which names were looked up and why the lookup
-     * failed (e.g. a naming-convention or namespace mismatch).
+     * The class names the finder would try, so the developer can see why the lookup
+     * failed.
      *
      * @return list<string>
      */
@@ -95,18 +92,10 @@ trait ClassResolverExceptionTrait
     }
 
     /**
-     * The module-prefixed name, which is the convention `make:module` writes
-     * and the first candidate the finder tries.
+     * The module-prefixed name, which is the convention `make:module` writes.
      *
-     * The unprefixed `\App\Wallet\Provider` this used to name resolves too, so
-     * nothing was broken -- it simply pointed away from the spelling every
-     * generated module, and the candidate list directly below it, already uses.
-     *
-     * Built from the module's own namespace rather than read off the head of
-     * the candidate list: candidates are ordered by configured project
-     * namespace, so the first is `\App\Wallet\WalletProvider` for a project
-     * whose first namespace is `App` even when the module lives elsewhere
-     * entirely.
+     * Not the first candidate: those are ordered by project namespace, so the first
+     * one may be in a namespace the module does not live in.
      */
     private function findClassNameExample(ClassInfo $classInfo, string $resolvableType): string
     {

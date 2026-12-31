@@ -14,37 +14,21 @@ use Gacela\Framework\Config\GacelaFileConfig\GacelaConfigFileInterface;
 use function in_array;
 
 /**
- * Merges the Gacela configuration installed packages declare.
- *
- * A package contributes to an application by being installed, the way a Laravel
- * package registers a provider through `extra.laravel.providers`:
+ * Merges the Gacela configuration installed packages declare:
  *
  * ```json
  * { "extra": { "gacela": { "config": "config/gacela.php" } } }
  * ```
  *
- * That file returns a `callable(GacelaConfig): void` -- the same shape a
- * project's own `gacela.php` returns, so there is one config format and a
- * package author has nothing new to learn.
+ * That file returns a `callable(GacelaConfig): void`, like a project's own
+ * `gacela.php`.
  *
- * ## Order
+ * Packages are merged in Composer's installed order, which no application
+ * controls, and the project's configuration after all of them.
  *
- * Packages are merged in Composer's installed order, and the project's own
- * configuration is merged after all of them, so the project always has the last
- * word. Between two packages that declare the same thing, the later-installed
- * one wins -- but installed order is Composer's, decided by the dependency
- * graph and by when things were added to `composer.json`, and no application
- * controls it. A package that needs to win must not rely on it; it should give
- * the consuming project something to call.
- *
- * ## Trust
- *
- * A discovered config is arbitrary PHP, run inside `Gacela::bootstrap()`, in the
- * application's own process, with everything the application can reach. That is
- * the same bargain a Laravel provider or a Composer install script already asks
- * for, and `GacelaConfig::dontDiscover()` is the control over it: naming a
- * package there means its file is never opened, and `dontDiscover(['*'])` means
- * no package's file is opened at all.
+ * A discovered config is arbitrary PHP that runs inside `Gacela::bootstrap()`.
+ * `GacelaConfig::dontDiscover()` refuses a package, or all with `['*']`, and
+ * its file is then never opened.
  */
 final class PackageDiscovery
 {
@@ -59,15 +43,9 @@ final class PackageDiscovery
 
     /**
      * @param ?Closure(): string $cacheDirProvider where to remember the resolved
-     *                                             list of declarations. A closure
-     *                                             rather than the directory,
-     *                                             because asking `Config` for it
-     *                                             memoizes it -- and an
-     *                                             application with no installed
-     *                                             packages must not end up with a
-     *                                             materialised cache directory it
-     *                                             never writes to. Null means the
-     *                                             answer is not remembered.
+     *                                             list of declarations, or null.
+     *                                             A closure, because asking `Config`
+     *                                             creates the cache directory.
      */
     public function __construct(
         private readonly string $appRootDir,
@@ -91,10 +69,7 @@ final class PackageDiscovery
         PackageDiscoveryRegistry::reset();
         $this->deferredCacheWrite = null;
 
-        // Checked before the disk is touched: `dontDiscover(['*'])` is a project
-        // saying it wants nothing but its own configuration deciding what runs
-        // at boot, and honouring it by reading every declaration first and then
-        // throwing them away would be a strange way to agree.
+        // Checked before the disk is touched.
         if (in_array(self::EVERYTHING, $dontDiscover, true)) {
             PackageDiscoveryRegistry::disable();
 
@@ -110,9 +85,8 @@ final class PackageDiscovery
                 continue;
             }
 
-            // A package that names a file it did not ship contributes nothing
-            // and does not stop the boot. `doctor` is where that is reported:
-            // `composer require` must never be able to break an application.
+            // A missing file must not stop the boot, or `composer require` could
+            // break an application. `doctor` reports it.
             if (!$this->fileIo->existsFile($declaration->configFile)) {
                 PackageDiscoveryRegistry::refuse(RefusedPackage::missingFile($declaration));
                 continue;
@@ -169,10 +143,7 @@ final class PackageDiscovery
         $reader = new InstalledPackagesReader($this->appRootDir);
         $fingerprint = $reader->fingerprint();
 
-        // No `installed.json` means nothing was installed through Composer
-        // against this root -- a fixture directory used as an application root,
-        // a checkout with no install. Silently nothing, exactly as the `doctor`
-        // check reading the same file already treats it.
+        // No `installed.json`: nothing was installed through Composer here.
         if ($fingerprint === null) {
             return [];
         }

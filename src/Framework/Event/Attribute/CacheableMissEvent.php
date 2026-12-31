@@ -11,15 +11,8 @@ use function sprintf;
 /**
  * A `#[Cacheable]` method ran its callback because storage had no answer.
  *
- * Carries what the callback cost and the TTL the result was stored under,
- * which is the pair a listener needs to decide whether the caching is earning
- * anything: a miss that takes 0.2ms is noise, and the same miss repeating on
- * every request is the PHP-FPM default-storage trap that `doctor` can only
- * warn about from the configuration.
- *
- * The duration is measured around the callback alone, not around the storage
- * write -- what is worth knowing is what the cache is saving when it hits, and
- * a backend's own latency is the backend's to report.
+ * Carries the duration of the callback, without the storage write, and the TTL
+ * the result was stored under, so a listener can tell whether caching pays off.
  */
 final class CacheableMissEvent implements GacelaEventInterface
 {
@@ -48,12 +41,7 @@ final class CacheableMissEvent implements GacelaEventInterface
     }
 
     /**
-     * Raw, as `hrtime()` reported it.
-     *
-     * Carried in nanoseconds and converted here rather than at the call site
-     * so the conversion is a pure function of an argument: a duration computed
-     * inline against a clock can only be asserted as "some non-negative
-     * number", which is an assertion every arithmetic mistake also satisfies.
+     * The duration of the callback in nanoseconds, as `hrtime()` reported it.
      */
     public function computeNanoseconds(): int
     {

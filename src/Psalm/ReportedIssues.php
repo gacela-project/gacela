@@ -26,16 +26,12 @@ use Psalm\StatementsSource;
 use function array_keys;
 
 /**
- * Turns the host-agnostic findings into Psalm's own issue objects.
+ * Turns the findings into Psalm's own issue objects: PHPStan suppresses on an error
+ * identifier, Psalm on an issue class name.
  *
- * PHPStan suppresses on an error identifier; Psalm suppresses on an issue class
- * name. This is where one becomes the other, and the only place that mapping
- * exists.
- *
- * The map has to cover every identifier a rule can produce, or that rule ships
- * with no way to turn it off. `ReportedIssuesTest` is what holds it complete;
- * at analysis time an unknown identifier is skipped rather than crashing a
- * consumer's run over a mistake of ours.
+ * The map must cover every identifier, or that rule cannot be suppressed;
+ * `ReportedIssuesTest` checks it. An unknown identifier is skipped, so our mistake
+ * does not crash a consumer's run.
  *
  * @internal
  */
@@ -79,12 +75,8 @@ final class ReportedIssues
 
     /**
      * One finding as the issue Psalm will report, or null when no rule owns the
-     * identifier.
-     *
-     * Kept apart from {@see report()} so it can be driven directly: handing an
-     * issue to `IssueBuffer` needs a live `ProjectAnalyzer`, which a unit test
-     * has no way to supply -- but which class, which message and which line are
-     * decided here, and those are worth pinning.
+     * identifier. Kept apart from {@see report()}, because `IssueBuffer` needs a live
+     * `ProjectAnalyzer` that a unit test cannot supply.
      *
      * @param Node $analysedNode the node to locate a finding at when it carries
      *                           none of its own
@@ -97,9 +89,7 @@ final class ReportedIssues
         }
 
         return new $issue(
-            // Psalm has no separate channel for a tip, so the correction rides
-            // along in the message rather than being dropped -- the two hosts
-            // should tell you the same thing.
+            // Psalm has no separate field for a tip.
             $violation->messageWithTip(),
             new CodeLocation($source, $violation->node ?? $analysedNode),
         );

@@ -20,14 +20,9 @@ use function trim;
 use const PREG_OFFSET_CAPTURE;
 
 /**
- * Extracts the class imports a php file declares.
- *
- * The tokenizer is used for one thing only: finding the `use` statements that
- * sit at the top level. A `use` inside a class body imports a trait, which is a
- * different relationship, and collecting it would change the graph rather than
- * correct it. Everything after that is text handling, because the body of a use
- * statement is a comma-separated list with an optional `prefix{...}` group and
- * optional `as` aliases -- and nothing else.
+ * Extracts the class imports a php file declares. The tokenizer only finds the
+ * top-level `use` statements, because one inside a class body imports a trait.
+ * Their bodies are then read as text.
  *
  * @psalm-type ImportedName = array{name: string, line: int}
  * @psalm-type LexerToken = array{0: int, 1: string, 2: int}|string
@@ -43,17 +38,8 @@ final class PhpImportParser
     }
 
     /**
-     * The same imports, each with the line its `use` statement opens on.
-     *
-     * Split from {@see importsIn()} for whoever has to point a reader at the
-     * import rather than merely count it: a boundary violation is a fact about
-     * one line of one file, and "somewhere in this module" is the difference
-     * between a finding somebody fixes and one they go looking for.
-     *
-     * Every name in a statement carries that statement's line, so the entries of
-     * a group spanning five lines all report the `use`. That is the line worth
-     * showing anyway, and pinning each entry to its own would mean tokenizing
-     * the group body a second time for a distinction no reader needs.
+     * The same imports, each with the line its `use` statement opens on. Every name
+     * in a grouped import reports that same line.
      *
      * @return list<ImportedName> in declaration order
      */
@@ -73,11 +59,9 @@ final class PhpImportParser
     }
 
     /**
-     * The text between each top-level `use` and its `;`, and the line the `use`
-     * itself sits on.
-     *
-     * A grouped import's own braces are part of that text, so they are consumed
-     * here rather than counted as a class body.
+     * The text between each top-level `use` and its `;`, and the line of the `use`.
+     * The braces of a grouped import are part of that text, so they are not taken for
+     * a class body.
      *
      * @return list<array{text: string, line: int}>
      */
@@ -95,9 +79,8 @@ final class PhpImportParser
             } elseif ($token === '}') {
                 --$depth;
             } elseif (is_array($token) && $token[0] === T_NAMESPACE) {
-                // The imports of `namespace App { ... }` are top level, so its
-                // brace opens no level. The one that closes it is below zero,
-                // where nothing but the next namespace can follow.
+                // The imports of `namespace App { ... }` are top level, so its brace
+                // opens no level. The one that closes it takes the level below zero.
                 $index = $this->endOfNamespaceDeclaration($tokens, $index);
                 $depth = 0;
             } elseif ($depth === 0 && is_array($token) && $token[0] === T_USE && $this->opensAnImport($tokens, $index)) {
@@ -120,10 +103,9 @@ final class PhpImportParser
     }
 
     /**
-     * Tokenizing is nearly the whole cost here, and the class bodies after the
-     * imports are most of a file, so the source is cut after the last import.
-     * The match is loose: the word in a comment or a string only moves the cut
-     * further down, never in front of an import.
+     * Tokenizing is nearly the whole cost here, so the source is cut after the last
+     * import. The match is loose: the word in a comment or a string only moves the
+     * cut further down, never in front of an import.
      *
      * @return list<LexerToken>
      */
@@ -235,9 +217,8 @@ final class PhpImportParser
     }
 
     /**
-     * The keywords are case-insensitive and any whitespace may follow them, so
-     * `use FUNCTION App\helper;` is the same statement as the lowercase form.
-     * Requiring the whitespace keeps a class named `Functional` a class.
+     * Keywords are case-insensitive, so `use FUNCTION App\helper;` counts. Requiring
+     * whitespace after them keeps a class named `Functional` a class.
      */
     private function isNonClassImport(string $entry): bool
     {
@@ -245,8 +226,7 @@ final class PhpImportParser
     }
 
     /**
-     * The imported name, with any `as` alias dropped -- the alias renames the
-     * import locally and says nothing about which module it came from.
+     * The imported name, without any `as` alias.
      */
     private function nameOf(string $entry): string
     {

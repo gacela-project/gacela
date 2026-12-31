@@ -15,24 +15,15 @@ use function count;
 use function sprintf;
 
 /**
- * Every `extendService()` id, checked against what some Provider actually
- * `set()`s.
+ * Checks every `extendService()` id against what some Provider `set()`s. An
+ * extension on an id nothing stores is never applied and gives no error. The
+ * check runs every discovered Provider once, in a throwaway scope.
  *
- * An extension on an id nothing ever stores is accepted, scheduled on every
- * scope, and applied nowhere -- no exception, no event (#683). No runtime
- * moment can prove the miss, because module scopes build lazily and an
- * optional module may provide the id only in some deployments; a diagnostic
- * command can afford what the runtime cannot: running every discovered
- * Provider once, eagerly, into a throwaway scope.
+ * It reads `getRegisteredServices()`, not `provides()`: only `set()` applies an
+ * extension, so one on an id registered with `bind()` or `singleton()` is lost.
  *
- * The union is `getRegisteredServices()` on purpose, not the broader
- * `provides()`: the extension queue drains only through `set()`, so an id
- * registered via `bind()`/`singleton()` is a real registration whose
- * extension still never applies -- exactly what this check exists to say.
- *
- * An id both registered at application level and `set()` by a Provider is
- * the other silent miss: a module scope skips extensions on ids the
- * application container provides, so the Provider's value is never extended.
+ * Also reported: an id registered by the application and by a Provider, because
+ * the Provider's value is then not extended.
  */
 final class ServiceExtensionTargetCheck implements HealthCheck
 {

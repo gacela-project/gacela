@@ -16,13 +16,12 @@ use PhpParser\Node\Stmt\ClassLike;
 use function sprintf;
 
 /**
- * Module A may only reach module B through B's Facade -- gacela's central
- * architectural claim, checked wherever the source writes the other module's
- * name: expressions, headers, traits, attributes and caught exception types.
+ * Module A may only reach module B through B's Facade, checked wherever the source
+ * writes the other module's name: expressions, headers, traits, attributes and
+ * caught exception types.
  *
- * A boundary crossed through an injected dependency writes no name at the call
- * site, so it is invisible here; {@see CrossModuleMethodCallAnalyser} resolves
- * those by type instead.
+ * {@see CrossModuleMethodCallAnalyser} covers injected dependencies, where the call
+ * site writes no name.
  */
 final class CrossModuleViaFacadeAnalyser implements ClassAnalyserInterface
 {
@@ -75,8 +74,7 @@ final class CrossModuleViaFacadeAnalyser implements ClassAnalyserInterface
                 continue;
             }
 
-            // The owning module published it, so naming it is not a crossing to
-            // justify -- that is what publishing a class means.
+            // The owning module published it, so naming it is allowed.
             if ($this->boundary->isPublicApi($referenced)) {
                 continue;
             }

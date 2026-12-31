@@ -15,21 +15,12 @@ use function is_writable;
 use function sprintf;
 
 /**
- * Whether the cache Gacela was told to keep can actually be written.
+ * Whether the cache directory can actually be written. A failed write is ignored
+ * at runtime, so without this the application pays the cold cost on every
+ * request and nothing says so. {@see CacheStalenessCheck} finds no files then.
  *
- * A cache directory that cannot be written to costs nothing at runtime and
- * everything in production: writing is best-effort by design -- an application
- * must not fail because an optimisation could not be stored -- so a project
- * that enabled caching, deployed, and got a directory it has no permission on
- * runs correctly and pays the cold cost on every request, with nothing said.
- *
- * {@see CacheStalenessCheck} cannot report it either: with no directory there
- * are no cache files to compare against their sources, so it answers "nothing
- * to check" and the run looks healthy.
- *
- * Deliberately read-only, unlike {@see \Gacela\Framework\Cache\WritableDirectory},
- * which creates the directory to find out. A command whose job is to report the
- * state of things should not be the reason that state changed.
+ * Read-only, unlike {@see \Gacela\Framework\Cache\WritableDirectory}, which
+ * creates the directory to find out.
  */
 final class CacheWritabilityCheck implements HealthCheck
 {
@@ -73,8 +64,8 @@ final class CacheWritabilityCheck implements HealthCheck
                 : $this->unwritable(sprintf('%s exists but cannot be written to', $this->cacheDir));
         }
 
-        // Not yet created is normal -- the first write makes it. What matters is
-        // whether that write can succeed, which is the parent's business.
+        // A missing directory is normal, because the first write creates it.
+        // That needs a writable parent.
         $parent = dirname($this->cacheDir);
 
         if (is_dir($parent) && ($this->isWritable)($parent)) {

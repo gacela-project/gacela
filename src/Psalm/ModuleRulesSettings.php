@@ -8,8 +8,8 @@ use Psalm\Exception\ConfigException;
 use SimpleXMLElement;
 
 /**
- * The declared-module-rules check's configuration, read off the
- * `<pluginClass>` element.
+ * The declared-module-rules check's configuration, read off the `<pluginClass>`
+ * element.
  *
  * ```xml
  * <pluginClass class="Gacela\Psalm\Plugin">
@@ -19,9 +19,8 @@ use SimpleXMLElement;
  * </pluginClass>
  * ```
  *
- * `file` is the same JSON `debug:graph --check --rules` reads, resolved from
- * Psalm's working directory. One file, two readers: a boundary that held in CI
- * and not in the editor would be a boundary nobody trusts.
+ * `file` is the same JSON `debug:graph --check --rules` reads, resolved from Psalm's
+ * working directory.
  */
 final class ModuleRulesSettings
 {
@@ -37,9 +36,8 @@ final class ModuleRulesSettings
     }
 
     /**
-     * Null when no `<moduleRules>` is present, which is the check staying off.
-     * A `<moduleRules>` missing either of its two required attributes throws
-     * instead: a rule that quietly does nothing reads as a green check.
+     * Null when no `<moduleRules>` is present, which leaves the check off. One missing
+     * either of its two required attributes throws.
      *
      * @throws ConfigException
      */

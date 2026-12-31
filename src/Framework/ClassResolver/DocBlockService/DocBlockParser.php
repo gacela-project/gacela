@@ -44,24 +44,16 @@ final class DocBlockParser
 
     /**
      * The return type of `@method <type> <name>(`, or an empty string when the
-     * docblock declares no such tag.
+     * docblock declares no such tag. A sentence that mentions the method does not
+     * count.
      *
-     * Matched as a tag rather than as "the first line containing the name":
-     * that read the line's fourth space-separated token, so a sentence
-     * mentioning your own accessor answered for it with whatever word sat in
-     * that position -- `Use getFacade() to reach the module.` resolved
-     * `getFacade()` to a class called `wrapper.`, and the failure arrived as
-     * "Missing the concrete return type" pointing at a docblock that states it.
-     *
-     * `\b` rather than a required `(`, because a tag written without the
-     * parameter list resolved before and still does. It also keeps a longer
-     * accessor from answering for a shorter one: `getFacade` does not match
-     * `getFacadeExtended`, where no boundary falls.
+     * `\b` rather than a required `(`, because the tag may be written without a
+     * parameter list. It also keeps `getFacadeExtended` from answering for
+     * `getFacade`.
      */
     private function returnTypeOfMethodTag(string $docBlock, string $method): string
     {
-        // Callers spell the method both ways -- `__call()` hands over a bare
-        // name, and the resolver's own tests ask with the parentheses.
+        // Callers pass the method with or without the parentheses.
         $name = rtrim($method, '()');
 
         $pattern = '#@method\s+(?:static\s+)?([^\s(]+)\s+' . preg_quote($name, '#') . '\b#';

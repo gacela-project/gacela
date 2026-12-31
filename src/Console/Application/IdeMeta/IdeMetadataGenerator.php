@@ -40,16 +40,15 @@ final class IdeMetadataGenerator
             );
         }
 
-        // Unfiltered on purpose: the file describes the whole application, and
-        // a partial scan would drop every id the filter left out.
+        // Unfiltered, because the file describes the whole application.
         $map = $this->scanner->scan($modules ?? $this->modulesFinder->findAllAppModules(''));
         $content = $this->renderer->render($map);
         $path = IdeMetadataPath::fileIn($this->appRootDir);
 
         $changed = $this->currentContent($path) !== $content;
 
-        // Identical bytes are not rewritten: it would move the modification
-        // time of a file an editor watches, for no change.
+        // Identical content is not rewritten, so the modification time of a file
+        // an editor watches does not change.
         if ($changed && !$dryRun) {
             $this->io->mkdir(IdeMetadataPath::directoryIn($this->appRootDir));
             $this->io->filePutContents($path, $content);

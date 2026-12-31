@@ -51,14 +51,8 @@ final class AllAppModulesFinder
     }
 
     /**
-     * The class this file declares, when it is a Facade -- and nothing more.
-     *
-     * The module used to be built first and the Facade question asked of it
-     * afterwards, so every class in the project got an `AppModule`: three class
-     * resolvers run for a Factory, a Config and a Provider, each one resolving
-     * to an *instance*, and the whole thing discarded for the ~90% of classes
-     * that are not Facades at all. Asking first costs a `ReflectionClass` and
-     * answers for the same set.
+     * The class this file declares, when it is a Facade. Checked before the module is
+     * built, because that resolves an instance of every pillar.
      *
      * @return ?class-string
      */
@@ -135,22 +129,11 @@ final class AllAppModulesFinder
     }
 
     /**
-     * Whether the file declares a class that extends anything at all.
+     * Whether the file declares a class that extends anything at all. If not, it
+     * cannot hold a Facade, and loading its class is not needed.
      *
-     * A Facade is accepted by descent from `AbstractFacade`, so a file where
-     * no class extends anything cannot hold one -- and `class_exists()` on it
-     * costs the autoloader a compile of a class this finder will reject. That
-     * is most of the project: 454 of 1627 classes here.
-     *
-     * Loose on purpose, and matched anywhere rather than anchored to the start
-     * of a line. The two directions are not symmetric: a false positive costs
-     * one load, and a false negative loses a module silently -- the fault this
-     * finder's own history is full of. So the pattern is written to over-match.
-     * Text inside a comment or a heredoc counts, an attribute or a modifier
-     * before `class` does not hide it, and `class Foo\n    extends Bar` is
-     * matched because `\s+` spans newlines. So is a comment between the words,
-     * whatever it holds, a name with letters outside ASCII, and a keyword in
-     * capitals.
+     * The pattern matches too much on purpose, comments and heredocs included: a
+     * wrong match costs one load, a missed one loses a module silently.
      */
     private function declaresSomethingThatExtends(string $fileContent): bool
     {
@@ -165,14 +148,9 @@ final class AllAppModulesFinder
     }
 
     /**
-     * Any descendant counts, not only a direct child. A project that puts its
-     * own base facade in between -- `RealFacade extends ProjectBaseFacade
-     * extends AbstractFacade` -- is a normal shape, and comparing the immediate
-     * parent by name dropped every one of those modules from list, doctor,
-     * graph and cache-warm without saying so.
-     *
-     * isSubclassOf() is false for AbstractFacade itself, which is what we want:
-     * the base class is not a module.
+     * Any descendant counts, because a project may put its own base facade in
+     * between. isSubclassOf() is false for AbstractFacade itself, which is not a
+     * module.
      *
      * @param class-string $className
      */

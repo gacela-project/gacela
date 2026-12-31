@@ -10,7 +10,7 @@ use Symfony\Component\Console\Application;
 (static function (): void {
 
     // PHP shows notices on the standard output of a command line. One in the
-    // code of the project, printed beside a --json document, made it unreadable.
+    // code of the project would make a --json document unreadable.
     $keepNoticesOffStdout = static function (): void {
         if (!function_exists('ini_get') || !function_exists('ini_set')) {
             return;

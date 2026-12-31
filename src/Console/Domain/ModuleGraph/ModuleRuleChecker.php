@@ -11,13 +11,8 @@ use Gacela\StaticAnalysis\NamespaceMatch;
 use function array_keys;
 
 /**
- * The declared module rules, read against the graph the project actually has.
- *
- * Two findings come out of one pass, and both matter. A forbidden dependency is
- * the rule doing its job. A rule naming a module nobody has any more is the rule
- * having quietly stopped doing it -- the same failure the cycle allow list
- * guards against, for the same reason: a boundary that no longer matches
- * anything still reads as a boundary being watched.
+ * The declared module rules, checked against the project's graph. It reports
+ * forbidden dependencies, and rules that name a module that no longer exists.
  */
 final class ModuleRuleChecker
 {
@@ -59,9 +54,8 @@ final class ModuleRuleChecker
     }
 
     /**
-     * A namespace that names no module of its own still governs something when
-     * modules live underneath it, which is how a rule about a whole area of the
-     * app is written.
+     * A namespace that is no module itself is still valid when modules live below it:
+     * that is how a rule covers a whole area of the app.
      *
      * @param list<string> $modules
      */

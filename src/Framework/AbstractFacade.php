@@ -9,13 +9,10 @@ use Gacela\Framework\Attribute\CacheableTrait;
 use Gacela\Framework\ClassResolver\Factory\FactoryResolver;
 
 /**
- * One pillar accessor lives here, {@see getFactory()}, and it is the only one a
- * Facade has for free. `gacela.facadeOnlyDelegates` accepts three more roots,
- * and each arrives with the trait that declares it: `ConfigResolverAwareTrait`
- * for `getConfig()`, `DeclaredTypeResolverAwareTrait` for `getResolvedType()`,
- * `ServiceResolverAwareTrait` plus a `#[ServiceMap]` accessor for
- * `getProvider()`. Writing one without its trait is `Call to undefined method`
- * at runtime, so the rule's tip names them too.
+ * The only accessor a Facade has by default is {@see getFactory()}. Three more
+ * come with a trait: `getConfig()` with `ConfigResolverAwareTrait`,
+ * `getResolvedType()` with `DeclaredTypeResolverAwareTrait`, and `getProvider()`
+ * with `ServiceResolverAwareTrait` plus a `#[ServiceMap]`.
  *
  * @template TFactory of AbstractFactory = AbstractFactory
  */
@@ -30,9 +27,8 @@ abstract class AbstractFacade
     {
         self::resetFactories();
 
-        // Deliberately not clearMethodCache(): that clears whatever backend is
-        // registered, and this path is reached by every Gacela::resetCache(),
-        // including the one GacelaTestCase runs per test.
+        // Not clearMethodCache(): that would also clear a backend the application
+        // registered, on every Gacela::resetCache().
         CacheableConfig::clearFrameworkOwnedStorage();
     }
 

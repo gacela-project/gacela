@@ -14,9 +14,6 @@ use PHPStan\Rules\Rule;
  * Adapts a {@see MethodAnalyserInterface} to PHPStan, the way
  * {@see InClassAnalyserRule} adapts a whole-class one.
  *
- * Each rule stays a class of its own because that is how a consumer registers
- * and suppresses it -- only the adapting is shared.
- *
  * @implements Rule<InClassMethodNode>
  *
  * @internal

@@ -24,9 +24,9 @@ final class WritableDirectory
     }
 
     /**
-     * Creates a directory that is gone, and says whether it did. A deploy or a
-     * test can remove it while the process runs, and the remembered verdict
-     * would keep it from ever being created again.
+     * Creates a directory that is gone, and says whether it did. A deploy or a test
+     * can remove it while the process runs, and the remembered answer would then be
+     * wrong.
      */
     public static function recreate(string $directory): bool
     {

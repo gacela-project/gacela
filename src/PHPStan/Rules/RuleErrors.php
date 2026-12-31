@@ -28,8 +28,7 @@ final class RuleErrors
             $builder = RuleErrorBuilder::message($violation->message)
                 ->identifier($violation->identifier);
 
-            // PHPStan renders a tip on its own line under the error, which is
-            // where the correction belongs -- the message says what is wrong.
+            // PHPStan renders a tip on its own line under the error.
             if ($violation->tip !== null) {
                 $builder->tip($violation->tip);
             }

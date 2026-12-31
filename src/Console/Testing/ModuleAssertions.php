@@ -39,35 +39,23 @@ use const JSON_THROW_ON_ERROR;
  * self::assertModuleRulesHold(__DIR__ . '/module-rules.json');
  * ```
  *
- * Every answer here comes from the graph `debug:graph --check` reads, through
- * the same {@see ModuleGraphBuilder}, cycle detector, allow list and rule
- * checker. That is the whole point: a boundary decision that held in CI and not
- * in the test suite -- or the other way round -- is a decision nobody can act
- * on, so the two are the same code rather than two readings of one idea.
+ * They read the same graph as `debug:graph --check`, so the test suite and CI
+ * agree. The application must be bootstrapped first, and `setAppModulePaths()`
+ * applies as it does on the command line.
  *
- * **Why this lives in the Console namespace.** The module graph is built by
- * scanning source files, which is console work, and `Gacela\Framework` does not
- * reference `Gacela\Console` in a single file. A framework that sells module
- * boundaries inverting its own would be a poor advertisement, so the slice
- * helper -- {@see \Gacela\Framework\Testing\GacelaTestCase::bootstrapModule()},
- * which needs only framework primitives -- stayed there and this came here. A
- * project with its own base test class writes `use ModuleAssertions;` and has
- * both.
- *
- * The application must be bootstrapped: these read the modules the running
- * configuration declares, which is what makes a filtered `setAppModulePaths()`
- * mean the same thing here as it does on the command line.
+ * This trait is not in `Gacela\Framework`, which must not reference
+ * `Gacela\Console`.
+ * {@see \Gacela\Framework\Testing\GacelaTestCase::bootstrapModule()} tests a
+ * module on its own.
  */
 trait ModuleAssertions
 {
     /**
      * Assert that a module's dependencies are all covered by the given list.
      *
-     * A module is named by any class inside it -- its Facade, by convention --
-     * or by its namespace. An allowance may name a namespace that holds several
-     * modules, which is how a decision about a whole area of an application is
-     * written; naming a module the running configuration does not scan fails
-     * rather than passing on an empty dependency list.
+     * Name a module by any class directly in its namespace, usually its Facade, or by
+     * the namespace. An allowance may name a namespace that holds several modules. A
+     * module the running configuration does not scan fails.
      *
      * @param list<string> $allowedModules facade classes or module namespaces
      */
@@ -106,11 +94,9 @@ trait ModuleAssertions
     /**
      * Assert that the module graph holds no dependency cycle nobody reviewed.
      *
-     * The optional file has the shape `debug:graph --check --allowed-cycles`
-     * reads -- a list of entries, each with a `modules` list and a `reason` --
-     * and is as self-invalidating here as it is there: an allowance whose cycle
-     * has since been broken fails, because an allow list that outlives what it
-     * allows is only a way to keep the check quiet.
+     * The optional file is the one `debug:graph --check --allowed-cycles` reads: a
+     * list of entries, each with a `modules` list and a `reason`. An allowance whose
+     * cycle no longer exists fails too.
      */
     protected static function assertNoModuleCycles(string $allowedCyclesFile = ''): void
     {
@@ -143,12 +129,8 @@ trait ModuleAssertions
     }
 
     /**
-     * Assert that the declared module rules hold against the graph the
-     * application actually has.
-     *
-     * The file is the one `debug:graph --check --rules` reads, and the one the
-     * PHPStan and Psalm rules read: a project keeps a single `module-rules.json`
-     * and enforces it from wherever it is looking.
+     * Assert that the declared module rules hold. The file is the one
+     * `debug:graph --check --rules` and the PHPStan and Psalm rules read.
      */
     protected static function assertModuleRulesHold(string $rulesFile): void
     {
@@ -197,13 +179,9 @@ trait ModuleAssertions
     }
 
     /**
-     * The module a caller named: the namespace of the class, when it is one,
-     * and otherwise the string itself.
-     *
-     * Any class inside a module names it, so a Factory or a domain service in
-     * the module's own namespace works as well as the Facade. A class in a
-     * *sub*namespace does not, and that mistake is caught by the module not
-     * being in the graph rather than by guessing which ancestor was meant.
+     * The module a caller named: the namespace of the class, when it is one, and
+     * otherwise the string itself. A class in a subnamespace gives a namespace that is
+     * not in the graph, and the assertion fails on that.
      */
     private static function gacelaNamespaceOf(string $module): string
     {
@@ -230,8 +208,7 @@ trait ModuleAssertions
     }
 
     /**
-     * The imports that write the edges *inside* one cycle -- every module of it
-     * reaching every other one, which is what a cycle is.
+     * The imports that write the edges inside one cycle.
      *
      * @param list<AppModule>             $modules
      * @param array<string, list<string>> $graph
@@ -253,14 +230,9 @@ trait ModuleAssertions
     }
 
     /**
-     * The `use` statements that write one edge, each as `file:line`.
-     *
-     * The line is where the statement opens; a grouped import reaching two
-     * modules is one statement and reports one line for both. What is *not*
-     * here is a dependency that arrives without an import -- a fully qualified
-     * name written inline, or a class-string in configuration -- because the
-     * graph does not see those either, so nothing can be reported that the
-     * check did not find.
+     * The `use` statements behind one edge, each as `file:line`. The graph does not
+     * see a fully qualified name written inline or a class-string in configuration,
+     * so neither appears here.
      *
      * @param list<AppModule> $modules
      */

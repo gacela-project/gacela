@@ -17,26 +17,14 @@ use function array_key_exists;
 
 /**
  * Types `getFacade()`/`getFactory()`/`getConfig()` from the `#[ServiceMap]`
- * attribute that already declares them.
+ * attribute that declares them.
  *
- * Without this, those calls are undefined methods that have to be silenced, and
- * a silenced call is not a typed one: it degrades to `mixed`, which stops the
- * analyser checking the entire chain behind the accessor, not just the accessor.
- * The attribute already carries the method name and the class it resolves to.
+ * It does not look at parents, because attributes do not inherit and the call would
+ * fail at runtime.
  *
- * The runtime reads `#[ServiceMap]` off the concrete class only -- attributes do
- * not inherit -- so this deliberately does not walk parents. Being more generous
- * than the resolver would type-check calls that fail at runtime, which is worse
- * than the suppression it replaces.
- *
- * On AnnotationMethodReflection: PHPStan covers neither implementing
- * ExtendedMethodReflection nor constructing this class under its backward
- * compatibility promise -- `@api` on the interface means it is safe to *call*,
- * not safe to implement. Both options can break on a PHPStan minor, so the
- * tiebreaker is which one PHPStan keeps in step with its own interface: this is
- * their canonical implementation of it, updated whenever the interface grows,
- * whereas a hand-rolled one silently becomes abstract-incomplete and fatals in
- * every consumer's CI. It also spares us re-deriving 27 methods of semantics.
+ * AnnotationMethodReflection is outside PHPStan's backward compatibility promise,
+ * and so is implementing ExtendedMethodReflection. This one is safer: PHPStan
+ * updates it whenever that interface grows.
  */
 final class ServiceMapMethodsClassReflectionExtension implements MethodsClassReflectionExtension
 {
@@ -104,20 +92,16 @@ final class ServiceMapMethodsClassReflectionExtension implements MethodsClassRef
             return null;
         }
 
-        // Read natively, through the shared query the runtime resolves against:
-        // ClassReflection's own attribute accessor postdates the `^2.0` PHPStan
-        // a consumer may be on, and re-deriving which attribute wins here is how
-        // the analyser and the runtime come to disagree.
+        // Read natively: ClassReflection's own attribute accessor is newer than the
+        // oldest `^2.0` PHPStan. The runtime uses the same query, so both agree.
         $className = ServiceMapAccessors::classNameFor($classReflection->getNativeReflection(), $methodName);
 
         if ($className === null) {
             return null;
         }
 
-        // Asked of PHPStan rather than the autoloader: a class it knows from the
-        // files it scanned is one it can type, whether or not this process can
-        // load it. A mapping to a class it does not know resolves to nothing at
-        // runtime either, so typing it would only move the failure.
+        // Asked of PHPStan and not the autoloader: it can type a class it scanned,
+        // even when this process cannot load it.
         if (!$this->reflectionProvider->hasClass($className)) {
             return null;
         }

@@ -15,28 +15,9 @@ use function is_string;
 use function var_export;
 
 /**
- * A PHP value as the source you would write for it, on one line.
- *
- * `var_export()` is the obvious way to do this and is wrong wherever the result
- * is placed inside something already formatted. It emits `array (` on its own
- * line and indents the body from column zero, so an array default rendered into
- * a constructor call came out as:
- *
- *     $data['meta'] ?? array (
- *   'a' => 1,
- *   'b' =>
- *   array (
- *     'c' => 2,
- *   ),
- * ),
- *
- * -- valid PHP, mangled to read, and committed by whoever ran `dto:generate`.
- * The same call put line breaks into a `debug:dependencies` listing, whose
- * whole shape is one parameter per line, and into the `detail` field of the
- * JSON those commands emit.
- *
- * Scalars are still `var_export()`: it already quotes and escapes strings the
- * way PHP source needs, and there is nothing to reformat.
+ * A PHP value as source on one line. `var_export()` spreads an array over several
+ * lines, which breaks generated code, the `debug:dependencies` listing and the
+ * `detail` field of the JSON output. Scalars still use it.
  */
 final class PhpValue
 {
@@ -46,9 +27,8 @@ final class PhpValue
             return self::exportArray($value);
         }
 
-        // `var_export()` spells it `NULL`, and the same generator writes a
-        // lowercase `null` for a property with no declared default -- so both
-        // spellings would sit in one generated file.
+        // `var_export()` writes `NULL`, and the generator writes `null` elsewhere
+        // in the same file.
         if ($value === null) {
             return 'null';
         }
@@ -67,9 +47,6 @@ final class PhpValue
      */
     private static function exportArray(array $value): string
     {
-        // No case for the empty array: the loop below adds nothing and the
-        // brackets are written either way, so `[]` falls out of the general
-        // path. A special case for it was dead the day it was written.
         $isList = array_is_list($value);
         $parts = [];
 

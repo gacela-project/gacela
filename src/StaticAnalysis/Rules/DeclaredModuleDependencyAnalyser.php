@@ -16,29 +16,12 @@ use PhpParser\Node\Stmt\ClassLike;
 use function sprintf;
 
 /**
- * The dependencies a project declared it would not have, checked where they are
- * written rather than after the fact.
+ * The dependencies a project declared it would not have, reported on the line that
+ * creates them. `debug:graph --check` applies the same rules file to the whole graph.
  *
- * `debug:graph --check` reads the same rules over the whole graph, which is the
- * CI gate; this is the same decision arriving in the editor, on the line that
- * creates the edge. One rule file feeds both, because a boundary that holds in
- * one place and not the other is a boundary nobody trusts.
- *
- * Cycles are the one thing the graph could refuse on its own. Everything else --
- * billing must not reach back-office, reporting reads and nothing more -- is a
- * decision that has to be written down before any tool can hold anyone to it.
- *
- * `#[PublicApi]` is deliberately *not* honoured here, unlike in the two
- * cross-module rules. Those ask "may this class be touched without going through
- * the Facade", which is what publishing a class answers. This one asks whether
- * two modules may be coupled at all, and a published class does not make a
- * forbidden edge allowed -- the edge is the finding, whatever sits at the end
- * of it.
- *
- * `debug:graph --check` enforces the same rules file over module-to-module edges
- * built from imports, where no attribute is visible. Exempting here alone would
- * leave the editor green and the CI gate red on the same code, and the paragraph
- * above is what says why that is not worth doing.
+ * `#[PublicApi]` is not honoured here, unlike in the two cross-module rules: it says a
+ * class may be used without the Facade, not that the two modules may depend on each
+ * other. `debug:graph --check` cannot see the attribute either.
  */
 final class DeclaredModuleDependencyAnalyser implements ClassAnalyserInterface
 {

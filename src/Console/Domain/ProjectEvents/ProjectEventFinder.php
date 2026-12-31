@@ -21,52 +21,23 @@ use function str_ends_with;
 use function str_starts_with;
 
 /**
- * The events an application declares, as opposed to the ones Gacela ships.
+ * The events an application declares, for `debug:events` and `doctor`. It walks
+ * the same directories as module discovery.
  *
- * A project dispatching its own events through Gacela's dispatcher gets the
- * same guard, matching and memo the framework's events get -- and, without
- * this, none of the tooling that reports on them: `debug:events` listed only
- * `Gacela\Framework\Event\*`, so a project event was invisible to the one
- * command whose job is to answer "what is listening to what", and `doctor`
- * could not judge a listener registered against one.
+ * Every `.php` file is read, but a class is only loaded when the file names
+ * `GacelaEventInterface` or is called `*Event.php`, because loading every class
+ * is slow.
  *
- * Found by walking the directories discovery already walks -- the configured
- * `appModulePaths`, or the application root -- rather than by a second scanner
- * or a scan of `vendor/`. It is the same file iterator the module finders take,
- * so a command that asks for both pays for the walks it starts, and `vendor/`
- * is pruned before it is ever reached.
- *
- * ## Which files are opened, and which classes are loaded
- *
- * Every `.php` file under those paths is read, as the module finders already
- * read them. A class is *loaded* only when the file looks like it could hold
- * an event, because loading is what costs: a whole-project `class_exists()`
- * sweep is 147ms on an application of 126 modules, and this runs inside
- * `debug:events` and `doctor`.
- *
- * Two things make a file a candidate, and either is enough:
- *
- * - it names `GacelaEventInterface`, which an event implementing it directly
- *   must do;
- * - it is named `*Event.php`, which is the convention the framework's own
- *   events follow and the one `docs/events.md` recommends.
- *
- * What that misses is an event that neither names the interface nor ends in
- * `Event` -- `class InvoiceIssued extends DomainEvent`, where the parent
- * carries the interface. The parent is found and reported (a listener target,
- * exactly as an abstract framework event is), the child is not. Naming either
- * the interface or the suffix is enough to be listed, and `debug:events` is
- * where a project sees which of its events Gacela knows about.
+ * An event with neither is missed, such as `InvoiceIssued extends DomainEvent`,
+ * where only the parent names the interface.
  */
 final class ProjectEventFinder
 {
     private const string EVENT_FILE_SUFFIX = 'Event.php';
 
     /**
-     * The framework's own events are catalogued from the installed package, so
-     * finding them again here would list every one of them twice in a project
-     * whose scan path happens to include Gacela's source -- which is exactly
-     * the shape of Gacela's own repository.
+     * The framework's own events come from the installed package. Finding them here
+     * too would list them twice when the scan path includes Gacela's source.
      */
     private const string FRAMEWORK_EVENT_NAMESPACE = 'Gacela\\Framework\\Event\\';
 
@@ -93,15 +64,14 @@ final class ProjectEventFinder
             $class = $this->eventClassIn($fileInfo);
 
             if ($class !== null) {
-                // Keyed by the class name so a file reached twice -- two
-                // configured paths overlapping -- is one entry.
+                // Keyed by the class name, because overlapping paths reach a file
+                // twice.
                 $classes[$class] = $class;
             }
         }
 
-        // Sorted so two runs of one project agree, whatever order the
-        // filesystem hands the directories over in; `sort()` drops the keys,
-        // which is what makes this a list.
+        // Sorted, because the filesystem gives the directories in any order.
+        // `sort()` also drops the keys.
         sort($classes);
 
         /** @var list<class-string> $classes */
@@ -141,10 +111,8 @@ final class ProjectEventFinder
             return null;
         }
 
-        // The one load, and the one thing that actually decides: a file can
-        // name the interface for any reason -- a listener type-hints it, a
-        // service imports it -- and only the class itself says whether an event
-        // is what this is.
+        // A file can name the interface for other reasons, such as a type-hint, so
+        // the class itself decides.
         try {
             return is_a($class, GacelaEventInterface::class, true) ? $class : null;
         } catch (Throwable $throwable) {
@@ -160,14 +128,8 @@ final class ProjectEventFinder
     }
 
     /**
-     * A declared project namespace wins when there is one: it is what the
-     * application already told discovery its classes are called, so a fixture
-     * or a vendored path that slipped into a scan path is not mistaken for the
-     * project's own event.
-     *
-     * With none declared, everything outside the framework's event namespace
-     * counts -- `setProjectNamespaces()` is optional, and an application that
-     * skipped it still has events.
+     * A declared project namespace decides when there is one. Otherwise everything
+     * outside the framework's event namespace counts.
      */
     private function isProjectNamespace(string $namespace): bool
     {

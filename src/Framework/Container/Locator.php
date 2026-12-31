@@ -17,9 +17,8 @@ final class Locator implements LocatorInterface
     private static ?Locator $instance = null;
 
     /**
-     * One Locator per container. A single one bound to the first container it
-     * met kept answering from it: an empty one when `Gacela::get()` ran before
-     * bootstrap, the old one after a second bootstrap.
+     * One Locator per container. A shared one would keep answering from the first
+     * container it met, also after a second bootstrap.
      *
      * @var WeakMap<Container, Locator>|null
      */

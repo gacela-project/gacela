@@ -47,19 +47,9 @@ final class ErrorSuggestionHelper
     }
 
     /**
-     * Tips for a class the resolver could not find, phrased in terms of the
-     * kind it was actually looking for.
-     *
-     * These replace a fixed `facade_not_found` text that named `Facade` in
-     * every message. The two exceptions carrying these tips are raised for a
-     * `Provider` and for a docblock-declared kind, and a Facade is constructed
-     * rather than resolved -- so the advice named the one kind it could never
-     * be, directly under a message naming the right one.
-     *
-     * The base-class line is offered only where that base exists: the four
-     * pillars have an `Abstract*`, a kind declared through
-     * `addResolvableType()` has none, and inventing `AbstractExporter` sends
-     * the reader looking for a class Gacela does not ship.
+     * Tips for a class the resolver could not find, naming the kind it was looking
+     * for. The base class is only named when it exists: a kind declared through
+     * `addResolvableType()` may have no `Abstract*`.
      */
     public static function addResolvableTypeTip(string $resolvableType): string
     {
@@ -103,11 +93,8 @@ final class ErrorSuggestionHelper
 
     /**
      * Bootstrapped with `public/`, or with `__DIR__` in a test, Gacela finds no
-     * `gacela.php` and goes on. What is missing then is declared in the file a
-     * few directories up, and that is where the other advice sends the reader.
-     *
-     * An application below another one that needs no file of its own gets the
-     * sentence too, and it is true there.
+     * `gacela.php` and goes on. This names the file a few directories up, where the
+     * missing declaration usually is.
      *
      * @param string $rootDir the root directory of the application
      */

@@ -43,36 +43,14 @@ final class ConsoleSection
     }
 
     /**
-     * Why a module-listing run found nothing, in one place so every command
-     * that discovers modules answers in the same words.
+     * Why a module listing found nothing, in the same words for every command.
      *
-     * A filter that matched nothing and a project where nothing is a module are
-     * different answers, and `No modules match filter ""` gave the second in
-     * the words of the first -- quoting a filter the reader never typed.
+     * Discovery accepts a class that descends from `AbstractFacade`, whatever its
+     * suffix, and looks for it by the name of its file. A Facade whose namespace
+     * composer cannot map is skipped without an error, so the message names that.
      *
-     * The empty case names the cause worth naming: discovery reflects on the
-     * class to see whether it descends from `AbstractFacade`, so a Facade whose
-     * namespace composer cannot map is skipped in silence. The files are right
-     * there on disk, which is what makes an empty list read as a bug in the
-     * command rather than in the autoload map.
-     *
-     * It used to say "the filename carries the suffix", which is not what
-     * decides anything here: `AllAppModulesFinder` accepts by inheritance and
-     * never looks at a suffix, so a class extending `AbstractFacade` is a
-     * module whatever it is called. Sending a reader whose module is missing
-     * to rename files costs them the one thing this sentence exists to save.
-     * What the filename *does* decide is the class name discovery looks for,
-     * so a file declaring a differently named class is skipped -- which is the
-     * true half of what the old wording was reaching for.
-     *
-     * Both answers name the paths that were scanned. `appModulePaths` narrows
-     * discovery to a subset of the project, so a module outside that subset is
-     * absent for a reason no amount of looking at the module itself reveals.
-     *
-     * An entry that is not a directory is reported apart from the ones that
-     * were walked, never among them: the two need opposite reactions, one
-     * saying where to look for the missing module and the other that the
-     * configuration names somewhere that is not there.
+     * It also names the scanned paths, because `appModulePaths` may leave the module
+     * out, and separately the configured entries that are not directories.
      *
      * @param list<string> $scannedPaths
      * @param list<string> $unscannedPaths configured entries that are not directories
@@ -120,9 +98,8 @@ final class ConsoleSection
     }
 
     /**
-     * Said only when it is true: a mapping added by hand to composer.json has
-     * no effect until Composer writes its autoloader again, and until then the
-     * files are there but no command finds the module.
+     * Said only when it is true: a mapping added by hand to composer.json has no
+     * effect until Composer writes its autoloader again.
      */
     public static function autoloadHint(OutputInterface $output, string $namespace, string $writtenPath): void
     {
@@ -138,12 +115,8 @@ final class ConsoleSection
     }
 
     /**
-     * What a `--dry-run` would write.
-     *
-     * "would replace" is said separately from "would create" because they are
-     * different answers: one of them loses whatever is in the file, and a
-     * preview that called both "would write" would hide exactly the case
-     * somebody runs a preview to check.
+     * What a `--dry-run` would write. "would replace" is said apart from "would
+     * create", because it loses what is in the file.
      *
      * @param list<PlannedFile> $planned
      */

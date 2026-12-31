@@ -14,17 +14,11 @@ use Gacela\Framework\Bootstrap\Package\RefusedPackage;
 use function array_map;
 
 /**
- * What package discovery did on this boot, and what it was asked to do.
+ * What package discovery did on this boot. Both `debug:container` and `doctor`
+ * read it, so they agree.
  *
- * Read by `debug:container`, which describes it, and by the `doctor` check,
- * which judges it -- one capture, so the description and the verdict cannot
- * disagree about the same application.
- *
- * The declarations are re-read from `installed.json` rather than taken from the
- * registry alone, because `dontDiscover(['*'])` means nothing was read and a
- * report that then said "no packages declare a config" would be describing the
- * switch instead of the application. Reading the manifest executes nothing: it
- * is the *config files* that are code, and this never opens one.
+ * The declarations are read again from `installed.json`, because with
+ * `dontDiscover(['*'])` discovery reads none. This never runs a config file.
  */
 final class PackageDiscoveryReport
 {

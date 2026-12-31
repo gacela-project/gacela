@@ -17,17 +17,11 @@ use function sprintf;
 
 /**
  * Reports a file named like a Facade that discovery did not turn into a module.
+ * Every other check only sees the modules that were found.
  *
- * Every other check starts from the modules that *were* found, so a module that
- * was never found is invisible to all of them. `list:modules` says "no modules
- * found" and names the cause only when nothing at all was discovered -- one
- * broken Facade in fifty leaves forty-nine modules and silence.
- *
- * Reported as a warning rather than an error because `Facade` is an ordinary
- * word: a project using Gacela beside a framework with its own facades has
- * classes ending in it that were never meant to be modules. `--strict` fails
- * the run for a project that wants it to. A file that PHP cannot parse is an
- * error: it is wrong whatever it was meant to be.
+ * A warning, because `Facade` is an ordinary word and the class may not be a
+ * module; `--strict` turns it into a failure. A file that PHP cannot parse is an
+ * error.
  */
 final class UndiscoveredFacadeCheck implements HealthCheck
 {

@@ -12,10 +12,8 @@ final class GlobalKey
     private static array $cache = [];
 
     /**
-     * A normalized key answers which suffix names a kind, so every entry is
-     * about the declarations in force when it was computed. Cleared by
-     * whoever changes them -- checking a stamp here instead cost more than the
-     * lookup it guarded, on the hottest path in resolution.
+     * Every entry depends on the declared suffixes, so whoever changes those calls
+     * this. Checking on each lookup would slow down the hottest path in resolution.
      *
      * @internal
      */

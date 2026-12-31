@@ -14,9 +14,8 @@ use Psalm\Plugin\EventHandler\Event\AfterClassLikeAnalysisEvent;
 /**
  * The half of the cross-module check that matches names written in the source.
  *
- * Registered only when the consumer supplies a root namespace, so the analyser
- * lives in a static: Psalm registers handlers by class-string and calls them
- * statically, leaving nowhere else to put configuration.
+ * Registered only when the consumer supplies a root namespace. The analyser lives
+ * in a static, because Psalm calls handlers statically.
  *
  * @see CrossModuleCallRules for the half that resolves receivers by type
  */
@@ -25,8 +24,7 @@ final class CrossModuleRules implements AfterClassLikeAnalysisInterface
     private static ?CrossModuleViaFacadeAnalyser $analyser = null;
 
     /**
-     * Null turns the rule back off, so invoking the plugin twice leaves the
-     * state its latest config asked for rather than whatever a previous one set.
+     * Null turns the rule off, so no state from an earlier config is left.
      */
     public static function configure(?CrossModuleSettings $settings): void
     {
@@ -64,8 +62,8 @@ final class CrossModuleRules implements AfterClassLikeAnalysisInterface
     }
 
     /**
-     * What the rule finds, apart from the reporting -- see
-     * {@see ClassRules::violationsIn()} for why the two are split.
+     * What the rule finds, apart from the reporting: see
+     * {@see ClassRules::violationsIn()}.
      *
      * @return list<Violation>
      */

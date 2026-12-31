@@ -102,12 +102,8 @@ final class DebugConfigCommand extends Command
     }
 
     /**
-     * The merged configuration as data, which is what both outputs render.
-     *
-     * `value` is the value itself rather than the string the table prints: a
-     * document exists so a consumer gets `true` and `3306` back as a boolean
-     * and an int, and diffing two environments on stringified values would turn
-     * every type difference into a text difference.
+     * The merged configuration as data, which both outputs render. `value` keeps its
+     * type, so a consumer gets `true` and `3306` and not strings.
      *
      * @return list<array{key: string, value: mixed, schema: string}>
      */

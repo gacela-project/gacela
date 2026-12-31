@@ -11,17 +11,9 @@ use function count;
 use function sprintf;
 
 /**
- * Whether the config paths a project declared actually match a file.
- *
- * `addAppConfig('conf/*.php')` for a directory named `config` bootstraps
- * perfectly: globbing a path that is not there yields no files, no file yields
- * no values, and an application with no configuration is a legitimate one. What
- * fails is the first thing to read a key, with an error about the key rather
- * than about the path that was supposed to provide it.
- *
- * {@see ConfigSchemaCheck} only sees this when the project declared a schema to
- * check the values against. This one needs no schema: a path that matches
- * nothing is worth saying out loud whatever the values were meant to be.
+ * Whether the config paths a project declared match a file. A mistyped path
+ * bootstraps without an error, and the first read of a key fails with a message
+ * about the key. {@see ConfigSchemaCheck} only sees this with a declared schema.
  */
 final class ConfigSourceCheck implements HealthCheck
 {

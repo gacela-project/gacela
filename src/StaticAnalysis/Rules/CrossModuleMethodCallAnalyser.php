@@ -16,11 +16,8 @@ use function sprintf;
 use function str_ends_with;
 
 /**
- * The boundary crossing {@see CrossModuleViaFacadeAnalyser} cannot see.
- *
- * That rule matches names written at the call site. In a codebase built the way
- * Gacela asks -- dependencies pushed through Providers and constructors -- a
- * call site names nothing:
+ * The boundary crossing {@see CrossModuleViaFacadeAnalyser} cannot see: a call on an
+ * injected dependency, where the call site does not name the class.
  *
  * ```php
  * public function __construct(private readonly InvoiceRepository $invoices) {}
@@ -31,13 +28,8 @@ use function str_ends_with;
  * }
  * ```
  *
- * The class appears once, in a constructor type-hint. So the rule that catches
- * the direct instantiation reports green on exactly the codebases most likely to
- * be crossing boundaries.
- *
- * The receiver's classes are resolved by the host and handed in, because that is
- * the one part neither php-parser nor this package can do: PHPStan reads them off
- * `Scope::getType()`, Psalm off its `NodeTypeProvider`.
+ * The host resolves the receiver's classes and hands them in: PHPStan from
+ * `Scope::getType()`, Psalm from its `NodeTypeProvider`.
  */
 final class CrossModuleMethodCallAnalyser
 {
@@ -140,9 +132,7 @@ final class CrossModuleMethodCallAnalyser
                 continue;
             }
 
-            // The owning module published it, so calling it is not a crossing to
-            // justify -- that is what publishing a class means. Asked after the
-            // configured list, which needs no reflection and so no autoload.
+            // Asked after the configured list, which needs no reflection.
             if ($this->boundary->isPublicApi($receiver)) {
                 continue;
             }
@@ -170,25 +160,14 @@ final class CrossModuleMethodCallAnalyser
     }
 
     /**
-     * The two crossings that are not collaborations.
+     * Two crossings are allowed.
      *
-     * An **exception** is read, not worked with. A module throws its own type
-     * and a neighbour catches it and asks for `getMessage()` -- the boundary a
-     * Facade protects is not crossed by that, and reporting it means every
-     * `catch` block of a typed exception is a finding. Measured on phel-lang,
-     * 24 of the 53 findings the rule raised were exactly this.
+     * An exception: a module throws its own type, and a neighbour that catches it only
+     * reads it.
      *
-     * A **named receiver** is the project saying "this one is a public contract
-     * whatever module it lives in". PHPStan's convention for a structural rule
-     * is a constructor parameter rather than a screenful of `ignoreErrors`
-     * restating decisions already made -- an error-message ignore also silences
-     * the *next* crossing that happens to be phrased the same way.
-     *
-     * `is_a()` with `allow_string` rather than a name comparison, so naming an
-     * interface covers what implements it and naming a base covers what extends
-     * it. It answers false for a class the analysis cannot load, which is why
-     * the exact name is tried first: an entry naming something unloadable still
-     * exempts itself.
+     * A named receiver, which the project declares a public contract. Naming an
+     * interface or a base class covers what implements or extends it. The exact name is
+     * compared first, because `is_a()` is false for a class that cannot be loaded.
      */
     private function isExempt(string $receiver): bool
     {

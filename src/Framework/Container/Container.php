@@ -55,13 +55,10 @@ use function substr;
  * Decorates the decoupled Container, adding the Locator and the service
  * lifecycle events.
  *
- * Composition rather than inheritance: `Gacela\Container\Container` is `final`
- * as of 1.0. Every method here forwards to the inner container.
- *
- * Implementing the interface does *not* keep that forwarding honest: the
- * container package adds a method to its concrete class before the interface can
- * take it, and an unforwarded one compiles fine and is simply unreachable. What
- * keeps this honest is {@see \GacelaTest\Integration\Architecture\ContainerForwardingCoverageTest}.
+ * The inner container is `final`, so every method here forwards to it. A
+ * method upstream adds outside `ContainerInterface` is unreachable until it is
+ * forwarded here; {@see \GacelaTest\Integration\Architecture\ContainerForwardingCoverageTest}
+ * checks that.
  *
  * @psalm-import-type BindingsMap from GacelaConfigFileInterface
  * @psalm-import-type Binding from \Gacela\Container\ContainerInterface
@@ -92,28 +89,19 @@ final class Container implements ContainerInterface
     private array $aliases = [];
 
     /**
-     * Kept local rather than delegated to the inner container, whose 2.0
-     * `afterResolving()` matches instances the same way but fires for *any*
-     * resolved value. A resolution hook handed a string cannot wire it,
-     * and a typed callback would TypeError -- see the object guard in
-     * {@see fireAfterResolving()}. Reconciling the two is a behaviour decision,
-     * not part of a dependency bump.
-     *
-     * Instance state, not static: `Gacela::resetCache()` rebuilds the container,
-     * which is what clears these.
+     * Kept here because the inner container's `afterResolving()` fires for any
+     * resolved value: a hook typed for an object would get a TypeError on a string.
+     * Not static, so `Gacela::resetCache()` clears them with the container.
      *
      * @var AfterResolvingMap
      */
     private array $afterResolvingHooks = [];
 
     /**
-     * The container built from the Gacela configuration, which holds the
-     * `#[Tag]` members for itself and every scope taken from it. Null on any
-     * other container: the members belong to the application whose module
-     * paths were scanned.
-     *
-     * Held at the root, so a scope reading a tag inherits them before whatever
-     * its Provider tagged, whichever container read the tag first.
+     * The container built from the Gacela configuration, which holds the `#[Tag]`
+     * members for itself and every scope taken from it. Null on any other
+     * container. Held at the root so a scope gets them before what its own
+     * Provider tagged.
      */
     private ?self $attributeTagsRoot = null;
 
@@ -177,8 +165,7 @@ final class Container implements ContainerInterface
 
     /**
      * The application container: every registration the configuration declares,
-     * applied in the order {@see withContainerConfiguration()} fixes, and
-     * announced as it goes.
+     * with a `BindingRegisteredEvent` for each.
      */
     public static function withConfig(Config $config): self
     {
@@ -189,22 +176,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * The container the four pillars -- Facade, Factory, Config, Provider --
-     * are constructed from, configured exactly like {@see withConfig()}.
-     *
-     * It used to be built from bindings and contextual bindings alone. A pillar
-     * constructor was then the one place `loadDefinitions()` could not fill --
-     * the container a project meets first disagreeing with `Gacela::container()`
-     * about the same id -- and the id-keyed registrations (aliases, factories,
-     * protected and lazy services, tags, handler registries, plugin stacks and
-     * the `extendService()` decorations) were absent from it altogether.
-     *
-     * Silent, where `withConfig()` announces. `BindingRegisteredEvent` describes
-     * *the configuration*, which is walked once however many containers apply
-     * it; dispatching again here would double every count a listener keeps and
-     * make `assertBindingRegistered()` report a registration that happened once
-     * as though it had happened twice. The application container is where the
-     * walk is announced, and this one applies the same declarations quietly.
+     * The container the four pillars are constructed from, configured exactly like
+     * {@see withConfig()}. It dispatches no `BindingRegisteredEvent`, or listeners
+     * would count every registration twice.
      *
      * @internal
      */
@@ -302,11 +276,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Whether the container actually owns something for this id -- a binding, a
-     * stored instance, or a singleton it has already resolved.
-     *
-     * Narrower than {@see has()}, which is also true of anything merely
-     * autowirable.
+     * Whether the container owns something for this id: a binding, a stored
+     * instance, or a singleton it has already resolved. {@see has()} is also true
+     * of anything that can only be autowired.
      */
     public function provides(string $id): bool
     {
@@ -363,10 +335,8 @@ final class Container implements ContainerInterface
      * Store anything under an id: a Closure is resolved on first read, and
      * every other value is handed back as it was given.
      *
-     * `mixed` on purpose. Psalm infers `Closure` from the call sites it can
-     * see and offers to narrow the signature to it -- which would reject
-     * `$container->set(Pool::class, new Pool())`, the form the documentation
-     * uses. Do not apply that fix.
+     * Keep `mixed`: Psalm offers to narrow it to `Closure`, which would reject
+     * `$container->set(Pool::class, new Pool())`.
      */
     public function set(string $id, mixed $instance): void
     {
@@ -453,10 +423,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Whatever a scope taken from now on registers under the id becomes this,
-     * in the scope of a module and in any other one. A module's Provider
-     * registers in its scope, after the application, so nothing that the
-     * application registers replaces its ids.
+     * Replace whatever a scope registers under the id from now on. A module's
+     * Provider registers in its scope after the application, so an application
+     * registration cannot replace its ids.
      *
      * @internal for the doubles of {@see \Gacela\Framework\Testing\GacelaTestCase}
      */
@@ -471,16 +440,10 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * A child container that resolves everything this one resolves, plus what
-     * is registered on it directly. Decorated in turn, so a scope keeps the
-     * Locator and the lifecycle events -- `createScope(): static` is typed that
-     * way upstream precisely so a decorator's scope is a decorator.
-     *
-     * This is how a module container is built: {@see \Gacela\Framework\AbstractFactory}
-     * takes one scope of the app container per Factory class, which is what
-     * makes `gacela.php` a once-per-bootstrap walk rather than a once-per-Factory
-     * one. A scope inherits the parent's plan registry, so the reflection a
-     * sibling already paid for is not paid again.
+     * A child container that resolves everything this one resolves, plus what is
+     * registered on it directly. {@see \Gacela\Framework\AbstractFactory} takes one
+     * scope of the application container per Factory class, so `gacela.php` is
+     * applied once and the reflection plans are shared.
      */
     public function createScope(): static
     {
@@ -498,12 +461,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Hand $facade to service closures instead of this container.
-     *
-     * Forwarded for completeness rather than for Gacela's own use: the
-     * constructor already points the inner container at this decorator, which
-     * is what lets a provider written as `static fn (Container $c) => ...`
-     * reach {@see getLocator()}. Calling this again redirects it somewhere else.
+     * Hand $facade to service closures instead of this container. The constructor
+     * already points the inner container at this decorator, which is how a closure
+     * reaches {@see getLocator()}.
      */
     public function withSelfReference(GacelaContainerInterface $facade): self
     {
@@ -574,9 +534,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * What the id is bound to, when that is not a class. The container builds
-     * classes only: for a missing one, an interface or another id it answers
-     * with null, and says nothing.
+     * What the id is bound to, when that is not a class. The container answers
+     * null for it without an error.
      *
      * @internal
      */
@@ -611,9 +570,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * The one service registered under $key in $tag, resolved on its own --
-     * a keyed tag is a lookup table, so the rest of the tag is never built.
-     * Throws naming the keys that exist when $key is not one of them.
+     * The one service registered under $key in $tag; the rest of the tag is not
+     * built. Throws naming the keys that exist when $key is not one of them.
      */
     public function taggedByKey(string $tag, string $key): mixed
     {
@@ -646,14 +604,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * The dependency graph as a tree, where {@see getDependencyTree()} returns
-     * the same classes flattened and deduplicated.
-     *
-     * Flattening removes what a dependency inspector is opened for: how deep
-     * something sits, which constructor parameter asked for it, that several
-     * parents pull in the same class, and where a cycle closes. A cycle is
-     * marked and cut rather than thrown, since inspecting a broken graph is
-     * exactly when this gets reached for.
+     * The dependency graph as a tree, where {@see getDependencyTree()} returns the
+     * same classes flattened and deduplicated. A cycle is marked and cut, not
+     * thrown.
      *
      * @param class-string $className
      */
@@ -663,9 +616,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Register a whole definition set from data rather than from a closure --
-     * the counterpart of `addBinding`/`addAlias`/`tag` for wiring that is
-     * generated, shared between environments, or diffed in review.
+     * Register a definition set from data: the counterpart of
+     * `addBinding`/`addAlias`/`tag`.
      *
      * ```php
      * $container->load([
@@ -674,14 +626,8 @@ final class Container implements ContainerInterface
      * ]);
      * ```
      *
-     * Every entry ends up calling the registration method it stands for, so a
-     * definition behaves exactly like its imperative equivalent. Later keys
-     * override earlier ones, which is what makes layering base + overrides
-     * work; 'tags' accumulate instead, the way `tag()` does.
-     *
-     * Returns the ids it registered, which is the only reliable answer to
-     * "what did this source register": reading them back off the container
-     * afterwards catches `bind()` and `set()` entries and misses the aliases.
+     * Later keys override earlier ones; 'tags' accumulate. Returns the ids it
+     * registered, aliases included, which cannot be read back off the container.
      *
      * @param array<array-key, mixed> $definitions
      * @param (callable(string):void)|null $onRegistered called per id, as each is registered
@@ -696,14 +642,8 @@ final class Container implements ContainerInterface
     /**
      * Load definitions from a '.php' file returning an array, or a '.json' file.
      *
-     * The path is used as given. Unlike `GacelaConfig::enableFileCache()`, it is
-     * not rebased under the application root: a definitions file is referenced
-     * from the config that names it, so `__DIR__` is the honest way to write it
-     * and a silent rebase would only move where the failure appears.
-     *
-     * YAML stays out on purpose -- there is no parser in the container, and
-     * adding one means a second runtime dependency. Once here, the documented
-     * path is `$container->load(Yaml::parseFile('services.yaml'))`.
+     * The path is not rebased under the application root, so write it with
+     * `__DIR__`. For YAML, use `$container->load(Yaml::parseFile('services.yaml'))`.
      *
      * @param (callable(string):void)|null $onRegistered called per id, as each is registered
      *
@@ -786,9 +726,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Superseded by {@see stats()}, whose shape upstream does cover with its
-     * backward compatibility promise. `ContainerInterface` declares it for the
-     * whole of container 2.x and drops it in container 3.0.
+     * Prefer {@see stats()}, whose shape the container's backward compatibility
+     * promise covers.
      *
      * @return StatsArray
      */
@@ -798,8 +737,7 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * The same counters as {@see getStats()} as a typed object rather than an
-     * array.
+     * The same counters as {@see getStats()}, as a typed object.
      */
     public function stats(): ContainerStats
     {
@@ -886,9 +824,8 @@ final class Container implements ContainerInterface
         $fileCacheEnabled = (new GacelaFileCache($config))->isEnabled();
         $cache = self::membershipCache($config);
 
-        // Read only with file caching on, as the class-name cache is: with it
-        // off, as in development, a new or renamed `#[Plugin]` class is seen
-        // on the next request without clearing anything.
+        // Read only with file caching on: without it, a new or renamed
+        // `#[Plugin]` class is seen on the next request.
         $members = $fileCacheEnabled ? $cache->read() : null;
         if ($members instanceof Members) {
             return $members;
@@ -912,9 +849,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Where a plugin stack is stored. The id of its interface can also hold one
-     * registered implementation, now or after the bootstrap, and
-     * `get(Interface::class)` means that one.
+     * Where a plugin stack is stored. Not the interface id itself, which may hold
+     * one registered implementation.
      *
      * @internal
      */
@@ -1062,9 +998,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Added on the first read of a tag rather than when the container is built,
-     * so an application that reads no tag never loads the members. They follow
-     * what `gacela.php` tagged; `tag()` skips an id already there.
+     * Added on the first read of a tag, so an application that reads no tag never
+     * loads the members. They follow what `gacela.php` tagged; `tag()` skips an id
+     * already there.
      */
     private function joinAttributeTag(string $tag): void
     {
@@ -1104,8 +1040,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Wrap an inner container this class did not build -- the scope returned by
-     * {@see createScope()}, which arrives already made.
+     * Wrap an inner container this class did not build: the scope returned by
+     * {@see createScope()}.
      */
     private function decorating(GacelaContainer $inner): self
     {
@@ -1137,15 +1073,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * The one place a Gacela configuration becomes a container. Both entry
-     * points above route through it so that "what a container is configured
-     * with" has a single answer: a second implementation is a second thing to
-     * drift, which is exactly how the pillar container came to disagree with
-     * the application one.
-     *
-     * $announce is off for every container after the first built from a given
-     * configuration -- see {@see forPillars()} for why the events belong to the
-     * configuration rather than to the container.
+     * The one place a Gacela configuration becomes a container, so the application
+     * and pillar containers cannot differ. $announce is off for every container
+     * after the first; see {@see forPillars()}.
      *
      * @param BindingsMap $bindings
      */
@@ -1215,15 +1145,12 @@ final class Container implements ContainerInterface
             self::notifyBindingRegistered($id, $announce);
         }
 
-        // Last, so the data layer wins: a definitions file is loaded to override
-        // what the config declares imperatively, and could not do that from any
-        // earlier position. Sources apply in declaration order, so the last one
-        // wins among themselves too.
+        // Last, so a definitions file overrides what the config declares with
+        // method calls.
         $container->loadDefinitions($containerConfig->getDefinitions(), $announce);
 
         // After every id is known: the interface leads to its stack only while
-        // nobody else registered that interface. An extension of the interface
-        // decorates whichever of the two it leads to.
+        // nobody else registered that interface.
         foreach ($pluginStacks as $contract => $plugins) {
             $stackId = self::pluginStackId($contract);
             $container->set($stackId, static fn (): LazyPluginStack => new LazyPluginStack(
@@ -1247,16 +1174,8 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Apply the declared definition sources, in the order they were declared,
-     * announcing each id they register.
-     *
-     * Definitions used to register silently. Naming what a source registered
-     * meant reconstructing it -- a file's contents are not in hand here, and
-     * reading the ids back off the container catches `bind()` and `set()`
-     * entries but misses the aliases, which live in a third registry -- so an
-     * undercount was traded for no count at all. Container 2.0 reports them
-     * directly, which closes it: a listener counting registrations now sees
-     * definitions and imperative bindings alike.
+     * Apply the definition sources in the order they were declared, announcing
+     * each id they register.
      *
      * @param DefinitionSources $sources
      */
@@ -1282,15 +1201,11 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Run the hooks matching a freshly resolved instance.
+     * Run the hooks matching a freshly resolved instance, by `instanceof`, so a
+     * hook registered on an interface covers every implementation.
      *
-     * The match is `instanceof`, not a lookup on the requested id, because the
-     * useful registration is an interface -- "after anything implementing
-     * LoggerAwareInterface is built".
-     *
-     * A hook that throws takes the built instance out of the container with
-     * it: a service whose hook wiring failed must not be served to the next
-     * caller as though it had succeeded. Its registration stays.
+     * A hook that throws removes the instance, so the next caller is not served a
+     * half-wired service. Its registration stays.
      */
     private function fireAfterResolving(string $id, mixed $instance): void
     {

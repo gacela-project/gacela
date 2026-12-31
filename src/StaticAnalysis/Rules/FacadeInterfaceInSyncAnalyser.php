@@ -15,18 +15,12 @@ use function sprintf;
 use function str_starts_with;
 
 /**
- * Reports public Facade methods missing from the Facade's own `*FacadeInterface`.
+ * Reports public Facade methods missing from the Facade's own `*FacadeInterface`,
+ * which consumers type-hinting the interface cannot reach. PHP already rejects the
+ * opposite.
  *
- * Only this direction can drift. PHP already rejects a class that fails to
- * implement an interface method, so the interface can never gain a method the
- * facade lacks -- but the facade grows public methods the interface never hears
- * about, and consumers type-hinting the interface silently cannot reach them.
- * That drift is invisible until someone reads both files side by side, and the
- * correction is breaking by then.
- *
- * The rule only applies when a facade explicitly implements the interface named
- * after it (`FooFacade` implements `FooFacadeInterface`), which is the author
- * opting in. A facade implementing unrelated interfaces is not drifting.
+ * Applies only when a facade implements the interface named after it (`FooFacade`
+ * implements `FooFacadeInterface`).
  */
 final class FacadeInterfaceInSyncAnalyser implements ClassAnalyserInterface
 {
@@ -57,13 +51,8 @@ final class FacadeInterfaceInSyncAnalyser implements ClassAnalyserInterface
                 continue;
             }
 
-            // Neither is a static method. The drift this rule exists to catch
-            // is a consumer holding the interface being unable to reach a
-            // method -- and a static one is not reached through an instance
-            // anyway, so requiring it in the interface would force every
-            // implementer, test doubles included, to carry a static factory.
-            // The sibling rule already treats a static method as outside the
-            // Facade's delegating surface, having no `$this` to delegate with.
+            // A static method is not reached through an instance, and requiring it
+            // would force every implementer to carry it.
             if ($method->isStatic()) {
                 continue;
             }

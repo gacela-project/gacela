@@ -10,18 +10,11 @@ use function sprintf;
 use function trim;
 
 /**
- * One thing `validate:config` has to say.
+ * One thing `validate:config` has to say, as data that is printed or written as
+ * JSON.
  *
- * The validators used to write straight to the output and return
- * `array{errors: bool, warnings: bool}`, so the messages *were* the report --
- * there was nothing to hand a `--json` consumer but the prose, and a CI job
- * wanting to know which binding failed had to grep for it. A finding carries
- * the same sentence as data, and the renderers decide how to say it.
- *
- * `symbol` and `style` live here rather than being derived from `status`
- * because the console output they reproduce is not uniform: a note has no
- * symbol, and an informational line is neither a pass nor a problem. Deriving
- * them would have meant changing lines this refactor exists to leave alone.
+ * `symbol` and `style` do not follow from `status`: a note has no symbol, and a
+ * failed validator prints without a cross.
  */
 final class ValidationFinding
 {
@@ -60,8 +53,7 @@ final class ValidationFinding
     }
 
     /**
-     * Neither a pass nor a problem: something the run did not look at, named so
-     * the reader does not read its absence as a clean bill of health.
+     * Neither a pass nor a problem: something the run did not look at.
      */
     public static function info(string $label, string $subject = ''): self
     {
@@ -69,8 +61,8 @@ final class ValidationFinding
     }
 
     /**
-     * An observation about the run itself -- nothing configured, nothing
-     * declared -- which is why it carries no symbol.
+     * An observation about the run itself, such as nothing being configured. It has
+     * no symbol.
      */
     public static function note(string $label): self
     {
@@ -95,12 +87,8 @@ final class ValidationFinding
     }
 
     /**
-     * The console line, reproducing what each validator used to write inline.
-     *
-     * Three shapes, because that is how many the command already had: a label
-     * alone is wrapped whole, a label with a subject closes the markup after
-     * the colon so only the label is coloured, and a subject alone is the
-     * per-binding tick.
+     * The console line. A label alone is coloured whole; with a subject, only the
+     * label is; a subject alone is the tick of a binding.
      */
     public function render(): string
     {

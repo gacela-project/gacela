@@ -15,9 +15,8 @@ use function sprintf;
 /**
  * The opt-in module rules, from the one setting `parameters.gacelaModules`.
  *
- * PHPStan can only leave a service out by a boolean parameter, and a second
- * switch beside the namespace would be a way to have the rules off by mistake.
- * So the services are always there, and give a rule for nothing until the
+ * PHPStan can only leave a service out by a boolean parameter, which would be a
+ * second switch. So the services are always there, and report nothing until the
  * setting names a namespace.
  *
  * @internal used by phpstan-gacela.neon

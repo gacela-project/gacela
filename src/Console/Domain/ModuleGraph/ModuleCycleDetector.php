@@ -17,9 +17,9 @@ final class ModuleCycleDetector
     /**
      * Every dependency cycle in the module graph, each as a sorted module list.
      *
-     * A cycle is a strongly-connected component of more than one module, or a
-     * module that imports itself. Tarjan reports *every* component in one pass,
-     * so a graph with several independent cycles does not hide all but the first.
+     * A cycle is a strongly-connected component of more than one module, or a module
+     * that imports itself. Uses Tarjan's algorithm, which finds all of them in one
+     * pass.
      *
      * @param array<string, list<string>> $graph
      *
@@ -108,9 +108,8 @@ final class ModuleCycleDetector
                 if ($low[$node] === $index[$node]) {
                     $component = [];
 
-                    // Unwinds to $node, which is always still on the stack; the
-                    // emptiness guard is what lets the popped value be a string
-                    // rather than string|null.
+                    // Unwinds to $node, which is always still on the stack. The guard is for
+                    // the type of the popped value.
                     while ($stack !== []) {
                         $popped = array_pop($stack);
                         $onStack[$popped] = false;

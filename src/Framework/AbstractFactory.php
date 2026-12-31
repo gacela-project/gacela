@@ -40,26 +40,15 @@ abstract class AbstractFactory
     private static array $containers = [];
 
     /**
-     * The app-wide configuration, resolved once and shared by every module.
-     *
-     * Each module container used to be built by `Container::withConfig()`, which
-     * walks the whole of `gacela.php` -- every binding, factory, alias,
-     * contextual binding, tag and hook -- and does it again per Factory class.
-     * Only the module's own Provider differs. That is 79 walks in this
-     * repository alone, and the cost grows with the application's wiring rather
-     * than with the number of modules.
-     *
-     * A module now gets a *scope* of this instead: registration is not copied,
-     * a miss falls through, and anything the module registers shadows the parent
-     * for that module alone -- which is what keeps two providers using the same
-     * un-namespaced key from colliding.
+     * The application container, shared by every module. Each module gets a scope
+     * of it, so `gacela.php` is applied once, and what a module registers shadows
+     * the parent for that module alone.
      */
     private static ?Container $appContainer = null;
 
     /**
-     * Modules that resolved no Provider at all. Their container is still usable
-     * for make(), which autowires by type, but getProvidedDependency() has
-     * nothing to read from and reports the missing Provider instead.
+     * Modules that resolved no Provider. Their container still serves make(), but
+     * getProvidedDependency() reports the missing Provider.
      *
      * @var array<string,bool>
      */
@@ -69,12 +58,9 @@ abstract class AbstractFactory
     private array $instances = [];
 
     /**
-     * Adopt the container bootstrap already built from this configuration,
-     * instead of walking `gacela.php` a second time to reach the same result.
-     *
-     * Pushed in by {@see Gacela::bootstrap()} rather than pulled: a Factory
-     * reaching for `Gacela::container()` would make the framework's entry point
-     * a dependency of every module's factory, which is a cycle.
+     * Adopt the container the bootstrap already built. It is pushed in by
+     * {@see Gacela::bootstrap()} because a Factory that calls `Gacela::container()`
+     * would create a dependency cycle.
      *
      * @internal
      */
@@ -120,14 +106,9 @@ abstract class AbstractFactory
     }
 
     /**
-     * The declared implementations of one interface, in order, typed.
-     *
-     * Deliberately not `getProvidedDependency(InvoiceDecorator::class)`: that
-     * call means "the thing registered under this id", and both analysers type
-     * it as the class the id names. A stack registered under its contract
-     * resolves to a `PluginStack` of that contract instead, so routing it
-     * through the same call would make one id mean two things. It gets its own
-     * accessor and `getProvidedDependency()` keeps meaning exactly one.
+     * The declared implementations of one interface, in order, typed. Not read
+     * through `getProvidedDependency()`, where the same id means one registered
+     * implementation.
      *
      * @template TPlugin of object
      *
@@ -137,11 +118,8 @@ abstract class AbstractFactory
      */
     protected function getPluginStack(string $contract): PluginStack
     {
-        // Read straight off the container rather than through
-        // getProvidedDependency(): a stack is declared app-wide in gacela.php,
-        // so a module that only *consumes* an extension point has no reason to
-        // own a Provider, and being told it needs one would be a coupling the
-        // declaration never asked for.
+        // Not through getProvidedDependency(): a stack is declared in gacela.php,
+        // so a module that only reads it needs no Provider.
         $container = $this->getContainer();
         $ownId = Container::pluginStackId($contract);
         $stack = $container->get($container->provides($ownId) ? $ownId : $contract);
@@ -173,10 +151,8 @@ abstract class AbstractFactory
     }
 
     /**
-     * Resolve a class through the module container with autowiring, so its
-     * constructor dependencies and the container DI attributes (#[Inject],
-     * #[Singleton], #[Factory], #[Lazy]) are honored — letting a create*() method
-     * resolve a domain object by type instead of hand-wiring it.
+     * Resolve a class through the module container with autowiring, honoring the
+     * DI attributes (#[Inject], #[Singleton], #[Factory], #[Lazy]).
      *
      * Pass $params to override constructor arguments by name (top level only);
      * the instance is then always built fresh.
@@ -195,8 +171,7 @@ abstract class AbstractFactory
 
     /**
      * Read only once the stack is known to be missing, so a declared stack never
-     * pays for it. A scan that fails here must not replace the message it was
-     * asked to improve.
+     * pays for it. A scan that fails here must not replace the original message.
      *
      * @return list<string>
      */
@@ -238,10 +213,8 @@ abstract class AbstractFactory
         $resolver = (new ProviderResolver())->resolve($this);
 
         if ($resolver !== null) {
-            // Between resolving the Provider and running it: the extension has
-            // to be queued before the id is stored, because that store is what
-            // drains the queue. Scheduling it earlier is impossible -- which
-            // Provider this module has is not known until it is resolved.
+            // After resolving the Provider, which names the extensions, and before
+            // running it: storing the id is what applies the queued extension.
             $this->scheduleExtensionsFor($resolver::class, $container);
         }
 
@@ -251,37 +224,21 @@ abstract class AbstractFactory
             $this->notifyProviderRegistered($resolver::class);
         }
 
-        // A module without a Provider still gets a container: make() autowires by
-        // type and needs no bindings. Only getProvidedDependency() has nothing to
-        // read from, and it reports the missing Provider itself.
+        // make() works without a Provider; getProvidedDependency() reports it
+        // missing.
         self::$providerless[static::class] = $resolver === null;
 
         return $container;
     }
 
     /**
-     * The event dispatcher, in the one place a module reads its dependencies
-     * from.
+     * Provide the event dispatcher to the module, so a Factory can dispatch its own
+     * events through `getProvidedDependency(EventDispatcherInterface::class)`.
      *
-     * This is what makes a project's own events ordinary: a Factory writes
-     * `getProvidedDependency(EventDispatcherInterface::class)` and dispatches
-     * through the same object the framework does -- no trait, no static
-     * provider, and no second event system beside Gacela's.
-     *
-     * On the module scope rather than on the application container, because the
-     * scope is where *provided dependencies* live. The application container is
-     * what `debug:container` and `validate:config` report, and it should
-     * describe the application: a framework service registered there would
-     * appear in every project's binding report, and would stop `debug:container`
-     * from ever saying "Container is empty" -- which is a diagnostic, and would
-     * be answering about Gacela rather than about the reader's wiring.
-     *
-     * Skipped when anything already provides the id, so an application that
-     * binds its own dispatcher app-wide keeps it; registered before the module's
-     * Provider runs, so a Provider registering one for its own module wins too.
-     * Resolved through {@see EventDispatcherProvider} on every `get()` rather
-     * than captured here, so a scope built early never hands out a dispatcher
-     * the setup has since replaced.
+     * Registered on the module scope, because `debug:container` and
+     * `validate:config` report the application container, which should only hold
+     * what the project registered. An application or Provider that registers the id
+     * wins. Resolved on every `get()`, so a dispatcher replaced later is seen.
      */
     private function provideEventDispatcher(Container $scope): void
     {
@@ -296,10 +253,9 @@ abstract class AbstractFactory
     }
 
     /**
-     * Unless `disableEventListeners()` turned listening off. The class is
-     * resolved on each event the way `Gacela::getRequired()` resolves it, from
-     * the same application container, so a module double replaces it and
-     * `Gacela::resetRequestState()` drops it.
+     * Unless `disableEventListeners()` turned listening off. The listener class is
+     * resolved on each event from the application container, so a module double
+     * replaces it and `Gacela::resetRequestState()` drops it.
      */
     private function withAttributeListeners(EventDispatcherInterface $dispatcher): EventDispatcherInterface
     {
@@ -327,13 +283,9 @@ abstract class AbstractFactory
     }
 
     /**
-     * `extendService()` is app-wide configuration, but the service it decorates
-     * is often registered by a *module's* Provider -- into that module's scope,
-     * where an extension held by the parent can never reach it.
-     *
-     * So each scope schedules the extensions itself, skipping any id the parent
-     * already owns: the parent applies those, and asking a scope to extend an
-     * inherited instance is refused upstream rather than silently ignored.
+     * Apply `extendService()` to what this module's Provider registers, which an
+     * extension held by the parent cannot reach. An id the parent owns is skipped:
+     * the parent extends it, and a scope may not extend an inherited instance.
      */
     private function scheduleAppWideExtensions(Container $scope): void
     {
@@ -352,13 +304,8 @@ abstract class AbstractFactory
     }
 
     /**
-     * The extensions aimed at *this* module's Provider.
-     *
-     * `extendService()` wraps an id wherever it is registered, which is right
-     * when the id names one app-wide concept and wrong when two Providers reuse
-     * an un-namespaced key on purpose. Naming the Provider is how a project
-     * says *that* module's binding, and how one module decorates a sibling's
-     * without shadowing the sibling's whole Provider class to change one line.
+     * Schedule the extensions declared for this module's Provider with
+     * `extendProviderService()`.
      *
      * @param class-string $providerClass
      */
@@ -381,9 +328,8 @@ abstract class AbstractFactory
     }
 
     /**
-     * Built on first use rather than at bootstrap: a process that never touches
-     * a Factory -- a console command reading config, say -- should not pay to
-     * assemble the container every module would have shared.
+     * Built on first use, so a process that never touches a Factory does not pay
+     * for it.
      */
     private function appContainer(): Container
     {
@@ -391,10 +337,8 @@ abstract class AbstractFactory
             return self::$appContainer;
         }
 
-        // Only reached when nothing bootstrapped: `Gacela::bootstrap()` hands
-        // its container down through useAppContainer(), so a bootstrapped
-        // application walks `gacela.php` once and modules become scopes of what
-        // it already built.
+        // Only reached when nothing bootstrapped: `Gacela::bootstrap()` passes its
+        // container through useAppContainer().
         return self::$appContainer = Container::withConfig(Config::getInstance());
     }
 

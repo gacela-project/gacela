@@ -12,20 +12,12 @@ use function count;
 use function sprintf;
 
 /**
- * The declared configuration schema, read against the environment being
- * checked.
- *
- * A missing key is an error rather than a warning: whatever reads it was going
- * to fail anyway, and the only question is whether that happens here or in a
- * request. Nothing declared means nothing to check, and the check says so
- * rather than reporting a pass it never made.
+ * The declared configuration schema, checked against this environment. A missing
+ * key is an error, because whatever reads it would fail.
  */
 final class ConfigSchemaCheck implements HealthCheck
 {
     /**
-     * The values rather than the findings: a check handed both could be handed
-     * two that disagree, and then it reports whatever it was told.
-     *
      * @param array<array-key, mixed> $values the merged configuration, as this
      *                                     environment sees it
      */

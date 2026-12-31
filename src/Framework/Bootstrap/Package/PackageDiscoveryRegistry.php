@@ -5,22 +5,12 @@ declare(strict_types=1);
 namespace Gacela\Framework\Bootstrap\Package;
 
 /**
- * What the last discovery did, for whoever asks after the boot.
+ * What the last discovery did, for `debug:container` and `doctor`, which run
+ * after the boot. Static, because discovery runs before the container exists.
  *
- * A feature that runs a package's code during bootstrap has to be inspectable
- * afterwards, and by then the setups it read are gone: `debug:container` and the
- * `doctor` check both run against an already-booted application. This is where
- * the answer waits for them.
- *
- * Static, like {@see \Gacela\Framework\Health\HealthCheckRegistry}, for the same
- * reason: discovery runs below the container, so there is nothing to inject it
- * into and nothing to inject into it.
- *
- * Reset by {@see PackageDiscovery} immediately before it discovers, not by
- * `Gacela::bootstrap()`. The merged configuration is memoized, and a second
- * bootstrap that hits the memo does no discovery at all -- clearing this then
- * would leave the registry claiming nothing was discovered for a configuration
- * that has packages in it.
+ * Reset by {@see PackageDiscovery} right before it discovers, not by
+ * `Gacela::bootstrap()`: a second bootstrap may reuse the merged configuration
+ * and discover nothing, and the registry must then keep its contents.
  *
  * @internal
  */
@@ -42,8 +32,8 @@ final class PackageDiscoveryRegistry
     }
 
     /**
-     * `dontDiscover(['*'])`: no declaration was read, so there are no names to
-     * list as refused -- only the fact that nothing was looked at.
+     * `dontDiscover(['*'])`: no declaration was read, so there are no names to list as
+     * refused.
      */
     public static function disable(): void
     {

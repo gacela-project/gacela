@@ -12,18 +12,11 @@ use function krsort;
 use function strlen;
 
 /**
- * Every class kind Gacela resolves by suffix, and the suffixes each answers to.
+ * Every class kind Gacela resolves by suffix, and the suffixes each answers to:
+ * the four pillars and what the project declares.
  *
- * The four pillars used to be written down twice -- once in `ResolvableType` as
- * the types a class name can end in, once in `SuffixTypesBuilder` as the
- * suffixes each accepts -- and the two agreed by hand. A project-declared kind
- * would have had to keep that agreement in a place no test in this repository
- * can see, so `BUILT_IN` is now the one definition and both readers consult it.
- *
- * The declarations themselves arrive from the assembled configuration through
- * {@see syncFrom()}, once per bootstrap. They live in a static because
- * `ResolvableType::fromClassName()` is static and reached from key
- * normalization, where no container is in hand.
+ * Static, because `ResolvableType::fromClassName()` is static and runs where
+ * no container is available. {@see syncFrom()} fills it once per bootstrap.
  *
  * @internal
  */
@@ -52,16 +45,9 @@ final class ResolvableTypes
     private static ?array $matchOrder = null;
 
     /**
-     * Declarations are not cache: they are configuration, and the next
-     * bootstrap's {@see syncFrom()} replaces them wholesale.
-     *
-     * Wiping them back to the pillars on a cache reset looked tidy and was
-     * expensive: a project with custom suffixes then changed the set twice per
-     * bootstrap -- once to the pillars here, once back on sync -- and each
-     * change drops the two key memos, so every class name in the application
-     * was normalized again on every bootstrap. Letting the sync be the only
-     * writer keeps the memos across bootstraps that declare the same thing,
-     * which is all of them after the first.
+     * Not called on a cache reset: declarations are configuration, and
+     * {@see syncFrom()} replaces them. Going back to the pillars in between would
+     * drop the key memos and normalize every class name again on each bootstrap.
      *
      * @internal
      */
@@ -71,13 +57,8 @@ final class ResolvableTypes
     }
 
     /**
-     * Take the kinds the *merged* configuration declared.
-     *
-     * Merged, not per-source: a project declares its kinds in `gacela.php`,
-     * which is one of several sources assembled and reduced into a single
-     * config file, and only that result knows every declaration. Syncing per
-     * source made the last one assembled win, which is how a kind declared in
-     * `gacela.php` went missing behind a bootstrap closure that declared none.
+     * Take the kinds the merged configuration declared. One source alone does not
+     * know the kinds that another one declares.
      *
      * @param array<string, list<string>> $suffixes
      */
@@ -89,16 +70,11 @@ final class ResolvableTypes
     /**
      * Refuse a suffix that names more than one kind.
      *
-     * The rule lives here, and both places that can see a complete map call
-     * it: the builder while one source is being declared, where the error
-     * points at the line that wrote it, and the merge of every source, where
-     * two sources that were each fine alone first meet. Validating only in the
-     * builder let `gacela.php` and a bootstrap closure declare the same suffix
-     * for different kinds -- each passing, the union silently naming neither.
+     * Called for one source while it is declared, so the error points at the line
+     * that wrote it, and again for the merge of every source.
      *
-     * Pillars sharing a suffix stays legal: the per-kind list generates
-     * candidates for a resolver that already knows its kind, and only the
-     * reverse mapping degrades. A declared kind has no such history.
+     * Pillars may share a suffix: only the lookup from suffix to kind gets less
+     * exact.
      *
      * @param array<string, list<string>> $suffixesByKind
      */
@@ -143,16 +119,8 @@ final class ResolvableTypes
     }
 
     /**
-     * Suffix to the kind it names, longest suffix first.
-     *
-     * Order is the whole point: a project's `ServiceProvider` must win over the
-     * built-in `Provider` it ends with, or the kind is unreachable through a
-     * name the project owns.
-     *
-     * A flat map rather than a list of pairs, because the caller walks it on
-     * the resolution path: a suffix names exactly one kind here -- an
-     * ambiguous one is dropped below -- so the suffix is the key, and the
-     * consumer needs no per-element array to read it out of.
+     * Suffix to the kind it names, longest suffix first: a project's
+     * `ServiceProvider` must win over the built-in `Provider` it ends with.
      *
      * @return array<string, string>
      */
@@ -172,9 +140,8 @@ final class ResolvableTypes
         $byLength = [];
         foreach (self::$suffixes as $kind => $suffixes) {
             foreach ($suffixes as $suffix) {
-                // A suffix two kinds share names neither of them: it cannot say
-                // which kind a class ending in it is, so it does not answer at
-                // all, and the caller falls back to the last namespace segment.
+                // A suffix two kinds share cannot say which one a class is, so the
+                // caller falls back to the last namespace segment.
                 if (count($owners[$suffix]) === 1) {
                     $byLength[strlen($suffix)][$suffix] = $kind;
                 }
@@ -198,12 +165,8 @@ final class ResolvableTypes
      */
     private static function apply(array $suffixes): bool
     {
-        // The overwhelmingly common case is a project that declares no kind of
-        // its own, where this is called once per bootstrap with a map equal to
-        // the one already in force. Returning before touching either static
-        // keeps the pillars' array shared with the configuration that produced
-        // it and leaves the match order memoized -- writing them anyway cost
-        // measurably more than the comparison saves.
+        // Most projects declare no kind of their own. Returning early keeps the
+        // memoized match order, and costs less than writing the same values.
         if (self::$suffixes === $suffixes) {
             return false;
         }

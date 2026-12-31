@@ -24,13 +24,8 @@ use function strlen;
 use function trait_exists;
 
 /**
- * Files named like a Facade that discovery did not turn into a module.
- *
- * Every other check starts from the modules discovery *found*, so a module that
- * was never found is invisible to all of them -- including the directory scan
- * in `FilenameMismatchCheck`, which walks the directory of each discovered
- * module. One broken Facade in fifty leaves forty-nine modules and no warning
- * anywhere; the empty-listing hint only appears when *nothing* was found.
+ * Files named like a Facade that discovery did not turn into a module. Every
+ * other check only sees the modules that were found.
  */
 final class UndiscoveredFacadeFinder
 {
@@ -124,10 +119,9 @@ final class UndiscoveredFacadeFinder
     private function inspectClass(string $realPath, string $fullyQualifiedClassName): ?UndiscoveredFacadeFile
     {
         if (!class_exists($fullyQualifiedClassName)) {
-            // An interface, trait or enum named like a Facade is loadable and
-            // simply not a module. Reporting it would be reporting a decision.
-            // Without the autoloader: class_exists() made it run the file, and a
-            // second run of a file with another class ends the process.
+            // An interface, trait or enum named like a Facade is not a module, and
+            // not a problem. Without the autoloader: running a file a second time
+            // ends the process when it declares another class.
             if (interface_exists($fullyQualifiedClassName, false)
                 || trait_exists($fullyQualifiedClassName, false)
                 || enum_exists($fullyQualifiedClassName, false)
@@ -165,9 +159,9 @@ final class UndiscoveredFacadeFinder
     }
 
     /**
-     * The default scan covers the whole project, and a test may keep a broken
-     * file on purpose. Tests that share the namespace of the code do not make
-     * the code a test.
+     * The default scan covers the whole project, and a test may keep a broken file on
+     * purpose. Tests that share the namespace of the code do not make the code a
+     * test.
      */
     private function isInTests(string $className): bool
     {
@@ -194,15 +188,9 @@ final class UndiscoveredFacadeFinder
     }
 
     /**
-     * Named the way the scaffolder names a module's Facade, and only that:
-     * `Blog/BlogFacade.php`, or `Blog/Facade.php` for a `--short-name` module.
-     *
-     * Ending in the suffix is not enough. `Facade` is an ordinary word -- this
-     * finder's own `UndiscoveredFacadeFile` ends in it, and so will a project's
-     * `NullFacade` or `FacadeRegistry` -- and reporting those would bury the one
-     * case worth reading under the ones that were never modules. A class named
-     * after its own directory is a module or a mistake, and both are worth
-     * saying.
+     * Named the way the scaffolder names a module's Facade: `Blog/BlogFacade.php`, or
+     * `Blog/Facade.php` for a `--short-name` module. The suffix alone is not enough,
+     * because names like `NullFacade` or `FacadeRegistry` are not modules.
      */
     private function looksLikeModuleFacade(string $className, string $realPath): bool
     {

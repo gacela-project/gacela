@@ -12,18 +12,9 @@ use function substr;
 use function trim;
 
 /**
- * Where a generated class file belongs, according to the project's own
- * composer `autoload`.
- *
- * This is what lets the framework register no autoloader. The file lands where
- * the project already told composer to look for that namespace, so the class is
- * loadable by the setup that was there before, and static analysis reads it
- * without a generation step running first.
- *
- * The alternative -- a directory of the framework's choosing plus an autoloader
- * for a reserved prefix -- puts generated code somewhere the cache commands
- * clear and the environment varies, and makes the analyser's view depend on
- * pipeline order.
+ * Where a generated class file belongs, according to the project's own composer
+ * `autoload`. The class then loads without an extra autoloader, and static
+ * analysis can read it.
  */
 final class GeneratedClassPath
 {
@@ -58,10 +49,8 @@ final class GeneratedClassPath
     }
 
     /**
-     * A composer autoload directory is written with forward slashes on every
-     * platform, so a multi-segment one like `build/dto` has to be translated
-     * rather than only trimmed -- otherwise the path comes out with both
-     * separators in it, which works on windows and reads like a bug everywhere.
+     * Composer writes directories with forward slashes on every platform, so
+     * `build/dto` has to be translated on windows.
      */
     private function normalized(string $directory): string
     {

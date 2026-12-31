@@ -10,12 +10,8 @@ use function is_file;
 use function json_decode;
 
 /**
- * Reads a json file, or answers that it could not.
- *
- * Absent, unreadable and malformed all collapse to null on purpose. Every
- * caller here is inspecting a manifest it does not own, where the three are the
- * same outcome -- there is nothing to read -- and telling them apart would only
- * grow branches that end in the same place.
+ * Reads a json file. Absent, unreadable and malformed all give null, because the
+ * callers inspect a manifest they do not own and treat the three alike.
  */
 final class JsonFile
 {

@@ -25,12 +25,8 @@ enum ParameterStatus: string
     }
 
     /**
-     * The inspector declined to look, rather than looked and found a problem.
-     *
-     * Union and intersection types are not walked, so a parameter typed that
-     * way is unresolvable only in the sense that nothing here has an opinion
-     * about it. That is a gap in this tool, and a check that failed a build
-     * over it would be blaming a project for using a language feature.
+     * Union and intersection types are not walked, so nothing is known about such a
+     * parameter. A check must not fail a build over it.
      */
     public function isNotInspected(): bool
     {
@@ -38,11 +34,8 @@ enum ParameterStatus: string
     }
 
     /**
-     * The container cannot satisfy this parameter, and said so after looking.
-     *
-     * `MissingType` belongs here rather than beside `UnsupportedType`: a type
-     * that does not exist is a typo or a deleted class, not a shape the
-     * inspector declined to read.
+     * The container cannot satisfy this parameter. `MissingType` is included: a type
+     * that does not exist is a typo or a deleted class.
      */
     public function isFault(): bool
     {

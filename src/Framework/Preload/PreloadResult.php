@@ -9,11 +9,8 @@ use function implode;
 use function sprintf;
 
 /**
- * What a preload run managed to link, and what it could not.
- *
- * The skipped names are carried rather than counted: a class that fails to link
- * is silently missing from the preload image, so the one chance to notice is
- * the line written at startup.
+ * What a preload run loaded, and what it could not. The names are kept, because
+ * a skipped class is missing from the image without any other sign.
  */
 final class PreloadResult
 {
@@ -41,9 +38,7 @@ final class PreloadResult
     }
 
     /**
-     * The line an operator reads at startup. It names what was skipped rather
-     * than only counting it: a count says the image is incomplete, the names
-     * say which class is being loaded per request instead.
+     * The line an operator reads at startup, naming the skipped classes.
      */
     public function summary(): string
     {

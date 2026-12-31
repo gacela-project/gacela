@@ -14,34 +14,17 @@ use function substr;
 /**
  * A config file that refines another file the same base pattern matched.
  *
- * `addAppConfig('config/*.php')` -- the pattern `bin/gacela init` scaffolds --
- * is globbed literally, so it also matches the environment files the framework
- * itself names: `app-prod.php`, `app-prod-eu.php`. It matched them as part of
- * the *base* layer, before the environment-and-dimensions chain was applied on
- * top, so every environment's file was read on every run. A key with a value in
- * the base layer came out right by accident of `glob()` ordering -- `-` sorts
- * before `.`, so `app.php` was merged last -- and a key only an environment file
- * set had nothing to overwrite it, so a developer silently read the production
- * value (#889).
+ * `config/*.php` also matches the environment files, such as `app-prod.php`. If
+ * the base layer read them, every environment would get the production values.
  *
- * The rule below is the framework's own naming scheme, read backwards: strip one
- * or more trailing `-<segment>` parts from a basename, and if that yields
- * another file the same pattern matched, this file is a layer of that one and
- * belongs to its environment rather than to the base. It is the scheme
- * {@see PathNormalizer\WithSuffixAbsolutePathStrategy} generates, down to
- * putting the suffix before the *first* dot, so a file is stripped exactly the
- * way it would have been built.
+ * The rule: strip one or more trailing `-<segment>` parts, before the first dot,
+ * from a basename. If another matched file has that name, this one is its layer.
+ * It mirrors {@see PathNormalizer\WithSuffixAbsolutePathStrategy}. The declared
+ * environments cannot decide it, because a developer's run does not know that
+ * `prod` is one.
  *
- * The declared alphabet cannot answer this instead: `APP_ENV` is read from the
- * environment and is never declared anywhere, so during a developer's run there
- * is nothing that knows `prod` is an environment name -- which is precisely the
- * run that has to exclude `app-prod.php`.
- *
- * What the rule cannot know is intent. A project with `config/app.php` and a
- * genuinely unrelated `config/app-extra.php` has the second one excluded from
- * its base layer, and read only when the chain resolves to `extra`. That is why
- * `doctor` names every file excluded this way: the exclusion trades a silent
- * wrong value for a reported non-load, never for a silent one.
+ * An unrelated `config/app-extra.php` next to `config/app.php` is excluded too,
+ * so `doctor` names every excluded file.
  *
  * @internal
  */
@@ -55,13 +38,8 @@ final class EnvironmentLayer
     }
 
     /**
-     * Which of these files are environment layers of another one among them.
-     *
-     * Only ever a *subset*: a file is a layer of something with a strictly
-     * shorter basename, so the shortest of any set can never be one and a
-     * pattern that matched something always keeps at least one base file. That
-     * is what stops the exclusion turning "read the wrong file" into "read
-     * nothing".
+     * Which of these files are environment layers of another one among them. The
+     * file with the shortest name never is one, so at least one base file remains.
      *
      * @param array<array-key,string> $paths every file one base pattern matched
      *

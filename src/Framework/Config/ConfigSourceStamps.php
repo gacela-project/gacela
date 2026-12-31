@@ -10,12 +10,11 @@ use function implode;
 use function stat;
 
 /**
- * What a merged config was read from, as cheap facts about each path: enough to
- * tell, without globbing, that a file was edited, added or removed since.
+ * What a merged config was read from: enough facts about each path to tell,
+ * without globbing, that a file was edited, added or removed since.
  *
- * Inode as well as mtime and size: editors save by writing a new file and
- * renaming it over the old one, so an edit within the same second that keeps
- * the size still changes the inode.
+ * The inode is included because editors save by renaming a new file over the old
+ * one, so it changes even when mtime and size do not.
  *
  * @internal
  */
@@ -42,9 +41,8 @@ final class ConfigSourceStamps
      */
     public static function areCurrent(array $stamps): bool
     {
-        // PHP remembers the last stat it made. A long-running process, or a
-        // second bootstrap in one, would otherwise read the answer from before
-        // the edit. Without `true`, the realpath cache is left alone.
+        // PHP remembers the last stat it made, which may be from before the edit.
+        // Without `true`, the realpath cache is left alone.
         clearstatcache();
 
         foreach ($stamps as $path => $stamp) {
@@ -57,11 +55,8 @@ final class ConfigSourceStamps
     }
 
     /**
-     * Whether a stamp could still miss a change. `stat()` gives whole seconds,
-     * and on most filesystems a directory keeps its size when a file is added,
-     * so a change in the same second as the stamp leaves it equal. A path
-     * touched in the current second is that case; the way git treats a
-     * "racily clean" index entry, the answer is not to trust the stamp yet.
+     * Whether a stamp could still miss a change. `stat()` gives whole seconds, so a
+     * second change in the same second can leave the stamp equal.
      *
      * @param array<string,string> $stamps
      */
@@ -77,11 +72,9 @@ final class ConfigSourceStamps
     }
 
     /**
-     * One string rather than an array: the cache file is compiled on every
-     * request where OPcache is off, as in most CLI runs, and a string literal
-     * compiles in a fraction of the time an array of them does. Tab and
-     * newline separate, because `var_export()` writes both literally, while
-     * a NUL byte would become a concatenation to compile.
+     * One string rather than an array, because it compiles much faster and OPcache
+     * is off in most CLI runs. Not separated by a NUL byte, which `var_export()`
+     * would write as a concatenation.
      *
      * @param array<string,string> $stamps
      */

@@ -71,10 +71,7 @@ final class ValidateConfigCommand extends Command
         }
 
         if ($report->hasWarnings()) {
-            // The same bargain `doctor --strict` offers: a warning is worth
-            // reading but not worth failing a build over, until a project says
-            // it is. Without this the only way to act on one was to grep the
-            // output, which is what an exit code exists to avoid.
+            // As in `doctor --strict`: a warning only fails when the project asks.
             return $input->getOption('strict') === true ? Command::FAILURE : Command::SUCCESS;
         }
 
@@ -82,10 +79,7 @@ final class ValidateConfigCommand extends Command
     }
 
     /**
-     * What the run found, before anything decides how to say it. The validators
-     * used to write straight to the output and return two booleans, so the
-     * messages were the only report there was -- which is why `--json` could
-     * not be a flag on top of them.
+     * What the run found, before either output renders it.
      */
     private function buildReport(): ValidationReport
     {
@@ -255,13 +249,8 @@ final class ValidateConfigCommand extends Command
     }
 
     /**
-     * The declared configuration schema against this environment's merged
-     * values.
-     *
-     * Reading values constructs nothing, which is what keeps this command
-     * side-effect free; a missing key is an error because whatever reads it was
-     * going to fail regardless, and the only question is where. Only errors, no
-     * warnings: a declared key is either satisfied or it is not.
+     * The declared configuration schema against this environment's merged values.
+     * Reading values constructs nothing, so the command has no side effects.
      */
     private function validateConfigSchema(): ValidationSection
     {

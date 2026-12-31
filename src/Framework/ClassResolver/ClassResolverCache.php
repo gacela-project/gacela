@@ -65,15 +65,12 @@ final class ClassResolverCache
     }
 
     /**
-     * What this bootstrap resolves is decided by its project namespaces and
-     * suffix types; the fingerprint keys the on-disk file by them, so two
-     * bootstraps of one app root stop answering for each other (#681).
-     * `ServiceResolverCache` passes none on purpose: custom-service entries
-     * derive from the caller's source alone, so every bootstrap computes the
-     * same map, and fragmenting it would buy nothing.
+     * A hash of the project namespaces and suffix types, which decide what this
+     * bootstrap resolves. It is part of the cache filename, so two bootstraps of one
+     * app root do not share a file.
      *
-     * Public so doctor's staleness check inspects the file this bootstrap
-     * actually reads, not a fingerprint-less path nothing writes anymore.
+     * `ServiceResolverCache` passes none: its entries depend only on the caller's
+     * source. Public so `doctor` checks the same file.
      *
      * @internal
      */

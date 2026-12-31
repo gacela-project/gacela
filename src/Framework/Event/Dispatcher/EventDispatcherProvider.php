@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Gacela\Framework\Event\Dispatcher;
 
 /**
- * Holds the currently active event dispatcher so the {@see EventDispatchingCapabilities}
- * mixin can dispatch without depending on Config. Config pushes a lazy resolver at
- * bootstrap; every dispatch site reads through here. Before bootstrap (no resolver),
- * a shared NullEventDispatcher keeps dispatch sites silent.
+ * Holds the active event dispatcher, so {@see EventDispatchingCapabilities} does
+ * not depend on Config, which passes in a lazy resolver at bootstrap. Before
+ * that, a NullEventDispatcher answers.
  */
 final class EventDispatcherProvider
 {
@@ -30,16 +29,9 @@ final class EventDispatcherProvider
     }
 
     /**
-     * Drops the memoized dispatcher, keeping the resolver that built it.
-     *
-     * `Gacela::bootstrap()` dispatches `GacelaBootstrapStartedEvent` before
-     * `Config::init()`, so the guard on that dispatch memoizes the dispatcher
-     * the setup held *before* `gacela.php` was merged in. When the merge then
-     * installs a different one, every later dispatch still went to the old
-     * object: listeners the merged setup registered never fired.
-     *
-     * The memo itself stays -- `shouldDispatch` guards sit on bench-gated hot
-     * paths, so resolving per dispatch is not an option.
+     * Drops the memoized dispatcher, keeping the resolver that built it. The first
+     * bootstrap event is dispatched before `gacela.php` is merged, and the
+     * dispatcher memoized then would miss the listeners merged later.
      */
     public static function refresh(): void
     {

@@ -12,15 +12,9 @@ use Gacela\Framework\Gacela;
 use function class_exists;
 
 /**
- * Reports the transitive dependencies of a class as the container sees them.
- *
- * {@see ConstructorInspector} re-derives one level of the answer from type
- * hints; this asks the container for the tree it will actually walk, so
- * bindings, contextual bindings and attributes are already accounted for.
- *
- * Both views come off one `dependencyGraph()` call: the flat list of classes
- * reached, and the shape that says who reached them. Deriving the flat list
- * from the graph rather than asking twice is what keeps them from disagreeing.
+ * Reports the transitive dependencies of a class, as a flat list and as a tree.
+ * It asks the container, so bindings and attributes are accounted for, while
+ * {@see ConstructorInspector} reads one level of type hints.
  */
 final class DependencyTreeInspector
 {
@@ -50,8 +44,7 @@ final class DependencyTreeInspector
     }
 
     /**
-     * The root itself is dropped: it is what was asked about, not something it
-     * depends on -- the same reason `flatten()` leaves it out.
+     * The root itself is dropped: it is not one of its own dependencies.
      *
      * @param array<string, class-string|callable|object> $bindings
      * @param list<ContainerDependencyNode> $children
@@ -76,9 +69,8 @@ final class DependencyTreeInspector
     }
 
     /**
-     * The merged bindings map is read once by the caller and passed down: it
-     * merges every parent container's map on each call, so building it per node
-     * would make inspecting a scope scale with the size of its parent.
+     * The caller reads the bindings map once and passes it, because every read
+     * merges the maps of all parent containers.
      *
      * @param array<string, class-string|callable|object> $bindings
      */
@@ -88,8 +80,8 @@ final class DependencyTreeInspector
             return ProvisionStatus::Binding;
         }
 
-        // Deliberately not has(), which is true of anything instantiable and so
-        // cannot tell a stored instance from a class nobody registered.
+        // Not has(), which is true of anything instantiable and so cannot tell
+        // a stored instance from a class nobody registered.
         if ($container->provides($id)) {
             return ProvisionStatus::Instance;
         }

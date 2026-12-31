@@ -15,13 +15,9 @@ final class ResolvableType
     }
 
     /**
-     * Split the moduleName and resolvableType from a className.
-     *
-     * The suffixes come from {@see ResolvableTypes}, so a project-declared kind
-     * splits like a pillar does -- which is what makes an override of
-     * `App\Wallet\WalletReader` land on the key the resolver looks up. Longest
-     * suffix first, so a declared `ServiceProvider` wins over the `Provider` it
-     * ends with.
+     * Split the moduleName and resolvableType from a className, with the suffixes of
+     * {@see ResolvableTypes}. Longest suffix first, so a declared `ServiceProvider`
+     * wins over the `Provider` it ends with.
      */
     public static function fromClassName(string $className): self
     {

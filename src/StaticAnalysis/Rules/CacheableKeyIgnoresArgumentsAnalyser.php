@@ -17,25 +17,16 @@ use function preg_match_all;
 use function sprintf;
 
 /**
- * A `#[Cacheable]` key that never mentions the arguments, on a method that has
- * them.
- *
- * The key decides what the entry is filed under, so one without a `{N}`
- * placeholder is the same string for every call: the first caller's result is
- * returned to all the others.
+ * A `#[Cacheable]` key that never mentions the arguments, on a method that has them.
+ * The first caller's result is then returned to all the others.
  *
  * ```php
  * #[Cacheable(ttl: 60, key: 'user')]
  * public function getUser(int $id): array   // getUser(2) answers with user 1
  * ```
  *
- * The attribute's own docblock calls this "rarely what you want when the method
- * takes parameters", which is the reason to say it here rather than leave it to
- * be discovered: nothing fails, and the wrong row is simply served.
- *
- * Two ways out, and the rule names both: put the argument in the key with
- * `{0}`, or drop `key` entirely -- with none, the trait derives one from the
- * method *and its arguments*, which is already per-argument.
+ * Put the argument in the key with `{0}`, or drop `key`: the default one includes
+ * the arguments.
  */
 final class CacheableKeyIgnoresArgumentsAnalyser implements MethodAnalyserInterface
 {
@@ -80,9 +71,8 @@ final class CacheableKeyIgnoresArgumentsAnalyser implements MethodAnalyserInterf
     }
 
     /**
-     * `{N}` interpolates `$args[N] ?? ''`, so an index the method has no
-     * argument for contributes an empty string -- the same constant on every
-     * call. The key carries a `{`, which is all this rule used to ask for.
+     * `{N}` interpolates `$args[N] ?? ''`, so an index the method has no argument for
+     * gives the same key on every call.
      */
     private function everyPlaceholderOutOfRange(
         string $key,
@@ -92,10 +82,6 @@ final class CacheableKeyIgnoresArgumentsAnalyser implements MethodAnalyserInterf
     ): Violation {
         return new Violation(
             sprintf(
-                // One string, not a concatenation split for line length:
-                // splitting generates Concat mutants that no reasonable
-                // assertion kills, as `FALLBACK_DEPRECATION` says of the same
-                // shape.
                 'The #[Cacheable] key "%s" on %s::%s() has no placeholder within the %d argument%s the method takes, so every call shares one entry and the first result is served to all of them',
                 $key,
                 $class->name(),
@@ -127,12 +113,7 @@ final class CacheableKeyIgnoresArgumentsAnalyser implements MethodAnalyserInterf
 
     /**
      * The indexes of the `{N}` placeholders, read with the pattern the trait
-     * interpolates with -- `{id}` and a stray `{` are not placeholders there
-     * and must not be counted as one here.
-     *
-     * Left as the digit strings the pattern captured: `\d+` cannot match
-     * anything else, and PHP compares a numeric string to an int numerically,
-     * so casting them first only added a step nothing could observe.
+     * interpolates with, so `{id}` does not count.
      *
      * @return list<numeric-string>
      */
@@ -144,12 +125,8 @@ final class CacheableKeyIgnoresArgumentsAnalyser implements MethodAnalyserInterf
     }
 
     /**
-     * The literal key of a `#[Cacheable]` on this method, or null when there
-     * is no such attribute, no `key`, or one this cannot read.
-     *
-     * A key built at runtime -- a constant, a concatenation -- is not judged:
-     * whether it carries a placeholder is not knowable here, and guessing would
-     * report a project that is already correct.
+     * The literal key of a `#[Cacheable]` on this method, or null when there is none. A
+     * constant or a concatenation gives null too, because its value is not known here.
      */
     private function declaredKey(ClassMethod $method): ?string
     {

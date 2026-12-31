@@ -8,11 +8,8 @@ use function is_array;
 use function is_string;
 
 /**
- * One `extra.gacela.config` declaration, resolved to a file on disk.
- *
- * Says nothing about whether that file exists or is usable. Discovery answers
- * that when it reads it, and `doctor` answers it without booting -- both from
- * this, so both are talking about the same declaration.
+ * One `extra.gacela.config` declaration, resolved to a file on disk, which may
+ * not exist.
  */
 final class PackageConfigDeclaration
 {
@@ -46,9 +43,8 @@ final class PackageConfigDeclaration
 
         $sources = $row['sources'] ?? null;
 
-        // A row cached before the sources were recorded has none, and reading
-        // it as "no sources" would hide the package's attribute members until
-        // the next `composer install`.
+        // A row cached by an older version has no sources. Reading it as "no
+        // sources" would hide the package's attribute members.
         if (!is_string($name) || !is_string($declaredPath) || !is_string($configFile) || !is_array($sources)) {
             return null;
         }

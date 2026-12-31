@@ -54,11 +54,6 @@ final class ConsoleFacade extends AbstractFacade
     /**
      * Which of the files a `make:*` run would write already exist.
      *
-     * A target path is built from the module arguments alone -- the stubs a
-     * template would fill in never reach it -- so which template is in play
-     * makes no difference here, and asking would be a distinction nothing
-     * could observe.
-     *
      * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
      * @return list<string>
@@ -74,11 +69,8 @@ final class ConsoleFacade extends AbstractFacade
     }
 
     /**
-     * Every file a `make:*` run would write, and whether each is already there.
-     *
-     * What `--dry-run` reports, resolved through the same path logic generation
-     * uses -- a preview that could disagree with the run it previews would be
-     * worse than none.
+     * Every file a `make:*` run would write, and whether each is already there, for
+     * `--dry-run`.
      *
      * @param list<ScaffoldFile> $files [filename, subDirectory] pairs
      *
@@ -153,12 +145,8 @@ final class ConsoleFacade extends AbstractFacade
     }
 
     /**
-     * Writes the `#[ServiceMap]` attribute the static analysis reports as
-     * missing, across every scanned file.
-     *
-     * The last rung of the 3.0 migration ladder: deprecate, detect, suggest --
-     * and then apply, which users were doing by hand from a suggestion the
-     * tooling had already computed.
+     * Writes the `#[ServiceMap]` attribute the static analysis reports as missing,
+     * across every scanned file.
      *
      * @return list<MigrationResult> only the files that changed
      */
@@ -170,14 +158,7 @@ final class ConsoleFacade extends AbstractFacade
     }
 
     /**
-     * The event classes the application declares, as opposed to the ones the
-     * framework ships.
-     *
-     * Read by `debug:events`, which lists them beside Gacela's own, and by
-     * `doctor`, which cannot judge a listener target without knowing the events
-     * a project has. Found by walking the paths discovery walks -- see
-     * {@see \Gacela\Console\Domain\ProjectEvents\ProjectEventFinder} for what
-     * makes a file worth opening.
+     * The event classes the application declares, without the framework's own.
      *
      * @return list<class-string>
      */

@@ -69,14 +69,9 @@ final class ModuleGraphBuilder
     }
 
     /**
-     * Where one edge of the graph was written: every import in the module that
-     * points into `$dependencyNamespace`, with the file and the line declaring
-     * it.
-     *
-     * The graph answers whether a dependency exists; a reader who has just been
-     * told it does needs the line to go and look at. Both answers come from the
-     * same parse and the same namespace matching, so evidence cannot name an
-     * edge the graph does not report, nor go missing for one it does.
+     * Where one edge of the graph was written: every import in the module that points
+     * into `$dependencyNamespace`, with its file and line. Uses the same parse and
+     * matching as the graph, so the two agree.
      *
      * @param list<AppModule> $modules every module, so a nested one's files
      *                              are left to it, as the graph leaves them
@@ -143,12 +138,11 @@ final class ModuleGraphBuilder
     }
 
     /**
-     * Every module namespace that is a prefix of the import.
+     * Every module namespace that is a prefix of the import. All matching ancestors
+     * are returned, because a module nested inside another is a dependency on both.
      *
-     * Walking the import's own segments costs its depth; comparing each import
-     * against every module made graph construction grow as imports × modules.
-     * All matching ancestors are returned, not just the closest, because a
-     * module nested inside another is a dependency on both.
+     * Walks the import's own segments, which is faster than comparing it with every
+     * module.
      *
      * @param array<string, true> $moduleNames
      *
@@ -198,13 +192,9 @@ final class ModuleGraphBuilder
     }
 
     /**
-     * The contents of every php file under a directory, keyed by its path,
-     * leaving out any other module's directory nested inside it: those files
-     * are that module's imports, not this one's.
-     *
-     * Separated so the method above is about imports rather than about
-     * traversal: which files are read is one question, what is read out of them
-     * is another.
+     * The contents of every php file under a directory, keyed by its path, without
+     * the directories of other modules nested inside it: those files are their
+     * imports, not this module's.
      *
      * @param list<string> $moduleDirectories
      *

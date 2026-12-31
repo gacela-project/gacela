@@ -12,15 +12,8 @@ use function is_int;
 use function is_string;
 
 /**
- * What one configuration key is expected to be.
- *
- * Every call site already knows: `getInt('retries')` says so, and so does the
- * code that reads it. What nothing knew until now is whether the environment
- * about to boot actually carries that key, in that shape -- so the expectation
- * is written down once, where a command can read it before anything runs.
- *
- * Immutable: each refinement returns a new type, so a declaration cannot be
- * changed from a distance by whoever else holds it.
+ * What one configuration key is expected to be, so a command can check it before
+ * anything runs. Immutable: each refinement returns a new type.
  */
 final class ConfigType
 {
@@ -79,8 +72,7 @@ final class ConfigType
     }
 
     /**
-     * What the key is for, in the words of whoever declared it -- it travels
-     * into the violation, where "wrong type" alone leaves the reader guessing.
+     * What the key is for. It is added to the violation message.
      */
     public function describe(string $description): self
     {

@@ -23,11 +23,8 @@ use function str_replace;
 use function trim;
 
 /**
- * Scaffolds the `gacela.php` a project needs before anything else works.
- *
- * Takes the app root as a constructor argument rather than reading it from a
- * bootstrapped Config: this command runs *before* the project has a gacela.php,
- * so there is nothing to bootstrap from yet.
+ * Scaffolds the `gacela.php` a project needs. The app root is a constructor
+ * argument, because there is nothing to bootstrap from yet.
  */
 final class InitCommand extends Command
 {
@@ -36,10 +33,8 @@ final class InitCommand extends Command
     private const TEMPLATE = __DIR__ . '/../Template/Command/gacela-php.txt';
 
     /**
-     * The generated `gacela.php` declares `config/*.php`, so the directory has
-     * to exist with something in it -- otherwise the very first `doctor` run on
-     * a freshly scaffolded project reports a config path that loads nothing,
-     * which is true and entirely the scaffolder's doing.
+     * The generated `gacela.php` declares `config/*.php`. Without a file there, the
+     * first `doctor` run would report a config path that loads nothing.
      */
     private const CONFIG_FILENAME = 'config' . DIRECTORY_SEPARATOR . 'app.php';
 
@@ -81,9 +76,7 @@ final class InitCommand extends Command
         }
 
         $output->writeln('');
-        // Named after the project's own prefix, so the suggested command is one
-        // that works here rather than one that scaffolds into a namespace
-        // composer does not map.
+        // Uses the project's own prefix, so the suggested command works here.
         $output->writeln(sprintf(
             'Next: <comment>vendor/bin/gacela make:module %s/YourModule --minimal</comment>',
             $this->projectNamespaces()[0] ?? 'App',
@@ -94,12 +87,9 @@ final class InitCommand extends Command
     }
 
     /**
-     * The config file the generated `gacela.php` points at.
-     *
-     * Never overwritten, not even with `--force`: that flag is about replacing
-     * a `gacela.php` you asked to regenerate, and the configuration next to it
-     * is yours. Returns null when there was already one, so nothing is claimed
-     * to have been created.
+     * The config file the generated `gacela.php` points at. Never overwritten, not
+     * even with `--force`, which only covers `gacela.php`. Null when there was already
+     * one.
      */
     private function writeAppConfig(): ?string
     {
@@ -141,24 +131,16 @@ final class InitCommand extends Command
     }
 
     /**
-     * The project's own psr-4 prefixes, as a php array literal.
-     *
-     * This used to be the literal `['App']` for every project, which is right
-     * for the projects that use it and quietly wrong for the rest. It is not
-     * decoration: the resolver builds `\{projectNamespace}\{Module}\{Module}Factory`
-     * from these and tries them *before* the module's own namespace, so a wrong
-     * prefix costs a failed lookup on every cold resolution -- and resolves the
-     * wrong class outright for a project that does have an `App\` module of the
-     * same name.
+     * The project's own psr-4 prefixes, as a php array literal. The resolver tries
+     * these before the module's own namespace, so a wrong prefix costs a failed
+     * lookup on every cold resolution, or resolves the wrong class.
      */
     private function renderProjectNamespaces(): string
     {
         $prefixes = $this->projectNamespaces();
 
         if ($prefixes === []) {
-            // No manifest, or one that declares no autoloading. `App` is the
-            // convention and a better guess than an empty list, which would
-            // read as a decision.
+            // No manifest, or one without autoloading: `App` is the convention.
             return "['App']";
         }
 

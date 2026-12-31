@@ -17,10 +17,8 @@ use function preg_match_all;
 use const PREG_OFFSET_CAPTURE;
 
 /**
- * The rules about what a source names, applied to traits.
- *
- * Psalm fires no class hook for a trait, and the hook of a class that uses one
- * does not include its body, so code moved into a trait was never judged. A
+ * The rules about what a source names, applied to traits. Psalm fires no class hook
+ * for a trait, and the hook of a class that uses one does not include its body. A
  * file is analysed once, however many classes use the trait.
  */
 final class TraitRules implements AfterFileAnalysisInterface

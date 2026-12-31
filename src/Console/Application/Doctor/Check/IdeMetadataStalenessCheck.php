@@ -15,18 +15,11 @@ use function sprintf;
 
 /**
  * Reports generated editor metadata that no longer describes the application.
- *
  * Content is compared, not modification times: a Provider edited and reverted
- * leaves a newer file saying the same thing, and an mtime comparison would call
- * that stale forever.
+ * leaves a newer file with the same meaning.
  */
 final class IdeMetadataStalenessCheck implements HealthCheck
 {
-    /**
-     * One string rather than a concatenation: splitting it generates Concat
-     * mutants that only a golden master over a sentence nobody reads character
-     * by character could kill.
-     */
     private const string STALE_DETAIL = '%s no longer matches the #[Provides] attributes';
 
     /**
@@ -47,9 +40,8 @@ final class IdeMetadataStalenessCheck implements HealthCheck
     {
         $path = IdeMetadataPath::fileIn($this->appRootDir);
 
-        // Deliberately checked before regenerating: a project that never ran
-        // `ide:meta` should not pay for an application-wide module scan to be
-        // told about a file it does not have.
+        // Before regenerating, so a project that never ran `ide:meta` does not
+        // pay for a scan of all modules.
         if (!is_file($path)) {
             return CheckResult::ok($this->name(), 'no generated metadata — nothing to check');
         }

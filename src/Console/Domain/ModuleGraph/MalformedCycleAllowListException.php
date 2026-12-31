@@ -13,14 +13,9 @@ use function sprintf;
 final class MalformedCycleAllowListException extends RuntimeException
 {
     /**
-     * The file's shape, before any entry is judged.
-     *
-     * `--rules` on this same command takes an object with a `rules` key, so
-     * reaching for `{"cycles": […]}` here is the natural mistake — and its
-     * values were then walked as entries, so the report blamed "entry #0" for a
-     * file whose shape was wrong. A correct entry that was never wrapped in the
-     * array lands here too, and is worth its own sentence: the fix is a pair of
-     * brackets.
+     * The file's shape, before any entry is judged. Typical mistakes are
+     * `{"cycles": [...]}`, because `--rules` takes an object with a key, and a single
+     * entry without the array around it.
      *
      * @param list<array-key> $keys
      */

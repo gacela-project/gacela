@@ -13,11 +13,8 @@ use PHPStan\Node\InTraitNode;
 use PHPStan\Rules\Rule;
 
 /**
- * Adapts a {@see ClassAnalyserInterface} to PHPStan: hand the analyser the
- * original AST node and the class it belongs to, then map what comes back.
- *
- * Each rule stays a class of its own because that is how a consumer registers
- * and suppresses it -- only the adapting is shared.
+ * Adapts a {@see ClassAnalyserInterface} to PHPStan. Each rule stays a class of its
+ * own, because that is how a consumer registers and suppresses it.
  *
  * @implements Rule<Stmt>
  *
@@ -56,9 +53,6 @@ abstract class InClassAnalyserRule implements Rule
             return [];
         }
 
-        // InClassNode carries the reflection itself, and non-nullably: there is
-        // no such thing as being inside a class without one. Reaching through
-        // the scope instead bought a null check that could never be true.
         return RuleErrors::from($this->analyser->analyse(
             $node->getOriginalNode(),
             new ReflectionAnalysedClass($node->getClassReflection()),

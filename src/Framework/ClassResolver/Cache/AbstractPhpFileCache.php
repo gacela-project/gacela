@@ -46,19 +46,8 @@ abstract class AbstractPhpFileCache implements CacheInterface
     }
 
     /**
-     * Clears the in-memory entries of *every* file-backed cache, so
-     * `Gacela::resetCache()` does not leave a subclass serving what it read
-     * from disk before the reset.
-     *
-     * The per-subclass {@see clearStaticCache()} below has existed since the
-     * batching work, but nothing outside the test suite ever called it: the
-     * central reset cannot name concrete subclasses, and a caller that could
-     * would have to know all of them. This one is keyless, so it does not need
-     * to.
-     *
-     * Nothing is kept back, including the filename registry: `put()` re-registers
-     * the filename of whatever it writes, and `all()` reads through a missing
-     * slot as empty.
+     * Clears the in-memory entries of every file-backed cache, so
+     * `Gacela::resetCache()` does not have to know the subclasses.
      *
      * @internal
      */
@@ -71,14 +60,8 @@ abstract class AbstractPhpFileCache implements CacheInterface
     }
 
     /**
-     * Clears one subclass's in-memory cache entries and any shared batch state,
-     * leaving the other subclasses alone. Intended for tests that need to
-     * isolate a single cache within a process; {@see resetCache()} is what the
-     * framework calls.
-     *
-     * The filename registry is left alone here, and that is now a detail rather
-     * than a constraint: `put()` re-registers the filename on every write, so
-     * dropping it would be safe too.
+     * Clears one subclass's in-memory entries and any shared batch state. For tests
+     * that isolate a single cache; the framework calls {@see resetCache()}.
      *
      * @internal
      */
@@ -90,12 +73,9 @@ abstract class AbstractPhpFileCache implements CacheInterface
     }
 
     /**
-     * Start accumulating put() calls in memory without touching disk. Intended for
-     * long-running warming operations where hundreds of entries would otherwise
-     * trigger hundreds of full-file rewrites.
-     *
-     * The batch state is shared across every file-backed cache, so callers don't
-     * need to know which concrete cache classes exist.
+     * Collect put() calls in memory without touching disk, for operations that
+     * would otherwise rewrite the full file for each of hundreds of entries. The
+     * batch is shared by every file-backed cache.
      */
     public static function beginBatch(): void
     {
@@ -103,9 +83,8 @@ abstract class AbstractPhpFileCache implements CacheInterface
     }
 
     /**
-     * Flush any accumulated puts to disk in a single atomic write per concrete
-     * cache class that was modified during the batch. A no-op if no batch was
-     * in progress.
+     * Write the collected puts to disk, one atomic write per cache class that
+     * changed. Does nothing when no batch was started.
      */
     public static function commitBatch(): void
     {
@@ -160,11 +139,8 @@ abstract class AbstractPhpFileCache implements CacheInterface
 
         self::$cache[static::class][$cacheKey] = $className;
 
-        // Re-registered on every write, not just in the constructor: the
-        // registry is what commitBatch() -- which is static, and so has no
-        // instance to ask -- resolves the file from, and resetCache() empties
-        // it. Without this, a put() after a reset would mark the cache dirty
-        // and then be silently dropped by the next commit.
+        // Registered on every write, because resetCache() empties the registry
+        // and commitBatch() drops a dirty cache that has no filename.
         self::$filenames[static::class] = $this->computeAbsoluteFilename();
 
         if (self::$batching) {
@@ -176,18 +152,9 @@ abstract class AbstractPhpFileCache implements CacheInterface
     }
 
     /**
-     * Where a cache file for this app lives.
-     *
-     * The cache dir can be shared between applications -- it defaults to the
-     * system temp dir -- so the filename embeds a hash of the app root. Without
-     * it two applications on one machine read and write the same file, and one
-     * silently serves the other's resolved class names. That is the defect
-     * `MergedConfigCache` was given this treatment for; these two caches were
-     * left behind, and a fresh install picking up another project's fixtures is
-     * what surfaced it.
-     *
-     * Public and static so the console agrees with the cache on the path:
-     * `cache:clear` and the staleness check have to look where `put()` wrote.
+     * Where a cache file for this app lives. The directory can be shared between
+     * applications (it defaults to the system temp dir), so the filename embeds a
+     * hash of the app root.
      */
     public static function absoluteFilename(
         string $cacheDir,
@@ -203,11 +170,9 @@ abstract class AbstractPhpFileCache implements CacheInterface
             ? substr($baseFilename, 0, -4)
             : $baseFilename;
 
-        // The fingerprint diverges the *file*, not the key: two bootstraps of
-        // one app root with different resolution inputs each read and write
-        // their own map, instead of whichever resolved first answering for
-        // both (#681). Keys stay stable and human readable for doctor and the
-        // debug tooling.
+        // Two bootstraps of one app root with different resolution inputs each
+        // get their own file. The fingerprint is not in the keys, so those stay
+        // readable for doctor and the debug commands.
         $suffix = $bootstrapFingerprint === '' ? '' : '-' . $bootstrapFingerprint;
 
         return $cacheDir . DIRECTORY_SEPARATOR . $base . '-' . substr(sha1($appRootDir), 0, 12) . $suffix . '.php';

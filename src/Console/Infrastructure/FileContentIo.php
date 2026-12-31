@@ -23,8 +23,7 @@ final class FileContentIo implements FileContentIoInterface
             throw new RuntimeException(sprintf('"%s" is a file, not a directory', $directory));
         }
 
-        // Recursive: the first module of a new project has no src/ parent yet,
-        // so the documented `init` then `make:module` flow created nothing.
+        // Recursive: the first module of a new project has no src/ parent yet.
         if (mkdir($directory, recursive: true)) {
             return;
         }

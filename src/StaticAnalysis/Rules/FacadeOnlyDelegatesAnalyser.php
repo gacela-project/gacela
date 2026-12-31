@@ -27,18 +27,14 @@ use function in_array;
 use function sprintf;
 
 /**
- * A Facade method is a name for something the Factory does. Logic living in it
- * is logic no other module can reach and no test can address directly.
+ * A Facade method only names something the Factory does. No other module can reach
+ * logic inside it, and no test can address that logic directly.
  */
 final class FacadeOnlyDelegatesAnalyser implements MethodAnalyserInterface
 {
     /**
-     * `getResolvedType` alongside the three pillar accessors: a kind declared
-     * with `addResolvableType()` is reached through it, and that is delegation
-     * of exactly the same shape. Without it this rule contradicted a feature
-     * the framework ships -- `return $this->getResolvedType('Exporter')->run();`
-     * was reported as inline logic, advising the reader to move into the
-     * Factory a method body that holds no logic to move.
+     * `getResolvedType` reaches a kind declared with `addResolvableType()`, which is
+     * delegation too.
      */
     private const ALLOWED_ROOTS = ['getFactory', 'getConfig', 'getProvider', 'getResolvedType'];
 
@@ -61,20 +57,14 @@ final class FacadeOnlyDelegatesAnalyser implements MethodAnalyserInterface
             return [];
         }
 
-        // Separate from the guard above: a concrete public method without a body
-        // is an interface method, and folding the two into one `||` chain makes
-        // an equivalent mutant nothing can distinguish.
+        // An interface method. Separate from the guard above, because one `||`
+        // chain makes a mutant nothing can distinguish.
         if ($method->stmts === null) {
             return [];
         }
 
-        // A static method has no `$this` to delegate through, so no body it
-        // could hold would satisfy this rule -- and the tip, "move the logic
-        // into the Factory and have this method call it", names a call it
-        // cannot make. Reporting it leaves a rename or a baseline entry as the
-        // only way out, which is the same reason interfaces, traits and enums
-        // go unreported. A named constructor, `public static function make():
-        // self`, is an ordinary shape to find on any class.
+        // A static method has no `$this` to delegate through, so it could never
+        // satisfy this rule. A named constructor is a normal case.
         if ($method->isStatic()) {
             return [];
         }
@@ -104,14 +94,8 @@ final class FacadeOnlyDelegatesAnalyser implements MethodAnalyserInterface
                     $method->name->toString(),
                 ),
                 'gacela.facadeOnlyDelegates',
-                // Written as `$this->getFactory()/getConfig()/...` until #890,
-                // which reads as four methods the reader already has.
-                // `AbstractFacade` declares one, so acting on the advice for
-                // any of the other three ended in `Call to undefined method
-                // ...Facade::getConfig()` -- an Error that names no
-                // alternative either. Naming the trait behind each is the
-                // difference between a report a reader can act on and one that
-                // sends them somewhere there is nothing to find.
+                // Names the trait behind each accessor, because `AbstractFacade`
+                // only declares getFactory().
                 'Move the logic into the Factory and have this method call it. '
                 . 'Only `AbstractFacade::getFactory()` is on the base class; the others come from a trait: '
                 . '`ConfigResolverAwareTrait::getConfig()`, `DeclaredTypeResolverAwareTrait::getResolvedType()`, '

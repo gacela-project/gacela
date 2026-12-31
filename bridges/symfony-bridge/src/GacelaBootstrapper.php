@@ -8,16 +8,11 @@ use Gacela\Framework\Bootstrap\IntegrationBootstrapper;
 use Psr\Container\ContainerInterface;
 
 /**
- * Bootstraps Gacela from what the Symfony kernel already knows.
+ * Bootstraps Gacela from the Symfony kernel: passes its container to
+ * {@see IntegrationBootstrapper} as a lookup.
  *
- * Everything it does is {@see IntegrationBootstrapper}, which is where the logic lives: none of it
- * was specific to Symfony, and both bridges held a byte-identical copy of it.
- * This is the adapter -- it turns Symfony's container into the lookup that
- * takes, and keeps the name and constructor the bundle registers as a service and checks with `instanceof`.
- *
- * A kernel can boot more than once in one process (functional tests do it
- * constantly), so bootstrapping is idempotent by being repeated: each boot
- * re-runs it, and the latest configuration is the one in force.
+ * Each boot runs it again, and the latest configuration applies. Functional tests
+ * boot a kernel several times in one process.
  *
  * @psalm-import-type BootstrapOptions from IntegrationBootstrapper
  */

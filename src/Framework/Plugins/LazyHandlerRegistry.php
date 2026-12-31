@@ -25,11 +25,8 @@ use function sprintf;
 final class LazyHandlerRegistry implements HandlerRegistry
 {
     /**
-     * Deliberately a second cache, not an oversight: the container caches by
-     * binding style, so a handler bound as a factory would be rebuilt on every
-     * `get()`. The registry's own contract is that a key resolves to one handler
-     * for the registry's lifetime, and that has to hold regardless of how the
-     * handler happens to be bound.
+     * The container builds a handler bound as a factory again on every read, but a
+     * key must resolve to one handler for the registry's lifetime.
      *
      * @var array<string|int, object>
      */

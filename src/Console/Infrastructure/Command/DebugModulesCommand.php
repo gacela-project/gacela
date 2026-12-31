@@ -60,9 +60,7 @@ final class DebugModulesCommand extends Command
         try {
             $modules = $this->getFacade()->findAllAppModules($namespaceFilter);
         } catch (Throwable $throwable) {
-            // A document either way: a consumer that pipes this into a parser
-            // gets one on the run that failed too, rather than a line of prose
-            // where it expected JSON.
+            // A failed run gives a document too, so a parser never gets prose.
             $output->writeln($asJson
                 ? ConsoleJson::encode(['status' => 'error', 'error' => $throwable->getMessage()])
                 : sprintf('<error>Could not discover modules: %s</error>', $throwable->getMessage()));
@@ -111,10 +109,7 @@ final class DebugModulesCommand extends Command
     }
 
     /**
-     * Every pillar of every module, inspected once.
-     *
-     * The counting used to happen while the text was being written, which is
-     * why there was no second way to render it. Nothing here writes.
+     * Every pillar of every module, inspected once, for both outputs.
      *
      * @param list<AppModule> $modules
      *
@@ -156,17 +151,9 @@ final class DebugModulesCommand extends Command
     }
 
     /**
-     * The same report as a document, for the CI job `--check` already serves.
-     *
-     * `--check` answers "did anything fail" with an exit code; a job that wants
-     * to say *which* pillar, and repeat the parameter into a review comment,
-     * had to parse the prose. `doctor --json` and `debug:graph --check
-     * --format=json` exist for the same reason.
-     *
-     * `--detail` means here what it means in the text report: without it only
-     * the unresolvable parameters are listed. `status` carries the verdict on
-     * every run, but the exit code still only changes under `--check`, so
-     * adding `--json` to an existing command cannot alter what a build does.
+     * The same report as a document. Without `--detail` only the unresolvable
+     * parameters are listed, as in the text report. `status` carries the verdict on
+     * every run, but the exit code only changes under `--check`.
      *
      * @param InspectedModules $inspected
      *
@@ -240,15 +227,8 @@ final class DebugModulesCommand extends Command
     }
 
     /**
-     * The CI half. This command already counted the pillars nothing can build
-     * and exited `SUCCESS` regardless, so acting on the count meant grepping
-     * the output -- which is what an exit code exists to avoid.
-     *
-     * Only faults fail. A union-typed parameter is reported as unresolvable
-     * because the inspector does not walk one, and failing a build over that
-     * would blame a project for a gap in this tool rather than for anything it
-     * did. It is still named, so a passing `--check` does not read as "every
-     * parameter was checked".
+     * Only faults fail. A union-typed parameter is not walked by the inspector, so it
+     * is named but does not fail a build.
      */
     private function writeCheckProse(OutputInterface $output, int $faultTotal, int $notInspectedTotal): void
     {
@@ -325,10 +305,9 @@ final class DebugModulesCommand extends Command
     }
 
     /**
-     * Combine what discovery reported with conventional-name probes so that a
-     * pillar class present on disk is still inspected even when its resolver
-     * would fail to instantiate it (e.g. a factory whose ctor takes an unbound
-     * dependency — exactly the failure mode we want to surface).
+     * Combine what discovery reported with conventional-name probes, so a pillar
+     * class present on disk is still inspected when its resolver fails to instantiate
+     * it (e.g. a factory whose constructor takes an unbound dependency).
      *
      * @return list<class-string>
      */

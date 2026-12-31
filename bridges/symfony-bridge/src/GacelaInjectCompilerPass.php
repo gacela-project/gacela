@@ -23,15 +23,14 @@ use function class_exists;
 use function sprintf;
 
 /**
- * Rewrites Symfony service definitions so constructor parameters annotated
- * with Gacela's {@see Inject} attribute resolve through Gacela's container
- * instead of Symfony's autowire.
+ * Rewrites Symfony service definitions so constructor parameters annotated with
+ * Gacela's {@see Inject} attribute resolve through Gacela's container instead of
+ * Symfony's autowire.
  *
- * The rewritten arguments resolve through a Symfony service (default id
- * `gacela.container`) exposing a `get(string $className): object` method.
- * {@see GacelaBundle} registers it; without the bundle, the consumer must.
- * Conflicts — Symfony
- * already claiming a slot that `#[Inject]` wants — fail the build.
+ * The arguments resolve through a Symfony service (default id `gacela.container`)
+ * with a `get(string $className): object` method. {@see GacelaBundle} registers
+ * it; without the bundle, the consumer must. If Symfony already claims a slot that
+ * `#[Inject]` wants, the build fails.
  */
 final class GacelaInjectCompilerPass implements CompilerPassInterface
 {
@@ -115,9 +114,8 @@ final class GacelaInjectCompilerPass implements CompilerPassInterface
 
     private function rewriteIfInjected(ContainerBuilder $container, string $id, Definition $definition, ReflectionParameter $parameter): void
     {
-        // IS_INSTANCEOF, so a subclass re-presenting the attribute under another
-        // namespace is honoured too, as `Gacela\Framework\Attribute\Inject` does.
-        // An exact match would drop it silently and let Symfony autowire instead.
+        // IS_INSTANCEOF, so a subclass such as `Gacela\Framework\Attribute\Inject`
+        // is honoured too, and Symfony does not autowire it instead.
         $attributes = $parameter->getAttributes(Inject::class, ReflectionAttribute::IS_INSTANCEOF);
         if ($attributes === []) {
             return;

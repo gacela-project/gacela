@@ -15,10 +15,8 @@ use ReflectionNamedType;
 use function count;
 
 /**
- * Reads the type of every string-keyed service an application provides.
- *
- * Nothing is instantiated: a Provider is asked through reflection, so scanning
- * cannot run the wiring it describes.
+ * Reads the type of every string-keyed service an application provides, through
+ * reflection, so no Provider is instantiated.
  */
 final class IdeMetadataScanner
 {
@@ -77,10 +75,9 @@ final class IdeMetadataScanner
 
         foreach (ProvidesScanner::entriesFor(new ReflectionClass($providerClass)) as $entry) {
             $id = $entry['id'];
-            // An id that already names a class is answered by the wildcard the
-            // renderer always writes, the same way both analysers answer it.
-            // Writing the #[Provides] return type over it would replace the
-            // declared contract with today's implementation of it.
+            // The wildcard the renderer always writes already covers an id that names
+            // a class. The return type would replace the contract with today's
+            // implementation.
             if (ScannedClass::exists($id)) {
                 continue;
             }
@@ -96,13 +93,9 @@ final class IdeMetadataScanner
     }
 
     /**
-     * The class a `#[Provides]` method declares it returns, when the editor map
-     * can express it.
-     *
-     * A map value is a class name and nothing else, so `array`, `?Foo` and
-     * unions have no representation there. They are skipped rather than
-     * approximated: `Foo` for a method returning `?Foo` would hide exactly the
-     * null the caller has to handle.
+     * The class a `#[Provides]` method declares it returns, when the editor map can
+     * express it. `array`, unions and `?Foo` are skipped: writing `Foo` for `?Foo`
+     * would hide the null the caller has to handle.
      *
      * @return class-string|null
      */
@@ -122,21 +115,11 @@ final class IdeMetadataScanner
     /**
      * `self`, `static` and `parent` named as the class each stands for.
      *
-     * PHP 8.5 resolves a relative return type in `getName()` and earlier
-     * versions hand back the literal word, so without this the same Provider
-     * yields a different file per PHP version -- and because the doctor check
-     * compares content, a team split across versions would see it flip between
-     * "matches" and "stale" depending on who ran the command. Resolving here
-     * makes every supported version agree, and agrees with 8.5 rather than
-     * against it.
+     * PHP 8.5 resolves `self` and `parent` in `getName()` and earlier versions do
+     * not, so without this the generated file, whose content `doctor` compares, would
+     * depend on the PHP version. `static` becomes the declaring class.
      *
-     * `static` is the one 8.5 does *not* resolve, so it is handled here on
-     * every version. It resolves to the declaring class, an upper bound rather
-     * than the exact runtime class -- still a true statement about the value.
-     *
-     * Lower-cased because 8.4 hands back the casing the source used: a return
-     * type written `SELF` arrives as `'SELF'` there and as the resolved class
-     * on 8.5, which is the divergence this method exists to remove.
+     * Lower-cased because 8.4 returns the casing the source used, such as `SELF`.
      *
      * @param ReflectionClass<object> $declaringClass
      */

@@ -25,8 +25,7 @@ final class ValidationSection
     }
 
     /**
-     * The worst thing in the section, which is what decides whether the run
-     * failed -- an `Ok` beside an `Error` does not soften it.
+     * The worst status in the section, which decides whether the run failed.
      */
     public function status(): CheckStatus
     {

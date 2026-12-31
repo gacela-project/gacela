@@ -57,14 +57,8 @@ final class SetupGacela extends AbstractSetupGacela
     private readonly PropertyMerger $propertyMerger;
 
     /**
-     * The `gacela.php` this setup was built from, when it was built from one.
-     *
-     * Bootstrap reads that file to make this object, and the config-file
-     * factory used to read it a second time to make its own. Everything the
-     * project declared then arrived twice -- two config items for one
-     * `addAppConfig()`, and a plugin declared once running twice, since a
-     * plugin cannot be deduplicated the way a plugin *stack* is. Naming the
-     * source is what lets the second read be skipped.
+     * The `gacela.php` this setup was built from, if any. It lets the config-file
+     * factory skip a second read, which would declare everything twice.
      */
     private string $sourceFilePath = '';
 
@@ -573,11 +567,9 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * Never set means the default, which is on. A `SetupGacela` built by hand
-     * rather than from a `GacelaConfig` skips `SetupInitializer`, so the flag
-     * stays null -- and reading that as "disabled" would silence the listeners
-     * merged onto it from `gacela-{APP_ENV}.php`, the one arrangement in which
-     * nothing sets it.
+     * Never set means enabled. A `SetupGacela` built without a `GacelaConfig` skips
+     * `SetupInitializer`, so the flag stays null, and listeners merged from
+     * `gacela-{APP_ENV}.php` must still run.
      */
     public function canCreateEventDispatcher(): bool
     {
@@ -610,9 +602,8 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * Grouped by event class, for the reports that count listeners per target.
-     * The dispatcher reads {@see getSpecificListenerList()}, which keeps the
-     * order across targets.
+     * Grouped by event class, for the reports that count listeners per target. The
+     * dispatcher reads {@see getSpecificListenerList()}, which keeps the order.
      *
      * @return SpecificListenersMap|null
      */
@@ -654,29 +645,22 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * Hand Gacela the dispatcher that *delivers* its events.
+     * Hand Gacela the dispatcher that delivers its events. A PSR-14 one is wrapped
+     * in {@see \Gacela\Framework\Event\Dispatcher\PsrEventDispatcherAdapter}.
      *
-     * It does not replace the listeners this setup registers: those say what
-     * must run, this says where the events go, and both are requests the
-     * application made. With any listener registered, the two are composed --
-     * see {@see \Gacela\Framework\Event\Dispatcher\CompositeEventDispatcher}.
+     * Listeners registered on this setup still run: see
+     * {@see \Gacela\Framework\Event\Dispatcher\CompositeEventDispatcher}.
      *
-     * A `Psr\EventDispatcher\EventDispatcherInterface` is accepted too and
-     * wrapped in {@see \Gacela\Framework\Event\Dispatcher\PsrEventDispatcherAdapter},
-     * so a host framework's own bus can be handed over as it is. Everything
-     * downstream of this line sees one interface.
-     *
-     * Takes precedence over `disableEventListeners()`: that switch governs the
-     * dispatcher Gacela would *build*, and this is one it does not build.
+     * `disableEventListeners()` does not affect it: that switch only governs the
+     * dispatcher Gacela would build.
      */
     public function setEventDispatcher(EventDispatcherInterface|PsrEventDispatcherInterface $eventDispatcher): self
     {
         $eventDispatcher = PsrEventDispatcherAdapter::wrap($eventDispatcher);
 
         if ($eventDispatcher === $this->properties->eventDispatcher) {
-            // Handing back the dispatcher Gacela derived for this very setup is
-            // not a handover. Recording it would compose it with the listeners
-            // it already owns, and every one of them would fire twice.
+            // The dispatcher Gacela derived for this setup already owns these
+            // listeners. Recording it would make each of them fire twice.
             return $this;
         }
 
@@ -697,9 +681,8 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * The transfer carries null when the application set none, and a null there
-     * means "not configured" rather than "no dispatcher" -- writing it through
-     * would replace one a `gacela.php` had already installed.
+     * Null means "not configured", and must not replace a dispatcher `gacela.php`
+     * already installed.
      */
     public function setEventDispatcherIfGiven(?EventDispatcherInterface $eventDispatcher): self
     {
@@ -1195,14 +1178,9 @@ final class SetupGacela extends AbstractSetupGacela
     }
 
     /**
-     * Throw away the dispatcher derived from this setup, so the next read
-     * builds one from what the setup holds now.
-     *
-     * The provider memoizes whatever the resolver last returned and the
-     * resolver reads this setup, so the memo one level up goes with it:
-     * `Gacela::bootstrap()` dispatches its first event before `gacela.php` has
-     * been merged in, and leaving that memo alone is how the merged listeners
-     * used to never fire (#866).
+     * Throw away the dispatcher derived from this setup, and the provider's memo of
+     * it. `Gacela::bootstrap()` dispatches its first event before `gacela.php` is
+     * merged, and the listeners merged later would never fire.
      */
     private function invalidateEventDispatcher(): void
     {

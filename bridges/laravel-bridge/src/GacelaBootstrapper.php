@@ -8,16 +8,11 @@ use Gacela\Framework\Bootstrap\IntegrationBootstrapper;
 use Psr\Container\ContainerInterface;
 
 /**
- * Bootstraps Gacela from what the Laravel application already knows.
+ * Bootstraps Gacela from the Laravel application: passes its container to
+ * {@see IntegrationBootstrapper} as a lookup.
  *
- * Everything it does is {@see IntegrationBootstrapper}, which is where the logic lives: none of it
- * was specific to Laravel, and both bridges held a byte-identical copy of it.
- * This is the adapter -- it turns Laravel's container into the lookup that
- * takes, and keeps the name and constructor the service provider already constructs.
- *
- * Package tests build fresh applications constantly, so bootstrapping is
- * idempotent by being repeated: each boot re-runs it, and the latest
- * configuration is the one in force.
+ * Each boot runs it again, and the latest configuration applies. Package tests
+ * build a fresh application every time.
  *
  * @psalm-import-type BootstrapOptions from IntegrationBootstrapper
  */

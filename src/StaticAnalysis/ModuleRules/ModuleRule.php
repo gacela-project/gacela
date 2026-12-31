@@ -7,12 +7,8 @@ namespace Gacela\StaticAnalysis\ModuleRules;
 use Gacela\StaticAnalysis\NamespaceMatch;
 
 /**
- * One declared boundary: what a module may reach, or what it may not.
- *
- * The two directions are the same rule read from opposite ends. `deny` names the
- * edges that are forbidden and leaves everything else alone; `allow` names the
- * only edges permitted and forbids the rest. A module cannot be governed by both
- * at once, because the two would answer the same question separately.
+ * One declared boundary. `deny` names the forbidden dependencies and permits the
+ * rest; `allow` names the only permitted ones. A module cannot have both.
  */
 final class ModuleRule
 {

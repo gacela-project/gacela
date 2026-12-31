@@ -10,9 +10,8 @@ use function hash_file;
 use function is_file;
 
 /**
- * PHPStan answers from its result cache as long as the analysed files stay the
- * same, and the declared module rules are in none of them. After an edit of the
- * rules it repeated the old findings, and reported nothing for a new rule.
+ * Adds the module rules file to PHPStan's result cache key. Otherwise an edit of
+ * the rules would keep the old findings, because no analysed file changed.
  */
 final class ModuleRulesFileMeta implements ResultCacheMetaExtension
 {

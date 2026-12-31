@@ -34,12 +34,6 @@ final class DocBlockResolver
         'Config' => AbstractConfig::class,
     ];
 
-    /**
-     * One string, deliberately not a concatenation: splitting it for line length
-     * generates Concat mutants that no reasonable assertion kills, and pinning
-     * the exact rendered characters would turn a behavioural test into a
-     * golden master over a message nobody reads character by character.
-     */
     private const string FALLBACK_DEPRECATION = "Gacela: %s::%s() was resolved from %s. This fallback is deprecated and will be removed in 3.0. Declare it with #[ServiceMap(method: '%s', className: \\%s::class)] instead.";
 
     /** @var array<string,string> [fileName => fileContent] */
@@ -49,10 +43,8 @@ final class DocBlockResolver
     private static array $warned = [];
 
     /**
-     * The other half of `getDocBlockResolvable()`. `getClassName()` reads
-     * through `ServiceResolverCache`; the normalization applied to its answer
-     * did not, and it is the more expensive of the two -- up to three `is_a()`
-     * class lookups per call, repeated for a class whose answer cannot change.
+     * The normalization takes up to three `is_a()` class lookups per call, and its
+     * answer cannot change.
      *
      * @var array<string,string> [className => normalized resolvable type]
      */
@@ -123,11 +115,10 @@ final class DocBlockResolver
     }
 
     /**
-     * A persisted answer outlives the line it was read from: map the accessor
-     * to another class, deploy without clearing the cache, and the old service
-     * keeps answering. The attribute costs one read per process to compare. A
-     * docblock would have to be parsed again, so there only a class that is
-     * gone counts, as in the class-name cache.
+     * A persisted answer outlives the line it was read from: map the accessor to
+     * another class, deploy without clearing the cache, and the old service keeps
+     * answering. Comparing the attribute costs one read per process. A docblock
+     * would have to be parsed again, so there only a missing class counts.
      */
     private function isStillTrue(CacheInterface $cache, string $cacheKey, string $method): bool
     {
@@ -182,25 +173,15 @@ final class DocBlockResolver
     /**
      * Resolving a pillar from a `@method` docblock, or by scanning the caller's
      * `use` statements, is deprecated. Declare the pillar with `#[ServiceMap]`
-     * instead: the attribute states the same fact where a reader and an
-     * analyser can both see it, rather than leaving it to be re-derived from
-     * source at runtime.
+     * instead.
      *
-     * Fires on a cold resolve only -- the answer is memoized per
-     * caller-and-method, so a warm cache stays silent. Run `gacela cache:clear`
-     * (or develop with the file cache off) to surface every occurrence.
+     * Fires on a cold resolve only. Run `gacela cache:clear` (or develop with the
+     * file cache off) to surface every occurrence.
      */
     private function triggerFallbackDeprecation(string $method, string $strategy, string $className): void
     {
-        // Once per caller-and-method for the life of the process. The resolved
-        // class is memoized, so without this the notice would fire again on
-        // every cache reset -- repeating an identical message, and charging
-        // sprintf() to a cold-resolution path that measured +28.59% on
-        // FileCacheBench::bench_without_cache when it did.
-        // Nested rather than a concatenated "class::method" key: building one
-        // string generates Concat mutants that no assertion can kill, because
-        // the separator and operand order cannot change which pairs are
-        // distinct. Two dimensions make the uniqueness structural instead.
+        // Once per caller and method for the life of the process, or every cache
+        // reset would repeat the notice and slow down cold resolution.
         if (isset(self::$warned[$this->callerClass][$method])) {
             return;
         }
@@ -208,9 +189,8 @@ final class DocBlockResolver
         self::$warned[$this->callerClass][$method] = $strategy;
 
         trigger_error(
-            // ltrim: the use-statement scan hands back a leading `\` and the
-            // docblock branch does not, so the format supplies the one the
-            // pasted line needs and the name arrives without it either way.
+            // The use-statement scan returns a leading `\` and the docblock branch
+            // does not.
             sprintf(
                 self::FALLBACK_DEPRECATION,
                 $this->callerClass,
@@ -292,20 +272,9 @@ final class DocBlockResolver
      * Which resolver answers for this class: one of the three pillars, or the
      * class's own short name for everything else.
      *
-     * A class is a pillar by **being** one, not by having the word in its name.
-     * Matching the name alone made `FakeConfigurationLoader` a `Config`, and
-     * the pillar resolver -- finding no such config in the module -- handed
-     * back an anonymous `AbstractConfig` stand-in instead of the class that was
-     * asked for. Nothing failed; the wrong object was returned, and by a route
-     * that ignores an explicit `#[ServiceMap]` naming the class.
-     *
-     * The framework's own `GacelaConfig` and `ConfigFactory` are exactly these
-     * names, which `phpstan.neon` already says out loud when it exempts them
-     * from `SuffixExtendsRule`.
-     *
-     * The name is still checked first, and still by containment: a project may
-     * write `FacadeModuleB` as readily as `ModuleBFacade`, and a declared kind
-     * like `FacaModuleA` matches neither and keeps its own name, as before.
+     * The name alone is not enough: `FakeConfigurationLoader` contains `Config` but
+     * is not one, and the pillar resolver would return a stand-in for it. The name
+     * may contain the word anywhere, as in `FacadeModuleB`.
      */
     private function normalizeResolvableType(string $resolvableType): string
     {

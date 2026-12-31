@@ -137,9 +137,8 @@ final class ClassInfo implements ClassInfoInterface
     }
 
     /**
-     * A pillar is told by its base class, not its name, so a type that only
-     * ends in a pillar suffix (a mapped `PriceConfig`) is not that pillar.
-     * Folding it onto the pillar's key would hand back the module's Config.
+     * A pillar is told by its base class, not its name. A mapped `PriceConfig` that
+     * does not extend it needs its own key, or the module's Config would answer.
      */
     private static function cacheKey(string $namespace, string $resolvableType): string
     {

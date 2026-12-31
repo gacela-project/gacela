@@ -29,10 +29,8 @@ final class ProvidesScanner
     private static array $cache = [];
 
     /**
-     * The provided methods currently running, outermost first.
-     *
-     * Pushed and popped around every provider call, so between resolutions it
-     * is empty -- state for the duration of one `get()`, not a cache.
+     * The provided methods currently running, outermost first. Empty between
+     * resolutions.
      *
      * @var list<ProvidesFrame>
      */
@@ -53,13 +51,8 @@ final class ProvidesScanner
     }
 
     /**
-     * Which services a provider class declares, without instantiating it.
-     *
-     * Public so that a reader which only has the class name -- the IDE metadata
-     * scanner -- asks the same question the container asks, rather than
-     * re-deriving "a public method carrying #[Provides]" beside it. Widening
-     * that here would otherwise register services the generated metadata never
-     * mentions.
+     * Which services a provider class declares, without instantiating it. Public so
+     * the IDE metadata scanner lists the same ones the container registers.
      *
      * @param ReflectionClass<object> $reflection
      *
@@ -91,14 +84,9 @@ final class ProvidesScanner
     }
 
     /**
-     * One provider call, with the guard around it.
-     *
-     * Without it a self-referential declaration is a `get()` that calls the
-     * method that calls `get()`, which on CLI ends in PHP's own
-     * "Maximum call stack size ... Infinite recursion?" -- an Error carrying a
-     * hundred thousand identical frames and naming neither the provider nor the
-     * id. The declaration is accepted at registration and only the first
-     * resolution finds out.
+     * One provider call. Without the guard, a method that asks the container for its
+     * own id recurses until PHP fails with an error that names neither the provider
+     * nor the id.
      */
     private static function provide(object $provider, ReflectionMethod $method, string $id, ?Container $container): mixed
     {
@@ -118,13 +106,8 @@ final class ProvidesScanner
     }
 
     /**
-     * Matched on the declaration rather than on the id alone.
-     *
-     * Two modules may legitimately provide the same id -- each answers for
-     * itself, which is why `DuplicateProvidedIdCheck` looks per Provider -- and
-     * one resolving the other's would trip a guard keyed on the id. A cycle
-     * always comes back through the *same* declaration, so the declaration is
-     * the thing to match.
+     * Matched on the declaration, not on the id: two modules may provide the same
+     * id, and one may resolve the other's.
      *
      * @param ProvidesFrame $frame
      */

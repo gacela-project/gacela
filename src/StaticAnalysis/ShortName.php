@@ -8,11 +8,8 @@ use function strrpos;
 use function substr;
 
 /**
- * The last segment of a fully qualified name.
- *
- * The pillar rules are all about the suffix of a class name -- `*Facade`,
- * `*Factory` -- and matching that against the qualified name would let a
- * namespace segment stand in for the class, so the trimming happens once here.
+ * The last segment of a fully qualified name. The pillar rules match a suffix against
+ * it, so that a namespace segment does not count.
  */
 final class ShortName
 {

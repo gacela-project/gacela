@@ -75,10 +75,8 @@ final class HealthCheckRegistry
     }
 
     /**
-     * The registry stores whatever `addHealthCheck()` was handed. Its
-     * `class-string<ModuleHealthCheckInterface>` annotation is a promise from
-     * the caller, not a verified fact, so this takes a bare `class-string` and
-     * checks both halves of that promise at runtime.
+     * Takes a bare `class-string`: `addHealthCheck()` does not verify that the class
+     * exists or implements the interface, so both are checked here.
      *
      * @param class-string $className
      *
@@ -86,9 +84,8 @@ final class HealthCheckRegistry
      */
     private static function instantiate(string $className, ?ContainerInterface $container): ModuleHealthCheckInterface
     {
-        // Checked before anything is built: building a class that is not a
-        // check ran its constructor for nothing, then built it again without
-        // arguments and failed with that error instead of this one.
+        // Checked before anything is built, so the constructor of a class that
+        // is not a health check never runs.
         if (!is_a($className, ModuleHealthCheckInterface::class, true)) {
             throw class_exists($className, false) || interface_exists($className, false)
                 ? HealthCheckNotResolvableException::notAHealthCheck($className)

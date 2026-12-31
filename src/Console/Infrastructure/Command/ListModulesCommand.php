@@ -83,14 +83,8 @@ final class ListModulesCommand extends Command
     }
 
     /**
-     * Every module with every pillar, whatever `--detailed` says: that flag
-     * chooses between two ways of printing for a reader, and a consumer that
-     * asked for a document wants the fields either way.
-     *
-     * A filter matching nothing is an empty list rather than the sentence the
-     * text report gives, for the same reason `profile:report --format=json`
-     * stopped printing prose on the runs that report nothing: a consumer piping
-     * this to a parser got a syntax error exactly when the answer was "none".
+     * Every module with every pillar, whatever `--detailed` says. A filter that
+     * matches nothing gives an empty list, so a parser never gets prose.
      *
      * @param list<AppModule> $modules
      *

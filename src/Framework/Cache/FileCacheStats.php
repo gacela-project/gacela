@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Gacela\Framework\Cache;
 
 /**
- * Immutable snapshot of a {@see FileCache} directory: aggregate entry count,
- * total on-disk size in bytes and the mtime bounds across entries.
- *
- * Hit/miss ratios are intentionally NOT tracked to keep the primitive cheap;
- * higher layers that need them can wrap the cache.
+ * Snapshot of a {@see FileCache} directory: entry count, total size in bytes and
+ * the oldest and newest mtime. Hits and misses are not tracked, to keep the
+ * cache cheap.
  */
 final class FileCacheStats
 {

@@ -20,27 +20,14 @@ use function in_array;
 use function sprintf;
 
 /**
- * A `#[Provides]` declaration that cannot supply what it promises.
+ * A `#[Provides]` declaration that cannot supply what it promises:
  *
- * Three ways to write one, all accepted by PHP and none reported anywhere else:
+ *  - not seen: the scanner only reads public methods;
+ *  - not callable: a required parameter other than the `Container` raises
+ *    `ArgumentCountError` when the id is first resolved;
+ *  - nothing to supply: a method returning `void` or `never` registers `null`.
  *
- *  - **not seen** -- `ProvidesScanner::entriesFor()` reads
- *    `getMethods(ReflectionMethod::IS_PUBLIC)`, so the attribute on a private
- *    or protected method is not there as far as the container is concerned;
- *  - **not callable** -- a method with a required parameter the scanner has no
- *    value for is registered and then invoked without it, so resolving the id
- *    raises `ArgumentCountError` at whatever point something first asks for it.
- *    A `Container` parameter is not one of those: the scanner reads the
- *    signature and passes the container through;
- *  - **nothing to supply** -- a method returning `void` or `never` registers
- *    an id whose value is `null`.
- *
- * The first and third are silent: `getProvidedDependency()` answers `null`, so
- * the first sign is a call on null somewhere else entirely. The second is loud
- * but late, and lands on the consumer rather than on the declaration.
- *
- * Asked of reflection directly rather than through the scanner, which by
- * construction cannot report what it filters out.
+ * Read by reflection, because the scanner cannot report what it filters out.
  */
 final class UnusableProvidesCheck implements HealthCheck
 {
@@ -120,12 +107,8 @@ final class UnusableProvidesCheck implements HealthCheck
     }
 
     /**
-     * Why this method cannot supply what it declares, or null when it can.
-     *
-     * Only the first fault is named. A private method that also takes an
-     * argument has one thing wrong with it as far as a reader is concerned --
-     * it does not work -- and two lines about one declaration read as two
-     * declarations.
+     * Why this method cannot supply what it declares, or null when it can. Only the
+     * first fault is named, so a declaration takes one line.
      */
     private function faultOf(ReflectionMethod $method): ?string
     {
@@ -158,13 +141,8 @@ final class UnusableProvidesCheck implements HealthCheck
     }
 
     /**
-     * Required parameters the scanner has no value for.
-     *
-     * A `Container` parameter is not one of them: {@see ProvidesScanner::scan()}
-     * reads the signature and passes the container through, which is the
-     * documented way for a provided method to reach the locator. Counting it as
-     * a fault reported every Provider written the way `#[Provides]`'s own
-     * example is -- the check contradicting the feature it checks.
+     * Required parameters the scanner has no value for. {@see ProvidesScanner::scan()}
+     * passes the container to a `Container` parameter, so that one does not count.
      */
     private function unsuppliedParameterCount(ReflectionMethod $method): int
     {

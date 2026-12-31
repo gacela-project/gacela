@@ -13,17 +13,9 @@ use function is_a;
 use function sprintf;
 
 /**
- * Reports a plugin registered in a stack that cannot satisfy it.
- *
- * `LazyPluginStack` already refuses both shapes -- a class that does not
- * exist, and one that does not implement the contract -- but on *first
- * resolve*, because a class name in `gacela.php` is a string until something
- * loads it. A stack nothing has iterated yet is a registration nobody has
- * checked, so a typo in a rarely-taken path waits until production to be read
- * out.
- *
- * Asking here costs nothing: the answer is the same two questions, put at
- * deploy time instead of at first use.
+ * Reports a plugin that does not exist or does not implement its stack's
+ * contract. `LazyPluginStack` refuses both, but only when the stack is first
+ * resolved, which may be in production.
  */
 final class PluginStackCheck implements HealthCheck
 {
@@ -73,10 +65,8 @@ final class PluginStackCheck implements HealthCheck
     }
 
     /**
-     * The same two questions `LazyPluginStack` asks, in the same order: a
-     * missing class is reported as missing rather than as one that "does not
-     * implement" the contract, which is what the container's `null` would turn
-     * it into.
+     * A missing class is reported first: the container answers `null` for it, which
+     * would read as "does not implement" the contract.
      *
      * @param class-string $plugin
      * @param class-string $contract

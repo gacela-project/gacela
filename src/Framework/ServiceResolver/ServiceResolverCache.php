@@ -15,15 +15,10 @@ use Gacela\Framework\Event\ClassResolver\Cache\CustomServicesPhpCacheCreatedEven
 use Gacela\Framework\Event\Dispatcher\EventDispatchingCapabilities;
 
 /**
- * Holds the cache of resolved custom services, and decides what backs it: a
- * PHP file when the project has file caching on, an in-memory map otherwise.
- *
- * The counterpart of {@see \Gacela\Framework\ClassResolver\ClassResolverCache},
- * which does the same for resolved class names.
- *
- * Was `DocBlockResolverCache`, which named the wrong thing: nothing here is
- * docblock-specific, and every symbol it touches says custom services --
- * `CustomServicesPhpCache` and the three `CustomServices*` events.
+ * Holds the cache of resolved custom services: a PHP file when the project has
+ * file caching on, an in-memory map otherwise.
+ * {@see \Gacela\Framework\ClassResolver\ClassResolverCache} does the same for
+ * resolved class names.
  */
 final class ServiceResolverCache
 {

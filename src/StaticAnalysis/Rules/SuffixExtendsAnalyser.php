@@ -29,11 +29,8 @@ use function sprintf;
 use function str_ends_with;
 
 /**
- * A class named after a pillar has to be one: `*Facade` extends
- * `AbstractFacade`, `*Factory` extends `AbstractFactory`, and so on.
- *
- * One instance checks one pillar, so the four registrations differ only by their
- * arguments.
+ * A class named after a pillar has to be one: `*Facade` extends `AbstractFacade`,
+ * `*Factory` extends `AbstractFactory`, and so on. One instance checks one pillar.
  */
 final class SuffixExtendsAnalyser implements ClassAnalyserInterface
 {
@@ -73,13 +70,9 @@ final class SuffixExtendsAnalyser implements ClassAnalyserInterface
             return [];
         }
 
-        // A class that already has a parent cannot take this advice either:
-        // PHP has single inheritance, so the only way out would be a rename or
-        // a baseline entry -- the same reason interfaces, traits and enums go
-        // unreported. Its whole ancestry was checked for the pillar just above,
-        // so reaching here means the parent belongs to another hierarchy: a
-        // `GoogleAuthProvider extends AbstractOAuthProvider` has nothing to do
-        // with Gacela, and this rule runs inside every consumer's build.
+        // A class with another parent cannot extend the pillar: a
+        // `GoogleAuthProvider extends AbstractOAuthProvider` has nothing to do with
+        // Gacela.
         if ($classNode->extends instanceof Name) {
             return [];
         }
@@ -88,9 +81,8 @@ final class SuffixExtendsAnalyser implements ClassAnalyserInterface
             return [];
         }
 
-        // Extending the base is the fix only for the module's real pillar: on
-        // any other class it makes a second candidate that resolution picks up
-        // by name and fails on with nothing pointing at the cause.
+        // Only the module's real pillar should extend the base. Any other class
+        // would become a second candidate that resolution picks up by name.
         return [
             new Violation(
                 sprintf('Class %s should extend %s', $className, $this->expectedParent),
@@ -106,12 +98,10 @@ final class SuffixExtendsAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * A Factory, Config or Provider is found by name, beside the module's
-     * Facade: `{Module}{Suffix}` or the bare suffix, `{Module}` being the last
-     * segment of the namespace, in a namespace that has a Facade to start from.
-     * Any other class with the suffix is never picked up, so telling it to
-     * extend the pillar base is wrong advice. A Facade is whatever class the
-     * caller instantiates, so every `*Facade` is a candidate.
+     * A Factory, Config or Provider is found by name, beside the module's Facade:
+     * `{Module}{Suffix}` or the bare suffix, `{Module}` being the last segment of the
+     * namespace. Any other class with the suffix is never picked up. Every `*Facade` is a
+     * candidate, because the caller instantiates it.
      */
     private function couldBeResolvedAsThePillar(string $className): bool
     {
@@ -131,10 +121,8 @@ final class SuffixExtendsAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * Resolution starts from a Facade, so a namespace without one is no module:
-     * a `LazySeqConfig` beside a `LazySeq` collection is never asked for.
-     * Read by plain reflection, as {@see \Gacela\StaticAnalysis\PublicApiSurface}
-     * reads attributes, so PHPStan and Psalm agree.
+     * Resolution starts from a Facade, so a namespace without one is no module: a
+     * `LazySeqConfig` beside a `LazySeq` collection is never asked for.
      */
     private function hasFacade(string $namespace, string $module): bool
     {
@@ -150,8 +138,7 @@ final class SuffixExtendsAnalyser implements ClassAnalyserInterface
 
     /**
      * The invokable `extendGacelaConfig()` takes: no parent, no interface, one
-     * `__invoke(GacelaConfig)`, and `*Config` is its natural name. The container
-     * builds it, so a constructor may sit beside the `__invoke`.
+     * `__invoke(GacelaConfig)`, and maybe a constructor. `*Config` is its natural name.
      */
     private function isConfigExtender(Class_ $classNode): bool
     {
@@ -172,10 +159,8 @@ final class SuffixExtendsAnalyser implements ClassAnalyserInterface
     }
 
     /**
-     * Interfaces, traits and enums cannot extend a class at all, so telling one
-     * of them to is advice it is impossible to take -- the only way out would be
-     * a baseline entry. An anonymous class has no name to carry a suffix, and
-     * nothing a consumer could rename if it were reported.
+     * Interfaces, traits and enums cannot extend a class, and an anonymous class has no
+     * name.
      */
     private function pillarCandidate(ClassLike $node): ?Class_
     {

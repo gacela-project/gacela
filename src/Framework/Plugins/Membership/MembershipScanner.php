@@ -44,10 +44,9 @@ use const DIRECTORY_SEPARATOR;
  * Finds the `#[Plugin]`, `#[Tag]` and `#[AsListener]` declarations of the
  * application by walking its module paths.
  *
- * A file is loaded only when it can name Gacela's attributes, imported or
- * written out, and declares a class inside `projectNamespaces`: a loose match
- * costs one class load, never a wrong member, because membership is read from
- * the attribute itself.
+ * A file is loaded only when it can name Gacela's attributes and declares a
+ * class inside `projectNamespaces`. Membership is read from the attribute, so a
+ * loose match only costs a class load.
  *
  * @internal
  */
@@ -177,9 +176,9 @@ final class MembershipScanner
     }
 
     /**
-     * A class using a trait that declares a listener names no attribute of its
-     * own, so the first pass never reads it. Only paid for when such a trait
-     * exists: every file is read again, and one naming the trait is parsed.
+     * A class using a trait that declares a listener names no attribute of its own,
+     * so the first pass misses it. Every file is read again, but only when such a
+     * trait exists.
      *
      * @param list<string> $traits
      * @param list<array{list<string>, list<string>}> $sources
@@ -313,9 +312,8 @@ final class MembershipScanner
     {
         $source = (string) file_get_contents($file->getPathname());
 
-        // Cheap text checks first, loose on purpose: reflection decides
-        // membership from the attribute itself, so a file let through here costs
-        // a parse, never a wrong member.
+        // Cheap text checks first. Reflection decides membership, so a file let
+        // through here only costs a parse.
         if (!str_contains($source, '#[') || !str_contains($source, 'Gacela')) {
             return null;
         }

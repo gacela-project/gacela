@@ -13,12 +13,8 @@ use function is_string;
 use function sprintf;
 
 /**
- * The template used to generate one file: the project's, if it published one.
- *
- * Resolution is per file, not per template set. A project that published only
- * its Facade stub gets its own Facade and the built-in everything else --
- * publishing one file must not freeze the rest at the version it was copied
- * from.
+ * The template used to generate one file: the project's, if it published one, or
+ * the built-in one. Decided per file, so publishing one does not freeze the rest.
  */
 final class StubLocator
 {
@@ -50,11 +46,8 @@ final class StubLocator
     }
 
     /**
-     * Nothing ships for a kind the project declared, so the only useful answer
-     * names the file that is missing rather than calling the kind unknown. Any
-     * other filename without a template is unknown in the old sense -- a pillar
-     * gets here only when its provided template map is malformed, and telling
-     * that reader to publish a stub would send them the wrong way.
+     * Nothing ships for a kind the project declared, so name the missing file. For
+     * any other filename, publishing a stub would not help.
      */
     private function noTemplateMessage(string $filename): string
     {

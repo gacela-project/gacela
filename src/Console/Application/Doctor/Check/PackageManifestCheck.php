@@ -16,11 +16,8 @@ use function count;
 use function sprintf;
 
 /**
- * Reports a package importing a namespace its own manifest never declares.
- *
- * Inside a monorepo the root autoloader supplies everything, so a sub-package
- * with an incomplete `require` works perfectly until the day somebody installs
- * it alone.
+ * Reports a package importing a namespace its own manifest never declares. In a
+ * monorepo the root autoloader hides that, until the package is installed alone.
  */
 final class PackageManifestCheck implements HealthCheck
 {

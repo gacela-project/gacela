@@ -10,12 +10,8 @@ use function strncasecmp;
 use function trim;
 
 /**
- * Whether a namespace covers a name, on the namespace boundary.
- *
- * On the raw prefix, `App\Pay` would silently cover `App\Payment` -- a rule
- * about one module governing another module that merely starts with the same
- * letters. Every namespace comparison in the analysis code goes through here so
- * there is one answer to that.
+ * Whether a namespace covers a name, on the namespace boundary: `App\Pay` does not
+ * cover `App\Payment`.
  */
 final class NamespaceMatch
 {

@@ -175,9 +175,8 @@ abstract class AbstractSetupGacela implements SetupGacelaInterface
     }
 
     /**
-     * Off by default, so bootstrap does no work a project did not ask for. The
-     * schema is meant to be checked by `validate:config` and `doctor`; the boot
-     * check is a local-development convenience.
+     * Off by default: `validate:config` and `doctor` check the schema, and the boot
+     * check is for local development.
      */
     public function shouldValidateConfigSchemaOnBoot(): bool
     {

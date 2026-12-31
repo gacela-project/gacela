@@ -16,11 +16,8 @@ use function strlen;
 use function substr;
 
 /**
- * Where a module begins and ends, in one place.
- *
- * Nothing in a class name says that on its own, which is why the root namespace
- * has to be supplied -- and why the rules built on this are opt-in while the
- * pillar rules are on by default.
+ * Where a module begins and ends. A class name does not say that, so the root
+ * namespace has to be supplied, and the rules built on this are opt-in.
  */
 final class ModuleBoundary
 {
@@ -30,17 +27,12 @@ final class ModuleBoundary
     private readonly array $sharedNamespaces;
 
     /**
-     * No defaults here on purpose: the rules built on this are the public API
-     * and carry them, so a default repeated here would be a second answer to the
-     * same question that nothing exercises.
+     * No defaults here: the rules built on this are the public API and carry them.
      *
-     * `$sharedNamespaces` and `$publicApiSegments` are two different ideas and
-     * both are needed. A shared namespace is a *fully-qualified* prefix that
-     * belongs to no module -- a shared kernel every module may reach into. A
-     * public-api segment is the name of a *sub-namespace under a module*, which
-     * that module publishes: `Shared` matches `App\Billing\Shared\Invoice` and
-     * `App\Customer\Shared\Address` alike, and neither of those stops belonging
-     * to the module that owns it.
+     * A shared namespace is a fully-qualified prefix that belongs to no module. A
+     * public-api segment is the name of a sub-namespace that a module publishes:
+     * `Shared` matches `App\Billing\Shared\Invoice` and `App\Customer\Shared\Address`,
+     * which still belong to their modules.
      *
      * @param int          $modulePathSegments how many segments under the root identify a module
      * @param list<string> $sharedNamespaces   exempt shared kernels: references into
@@ -64,9 +56,8 @@ final class ModuleBoundary
     }
 
     /**
-     * The module a class belongs to, or null when it belongs to none -- either
-     * outside the root namespace entirely, or sitting directly under it with no
-     * segment left to name a module.
+     * The module a class belongs to, or null when it is outside the root namespace or
+     * directly under it.
      */
     public function moduleOf(string $class): ?string
     {
@@ -86,8 +77,7 @@ final class ModuleBoundary
     }
 
     /**
-     * Matching is namespace-boundary aware on purpose: on the raw prefix,
-     * `App\Shared` would silently exempt `App\SharedFoo` as well.
+     * Matched on the namespace boundary: `App\Shared` does not exempt `App\SharedFoo`.
      */
     public function isShared(string $class): bool
     {
@@ -104,17 +94,11 @@ final class ModuleBoundary
     }
 
     /**
-     * Whether the owning module publishes this class -- by attribute, or by
-     * putting it in one of the sub-namespaces it publishes by convention.
+     * Whether the owning module publishes this class, by attribute or by putting it in
+     * a sub-namespace it publishes by convention. False for a class in no module.
      *
-     * Whole segments are compared, never prefixes: `Event` publishes
-     * `App\Billing\Event\InvoiceIssued` and leaves `App\Billing\EventHandler\Foo`
-     * exactly as it was. A prefix match there would publish a module's internals
-     * on the strength of a naming coincidence, which is the failure mode
-     * {@see isShared()} already exists to avoid on the other list.
-     *
-     * A class in no module is not published by one, whatever it is annotated
-     * with: there is no module for it to be the surface of.
+     * Whole segments are compared: `Event` publishes
+     * `App\Billing\Event\InvoiceIssued` and not `App\Billing\EventHandler\Foo`.
      */
     public function isPublicApi(string $class): bool
     {
@@ -131,8 +115,8 @@ final class ModuleBoundary
     }
 
     /**
-     * The module `$referenced` belongs to, when reaching it from `$fromModule`
-     * crosses a boundary that has to be justified -- null when it does not.
+     * The module `$referenced` belongs to, when reaching it from `$fromModule` crosses
+     * a boundary, and null when it does not.
      */
     public function crossedBy(string $fromModule, string $referenced): ?string
     {
@@ -146,17 +130,9 @@ final class ModuleBoundary
     }
 
     /**
-     * The segments strictly between the module namespace and the class's own
-     * short name, matched whole.
-     *
-     * A class sitting directly in its module -- `App\Billing\BillingFacade` --
-     * has none, so nothing there is ever published by convention. Nor is
-     * anything when no segment is configured, which needs no special case: there
-     * is simply nothing for a segment to equal.
-     *
-     * The module arrives as an argument rather than being looked up again, so
-     * the caller's null check is the only one and the offset below cannot be
-     * measured against a different answer than the one that got us here.
+     * Compares the segments between the module namespace and the class's own short
+     * name. A class directly in its module, such as `App\Billing\BillingFacade`, has
+     * none.
      */
     private function isUnderAPublicSegment(string $class, string $module): bool
     {

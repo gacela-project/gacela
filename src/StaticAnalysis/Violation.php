@@ -7,11 +7,8 @@ namespace Gacela\StaticAnalysis;
 use PhpParser\Node;
 
 /**
- * One finding, in terms every host analyser can express.
- *
- * The identifier is not decoration: it is what a consumer suppresses on -- a
- * PHPStan `ignoreErrors` entry or a Psalm `<issueHandlers>` block -- so it is
- * part of the public contract of a rule and changing one is a breaking change.
+ * One finding, in terms every host analyser can express. Consumers suppress on the
+ * identifier, so changing one is a breaking change.
  */
 final class Violation
 {
@@ -37,11 +34,8 @@ final class Violation
     }
 
     /**
-     * The same finding, pinned to the node it belongs to.
-     *
-     * A rule that judges one member at a time does not carry the node itself --
-     * it is handed one and reports on it -- so whoever ran the rule attaches it
-     * before the finding leaves for a host.
+     * The same finding, pinned to the node it belongs to. For a rule that judges one
+     * member at a time, whoever runs it attaches the node.
      */
     public function at(Node $node): self
     {

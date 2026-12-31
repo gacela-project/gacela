@@ -74,11 +74,8 @@ final class GraphDiffMarkdownFormatter
     }
 
     /**
-     * Draws only the part of the graph the diff touches.
-     *
-     * Rendering the whole graph would be honest and useless: a mid-sized app
-     * puts dozens of unchanged nodes in front of the two that moved, and the
-     * reader stops looking. The full graph ships as the JSON artifact instead.
+     * Draws only the part of the graph the diff touches, because dozens of unchanged
+     * nodes would hide it. The JSON artifact holds the full graph.
      *
      * @param array<string, list<string>> $head
      */
@@ -105,9 +102,7 @@ final class GraphDiffMarkdownFormatter
             }
         }
 
-        // Removed edges are gone from the head graph, so they have to be drawn
-        // back in — a dependency that disappeared is the half of the diff a
-        // reviewer cannot see anywhere else.
+        // Removed edges are not in the head graph, so they are drawn back in.
         foreach ($diff->removedEdges as $edge) {
             $edges[] = sprintf('    %s -.-> %s', $this->nodeId($edge['from']), $this->nodeId($edge['to']));
             $connected[] = $edge['from'];
@@ -133,8 +128,8 @@ final class GraphDiffMarkdownFormatter
      */
     private function affectedModules(GraphDiffResult $diff): array
     {
-        // Keyed by name so a module named twice -- added *and* an edge endpoint
-        // -- collapses on the way in, rather than being deduplicated afterwards.
+        // Keyed by name, because a module can be added and also the end of an
+        // edge.
         $modules = [];
 
         foreach ([...$diff->addedModules, ...$diff->removedModules] as $module) {

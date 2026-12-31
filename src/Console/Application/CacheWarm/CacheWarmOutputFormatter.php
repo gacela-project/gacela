@@ -116,8 +116,8 @@ final class CacheWarmOutputFormatter
     }
 
     /**
-     * Silent before, so a script that edits config and warms in one go could
-     * not tell that the cache it asked for is not there yet.
+     * A script that edits config and warms in one go must be able to tell
+     * that the cache is not there yet.
      */
     public function writeMergedConfigCacheSkipped(): void
     {

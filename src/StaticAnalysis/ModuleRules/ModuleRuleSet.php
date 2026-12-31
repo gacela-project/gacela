@@ -17,19 +17,9 @@ use function json_decode;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * The dependencies between modules somebody decided on, in a form both the CLI
- * and the analysers can read.
- *
- * A cycle is the only thing the module graph could refuse on its own. Everything
- * else a team agrees on -- billing must not reach back-office, reporting reads
- * and nothing more -- lived in prose, where the tooling cannot see it and a
- * violation is one more import in a diff. This is that agreement, machine-read.
- *
- * The same file feeds `debug:graph --check`, which sees whole modules, the
- * PHPStan/Psalm rules, which see one class at a time, and
- * {@see \Gacela\Console\Testing\ModuleAssertions}, which reads it from a test
- * method. One decision, however you happen to be looking: a rule that held in
- * CI and not in the editor would be a rule nobody trusts.
+ * The dependencies between modules a team decided on. The same file feeds
+ * `debug:graph --check`, the PHPStan and Psalm rules, and
+ * {@see \Gacela\Console\Testing\ModuleAssertions}.
  */
 final class ModuleRuleSet
 {
@@ -99,8 +89,8 @@ final class ModuleRuleSet
     }
 
     /**
-     * The first rule that governs `$fromModule` and forbids `$toModule`, as the
-     * finding it justifies -- null when the dependency is one nobody ruled on.
+     * The first rule that governs `$fromModule` and forbids `$toModule`, as a finding,
+     * or null when no rule forbids it.
      */
     public function violationFor(string $fromModule, string $toModule): ?ModuleRuleViolation
     {
@@ -114,11 +104,8 @@ final class ModuleRuleSet
     }
 
     /**
-     * Every namespace the file names, in the order it names them.
-     *
-     * This is what makes the rules self-invalidating: a namespace that matches
-     * no module is a rule that stopped governing anything, and whoever checks
-     * the rules against a real module list can say so.
+     * Every namespace the file names, in order, so a caller can report one that matches
+     * no module any more.
      *
      * @return list<string>
      */

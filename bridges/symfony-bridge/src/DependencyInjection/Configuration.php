@@ -8,11 +8,8 @@ use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
 /**
- * What `config/packages/gacela.yaml` may say.
- *
- * Validated by a tree rather than read out of an array: an unknown or
- * mistyped key fails at compile time, where it is a five-second fix, instead of
- * at the first use of whatever it was supposed to configure.
+ * What `config/packages/gacela.yaml` may say. An unknown or mistyped key fails at
+ * compile time.
  */
 final class Configuration implements ConfigurationInterface
 {

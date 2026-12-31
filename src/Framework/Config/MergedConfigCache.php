@@ -30,19 +30,17 @@ final class MergedConfigCache
     public const FILENAME_EXTENSION = '.php';
 
     /**
-     * In the name of every file this version writes. A file without it was
-     * written before sources were recorded: it may hold values from before an
-     * edit, so it is never read, and `clear()` still removes it.
+     * In the name of every file this version writes. A file without it has no
+     * recorded sources and may be stale, so it is never read, and `clear()` still
+     * removes it.
      */
     private const VERSION = '-v2';
 
     /**
-     * Present only in a file written on a miss, holding the declaration
-     * signature and the packed source stamps as one string, so the file
-     * compiles as the values plus one literal. A NUL byte keeps it from ever
-     * being a configuration key. A file without it was written by
-     * `cache:warm` and is exactly the values, so a deployed hit costs one
-     * `require`, as it did before sources were recorded.
+     * Present only in a file written on a miss, holding the declaration signature
+     * and the packed source stamps as one string. A NUL byte keeps it from ever
+     * being a configuration key. A file written by `cache:warm` is exactly the
+     * values, so a deployed hit costs one `require`.
      */
     private const HEADER = "\0gacela-merged-config-sources";
 
@@ -89,8 +87,8 @@ final class MergedConfigCache
     /**
      * The cached values, when they still answer for this configuration. A file
      * `cache:warm` wrote always does. One written on a miss does while the
-     * declarations are the same and none of its sources changed; the signature
-     * is asked for only then.
+     * declarations and its sources are unchanged; the signature is asked for only
+     * then.
      *
      * @param Closure():string $declarationSignature
      *
@@ -128,9 +126,8 @@ final class MergedConfigCache
     }
 
     /**
-     * For `cache:warm`. A deploy artifact: the bootstrap checks neither the
-     * declarations nor any source against it until the next warm or
-     * `cache:clear`.
+     * For `cache:warm`: the bootstrap checks neither the declarations nor any
+     * source against it until the next warm or `cache:clear`.
      *
      * @param array<string,mixed> $values
      */
@@ -177,10 +174,8 @@ final class MergedConfigCache
     }
 
     /**
-     * The cache dir can be shared between apps (it defaults to the system
-     * temp dir), so the filename embeds a hash of the app root: without it,
-     * every app using the shared default read and wrote the same file and
-     * silently served another app's merged config.
+     * The cache dir can be shared between apps (it defaults to the system temp
+     * dir), so the filename embeds a hash of the app root.
      */
     public function filename(): string
     {
@@ -256,19 +251,10 @@ final class MergedConfigCache
     }
 
     /**
-     * Hashed rather than spelled out, and absent entirely when nothing is
-     * declared.
+     * Empty when no dimension is declared, so such a project keeps its filename.
      *
-     * Absent, because a project that declares no dimension must keep the
-     * filename it already has: spelling one out would invalidate every warm
-     * cache on upgrade for a feature the project does not use.
-     *
-     * Hashed, because further readable segments cannot be told apart from an
-     * env that contains the separator. `-prod-eu` is either the env `prod-eu`
-     * with no dimensions or the env `prod` in region `eu`, and hyphenated env
-     * names are ordinary -- so the two configurations would share one file and
-     * silently serve each other. The same reason the class-name cache carries
-     * an opaque bootstrap fingerprint instead of a readable one.
+     * Hashed, because `-prod-eu` could be the env `prod-eu` or the env `prod` in
+     * region `eu`, and the two would share one file.
      */
 
     private function dimensionSuffix(): string
@@ -281,9 +267,9 @@ final class MergedConfigCache
     }
 
     /**
-     * A closure, or an object without `__set_state()`, exports as code that
-     * fails when the file is read, so such values are not cached at all, and
-     * an older file for this configuration goes too rather than answer for it.
+     * A closure, or an object without `__set_state()`, exports as code that fails
+     * when the file is read. Such values are not cached, and an older file for this
+     * configuration is removed.
      *
      * @param array<string,mixed> $values
      * @param array<string,mixed> $contents

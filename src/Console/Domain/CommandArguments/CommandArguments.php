@@ -26,10 +26,9 @@ final class CommandArguments
     }
 
     /**
-     * The module's name, which prefixes its class names: the last segment of
-     * its namespace. Not the directory's: a psr-4 root such as
-     * `modules/billing-core/` would make `billing-coreFacade`, which no
-     * class can be called.
+     * The module's name, which prefixes its class names: the last segment of its
+     * namespace. The directory, such as `modules/billing-core/`, may not be a valid
+     * class name.
      */
     public function basename(): string
     {

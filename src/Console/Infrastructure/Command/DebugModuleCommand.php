@@ -8,24 +8,33 @@ use Gacela\Console\Application\Debug\DependencyTreeInspector;
 use Gacela\Console\Application\Debug\DependencyTreeRenderer;
 use Gacela\Console\ConsoleFacade;
 use Gacela\Console\Domain\AllAppModules\AppModule;
+use Gacela\Console\Domain\PublicApi\FacadeMethods;
 use Gacela\Console\Domain\PublicApi\ModulePublicApiScanner;
 use Gacela\Framework\Attribute\ProvidesScanner;
+use Gacela\Framework\Gacela;
 use Gacela\Framework\ServiceResolver\ServiceMap;
 use Gacela\Framework\ServiceResolverAwareTrait;
 use ReflectionClass;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
 use function array_values;
 use function class_exists;
+use function dirname;
 use function ltrim;
-
+use function realpath;
+use function rtrim;
+use function sort;
 use function sprintf;
+use function str_replace;
+use function str_starts_with;
+use function strlen;
+use function substr;
 
 /**
  * @method ConsoleFacade getFacade()
@@ -40,7 +49,7 @@ final class DebugModuleCommand extends Command
     protected function configure(): void
     {
         $this->setName('debug:module')
-            ->setDescription('Inspect a module: resolved gacela classes, container bindings, and dependency tree')
+            ->setDescription('Inspect a module: directory, resolved classes, Facade methods, container bindings, and dependency tree')
             ->addArgument('module', InputArgument::REQUIRED, 'Module name, or a part of it to see every match', null, fn (): array => ModuleCompletion::names($this->getFacade()->findAllAppModules()))
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Output machine-readable JSON')
             ->addOption('tree', 't', InputOption::VALUE_NONE, 'Only print the dependency tree');
@@ -103,7 +112,9 @@ final class DebugModuleCommand extends Command
             $payload[] = [
                 'module' => $module->moduleName(),
                 'fullModuleName' => $module->fullModuleName(),
+                'path' => $this->pathOf($module),
                 'facade' => $module->facadeClass(),
+                'facadeMethods' => FacadeMethods::signaturesOf($module->facadeClass()),
                 'factory' => $module->factoryClass(),
                 'config' => $module->configClass(),
                 'provider' => $module->providerClass(),
@@ -126,7 +137,9 @@ final class DebugModuleCommand extends Command
         $output->writeln(sprintf('<info>Module: %s</info>', $treeOnly ? $module->fullModuleName() : $module->moduleName()));
 
         if (!$treeOnly) {
+            $output->writeln(sprintf('  <fg=cyan>Path</>      → %s', $this->pathOf($module)));
             $this->renderResolvedClasses($output, $module);
+            $this->renderFacadeMethods($output, $module);
             $this->renderProvides($output, $module);
             $this->renderPublicApi($output, $module);
             $this->renderBindings($output);
@@ -142,6 +155,39 @@ final class DebugModuleCommand extends Command
         $output->writeln(sprintf('  <fg=cyan>Factory</>   → %s', $module->factoryClass() ?? self::NOT_FOUND));
         $output->writeln(sprintf('  <fg=cyan>Config</>    → %s', $module->configClass() ?? self::NOT_FOUND));
         $output->writeln(sprintf('  <fg=cyan>Provider</>  → %s', $module->providerClass() ?? self::NOT_FOUND));
+    }
+
+    private function renderFacadeMethods(OutputInterface $output, AppModule $module): void
+    {
+        $output->writeln('  <fg=cyan>Facade methods</>:');
+
+        $signatures = FacadeMethods::signaturesOf($module->facadeClass());
+        if ($signatures === []) {
+            $output->writeln('    (none)');
+
+            return;
+        }
+
+        foreach ($signatures as $signature) {
+            $output->writeln('    ' . OutputFormatter::escape($signature));
+        }
+    }
+
+    /**
+     * Relative to the application root, with forward slashes on every platform.
+     * A module outside the root, such as one of a linked package, keeps its full path.
+     */
+    private function pathOf(AppModule $module): string
+    {
+        $directory = $this->normalized(dirname((string) (new ReflectionClass($module->facadeClass()))->getFileName()));
+        $root = $this->normalized(Gacela::rootDir()) . '/';
+
+        return str_starts_with($directory, $root) ? substr($directory, strlen($root)) : $directory;
+    }
+
+    private function normalized(string $path): string
+    {
+        return rtrim(str_replace('\\', '/', realpath($path) ?: $path), '/');
     }
 
     /**

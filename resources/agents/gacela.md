@@ -60,7 +60,7 @@ Run these before you say a change is done. Each answers "is this right?" in one 
 vendor/bin/gacela doctor --only-problems   # wiring, config, cache and module health; read the warnings too, only errors exit 1
 vendor/bin/gacela debug:graph --check      # fails on a module dependency cycle
 vendor/bin/gacela debug:graph App/Billing  # what a module uses and who uses it: ask before you change it
-vendor/bin/gacela debug:module App/Billing # one module: resolved pillars, provided ids, public API
+vendor/bin/gacela debug:module App/Billing # one module: directory, Facade methods, resolved pillars, provided ids, public API
 vendor/bin/gacela debug:plugins            # plugin stacks, tags and #[AsListener] methods, with where each is declared
 vendor/bin/gacela debug:events --listened  # which events something listens to, #[AsListener] methods included
 ```
@@ -121,7 +121,7 @@ Run `vendor/bin/gacela <command> --help` for options.
 | `debug:dependencies` | Show the constructor parameters of a class and their resolvability through the container |
 | `debug:events` | List every Gacela and project event, which have listeners, and which are on the hot path |
 | `debug:graph` | Show the module dependency graph (which module imports which) |
-| `debug:module` | Inspect a module: resolved gacela classes, container bindings, and dependency tree |
+| `debug:module` | Inspect a module: directory, resolved classes, Facade methods, container bindings, and dependency tree |
 | `debug:modules` | Show dependency resolvability of every Gacela module pillar (Facade, Factory, Config, Provider) |
 | `debug:plugins` | List plugin stack members, tags and #[AsListener] methods, with where each is declared |
 | `debug:provides` | Find which Provider declares an id with #[Provides] |

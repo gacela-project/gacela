@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\ClassResolver\Provider;
 
-use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 
 final class ProviderResolver extends AbstractClassResolver
 {

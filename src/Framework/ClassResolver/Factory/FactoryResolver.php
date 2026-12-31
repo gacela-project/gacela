@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\ClassResolver\Factory;
 
-use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\AbstractConfig;
 use Gacela\Framework\AbstractFactory;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
 use Gacela\Framework\ClassResolver\ClassInfo;
 use Gacela\Framework\ClassResolver\MissingPillarMethodException;
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 
 use function sprintf;
 

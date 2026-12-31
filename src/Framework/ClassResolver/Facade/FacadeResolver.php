@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Gacela\Framework\ClassResolver\Facade;
 
-use Gacela\Framework\ClassResolver\ResolvableTypes;
 use Gacela\Framework\AbstractFacade;
 use Gacela\Framework\AbstractFactory;
 use Gacela\Framework\ClassResolver\AbstractClassResolver;
+use Gacela\Framework\ClassResolver\ResolvableTypes;
 
 final class FacadeResolver extends AbstractClassResolver
 {

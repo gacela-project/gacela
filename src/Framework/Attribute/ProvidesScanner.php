@@ -20,6 +20,7 @@ use function array_slice;
  * @internal
  *
  * @psalm-type ProvidesEntry = array{id: string, method: ReflectionMethod, needsContainer: bool}
+ *
  * @psalm-import-type ProvidesFrame from CircularProvidesException
  */
 final class ProvidesScanner

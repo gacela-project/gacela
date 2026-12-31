@@ -26,6 +26,7 @@ use function usort;
  * a report unless the second says who took the name.
  *
  * @psalm-import-type SuffixTypes from SuffixTypesBuilder
+ *
  * @psalm-type Mismatch = array{kind: string, suffix: string}
  */
 final class SuffixMismatchCheck implements HealthCheck

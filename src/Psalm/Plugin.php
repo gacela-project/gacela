@@ -33,6 +33,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/CrossModuleCallRules.php';
         require_once __DIR__ . '/DeclaredModuleDependencyRules.php';
         require_once __DIR__ . '/ServiceMapMissingRules.php';
+        require_once __DIR__ . '/ServiceMapUnusedRules.php';
         require_once __DIR__ . '/TraitRules.php';
 
         $registration->registerHooksFromClass(ServiceMapPseudoMethods::class);
@@ -48,6 +49,7 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         $this->registerServiceMapMissing($registration, $config);
+        $this->registerServiceMapUnused($registration, $config);
     }
 
     /**
@@ -65,6 +67,23 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         $registration->registerHooksFromClass(ServiceMapMissingRules::class);
+    }
+
+    /**
+     * Opt-in, because the code works. Configured even when absent, so no state from an
+     * earlier config is left.
+     */
+    private function registerServiceMapUnused(PluginRegistrationSocket $registration, ?SimpleXMLElement $config): void
+    {
+        $enabled = PluginXml::element($config?->serviceMapUnused) instanceof SimpleXMLElement;
+
+        ServiceMapUnusedRules::configure($enabled);
+
+        if (!$enabled) {
+            return;
+        }
+
+        $registration->registerHooksFromClass(ServiceMapUnusedRules::class);
     }
 
     /**

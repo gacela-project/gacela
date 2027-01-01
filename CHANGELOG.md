@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- An opt-in rule for PHPStan and Psalm finds a `#[ServiceMap]` accessor that its class never calls: [`gacela.serviceMapUnused`](docs/static-analysis.md#finding-accessors-nobody-calls)
+
 ### Changed
 
 This can fail a build that passed:

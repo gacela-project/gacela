@@ -116,3 +116,9 @@ services:
     # -
     #     class: Gacela\PHPStan\Rules\ServiceMapMissingRule
     #     tags: [phpstan.rules.rule]
+
+    # Opt-in: a #[ServiceMap] accessor that the class never calls. The code works
+    # with it, so it is not on by default.
+    # -
+    #     class: Gacela\PHPStan\Rules\ServiceMapUnusedRule
+    #     tags: [phpstan.rules.rule]

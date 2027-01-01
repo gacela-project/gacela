@@ -15,6 +15,7 @@ use Gacela\Psalm\Issue\GacelaFacadeInterfaceDrift;
 use Gacela\Psalm\Issue\GacelaFacadeOnlyDelegates;
 use Gacela\Psalm\Issue\GacelaFactoryFacadeAccess;
 use Gacela\Psalm\Issue\GacelaServiceMapMissing;
+use Gacela\Psalm\Issue\GacelaServiceMapUnused;
 use Gacela\Psalm\Issue\GacelaSuffixExtends;
 use Gacela\StaticAnalysis\Violation;
 use PhpParser\Node;
@@ -51,6 +52,7 @@ final class ReportedIssues
         'gacela.crossModulePropertyAccess' => GacelaCrossModulePropertyAccess::class,
         'gacela.declaredModuleDependency' => GacelaDeclaredModuleDependency::class,
         'gacela.serviceMapMissing' => GacelaServiceMapMissing::class,
+        'gacela.serviceMapUnused' => GacelaServiceMapUnused::class,
     ];
 
     /**

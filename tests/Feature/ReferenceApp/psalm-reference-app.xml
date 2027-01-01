@@ -45,6 +45,7 @@
                 <sharedNamespace>GacelaTest\Feature\ReferenceApp\Invoicing\Shared</sharedNamespace>
             </moduleRules>
             <serviceMapMissing/>
+            <serviceMapUnused/>
         </pluginClass>
     </plugins>
 

@@ -202,7 +202,6 @@ These stay `mixed`:
 
 - an id written as a plain string, or registered only with `$container->set()`
 - a constant of any class but the Provider that the Factory runs: `{Module}Provider` or `Provider` in its namespace
-- a method that returns a closure or an object with `__invoke()`, because the container may call it
 
 The type is what the Provider declares. The analysers do not see a value replaced by `extendService()`, by `$container->set()` with the same id, or by the Provider of a subclass of the Factory.
 

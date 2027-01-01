@@ -13,6 +13,7 @@ use GacelaTest\Unit\Framework\Attribute\Providers\NestedResolvingProvider;
 use GacelaTest\Unit\Framework\Attribute\Providers\ProviderDefaultEmpty;
 use GacelaTest\Unit\Framework\Attribute\Providers\ProviderWithAttributesOnly;
 use GacelaTest\Unit\Framework\Attribute\Providers\ProviderWithContainerParam;
+use GacelaTest\Unit\Framework\Attribute\Providers\ProviderWithInvokables;
 use GacelaTest\Unit\Framework\Attribute\Providers\ProviderWithMixedStyles;
 use GacelaTest\Unit\Framework\Attribute\Providers\ProviderWithoutAttributes;
 use GacelaTest\Unit\Framework\Attribute\Providers\ProviderWithPrivateAttribute;
@@ -35,6 +36,21 @@ final class ProvidesScannerTest extends TestCase
 
         self::assertSame('hello', $container->get('string_service'));
         self::assertSame([1, 2, 3], $container->get('list_service'));
+    }
+
+    public function test_a_service_with_invoke_is_never_called(): void
+    {
+        $container = new Container();
+
+        ProvidesScanner::scan(new ProviderWithInvokables(), $container);
+
+        foreach (['handler', 'closure'] as $id) {
+            $first = $container->get($id);
+
+            self::assertIsCallable($first);
+            self::assertSame($first, $container->get($id));
+            self::assertSame($first, $container->get($id));
+        }
     }
 
     public function test_ignores_methods_without_the_attribute(): void

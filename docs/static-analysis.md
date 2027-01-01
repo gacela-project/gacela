@@ -257,7 +257,7 @@ services:
 </pluginClass>
 ```
 
-It says nothing when a parent class or a trait mentions the accessor, or when the class calls a method by a computed name. It does not see a call from outside the class, such as `$command->getFacade()` in a test.
+It says nothing when a parent class or a trait mentions the accessor, or when the class could call it in a way the rule cannot read: a computed method name, a callable such as `[$this, $name]`, or an included template. It does not see a call from outside the class, such as `$command->getFacade()` in a test or a closure bound to the object, so search for the accessor before you remove it.
 
 ## Module boundaries
 

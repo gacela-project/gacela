@@ -58,6 +58,14 @@ final class ServiceMapUnusedAnalyserTest extends TestCase
         yield 'in a closure' => ['return fn () => $this->getFacade()->charge();'];
         yield 'a first-class callable' => ['return $this->getFacade(...);'];
         yield 'a callable array' => ["return [\$this, 'getFacade'];"];
+        yield 'self' => ['return self::getFacade();'];
+        yield 'static' => ['return static::getFacade();'];
+        yield 'a static call with a computed name' => ['return static::{$name}();'];
+        yield 'the magic method itself' => ['return $this->__call($name, []);'];
+        yield 'a callable array with a variable' => ['return [$this, $name]();'];
+        yield 'a callable array with an interpolated name' => ['return call_user_func([$this, "get{$name}"]);'];
+        yield 'a callable array with a concatenation' => ['return call_user_func([$this, "get" . "Facade"]);'];
+        yield 'an included template' => ['return include $name;'];
         yield 'a computed name' => ['return $this->{$name}();'];
     }
 
@@ -84,6 +92,24 @@ final class ServiceMapUnusedAnalyserTest extends TestCase
     public function test_a_positional_name_is_read(): void
     {
         self::assertCount(1, $this->analyseBody('return null;', '\Gacela\Framework\ServiceResolver\ServiceMap("getFacade", X::class)'));
+    }
+
+    public function test_a_name_made_of_digits_does_not_stop_the_run(): void
+    {
+        self::assertCount(1, $this->analyseBody('return null;', '\Gacela\Framework\ServiceResolver\ServiceMap("123", X::class)'));
+    }
+
+    public function test_each_attribute_of_one_accessor_is_reported(): void
+    {
+        $attribute = '\Gacela\Framework\ServiceResolver\ServiceMap("getFacade", X::class)';
+
+        self::assertCount(2, $this->analyseBody('return null;', $attribute . ', ' . $attribute));
+    }
+
+    public function test_an_array_that_is_no_callable_does_not_count(): void
+    {
+        self::assertCount(1, $this->analyseBody('return [$name, $name, $name];'));
+        self::assertCount(1, $this->analyseBody('return [$name, $name];'));
     }
 
     public function test_a_class_that_cannot_be_loaded_is_left_alone(): void

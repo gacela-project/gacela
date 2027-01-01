@@ -15,6 +15,8 @@ final class ProvidingMethodTest extends TestCase
     public function test_it_names_the_method_that_provides_the_id(): void
     {
         self::assertSame('clock', $this->nameIn('Plain', 'Provider', 'CLOCK'));
+        self::assertSame('invokable', $this->nameIn('Plain', 'Provider', 'INVOKABLE'));
+        self::assertSame('closure', $this->nameIn('Plain', 'Provider', 'CLOSURE'));
     }
 
     public function test_the_last_method_wins_as_in_the_container(): void
@@ -53,9 +55,6 @@ final class ProvidingMethodTest extends TestCase
      */
     public static function idsWithoutAReliableType(): iterable
     {
-        yield 'the container invokes it on the second read' => ['INVOKABLE'];
-        yield 'a closure' => ['CLOSURE'];
-        yield 'an invokable in a union' => ['UNION'];
         yield 'void' => ['VOID'];
         yield 'a template' => ['TEMPLATE'];
     }

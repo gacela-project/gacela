@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "053ea95b13a9aea33c790bd6bb3912ac",
+    "content-hash": "a551d1e33b442a3b54786c14d0969905",
     "packages": [
         {
             "name": "gacela-project/container",
-            "version": "2.3.2",
+            "version": "2.3.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gacela-project/container.git",
-                "reference": "9f1443673158406db7693f0d754ebf46a61b71c9"
+                "reference": "3229f021caee511c41acb2baed63595407c134d1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gacela-project/container/zipball/9f1443673158406db7693f0d754ebf46a61b71c9",
-                "reference": "9f1443673158406db7693f0d754ebf46a61b71c9",
+                "url": "https://api.github.com/repos/gacela-project/container/zipball/3229f021caee511c41acb2baed63595407c134d1",
+                "reference": "3229f021caee511c41acb2baed63595407c134d1",
                 "shasum": ""
             },
             "require": {
@@ -72,7 +72,7 @@
             ],
             "support": {
                 "issues": "https://github.com/gacela-project/container/issues",
-                "source": "https://github.com/gacela-project/container/tree/2.3.2"
+                "source": "https://github.com/gacela-project/container/tree/2.3.3"
             },
             "funding": [
                 {
@@ -80,8 +80,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-24T08:26:41+00:00",
-            "published-time": "2026-12-24T08:27:52+00:00"
+            "time": "2027-01-01T11:25:38+00:00",
+            "published-time": "2027-01-01T11:25:48+00:00"
         },
         {
             "name": "psr/container",

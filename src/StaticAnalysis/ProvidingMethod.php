@@ -4,24 +4,18 @@ declare(strict_types=1);
 
 namespace Gacela\StaticAnalysis;
 
-use Closure;
 use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\Attribute\ProvidesScanner;
 use Gacela\Framework\ClassResolver\ResolvableTypes;
 use ReflectionClass;
-use ReflectionIntersectionType;
 use ReflectionMethod;
 use ReflectionNamedType;
-use ReflectionType;
-use ReflectionUnionType;
 use Throwable;
 
 use function in_array;
-use function method_exists;
 use function preg_match;
 use function strcasecmp;
 use function strrpos;
-use function strtolower;
 use function substr;
 
 /**
@@ -101,29 +95,8 @@ final class ProvidingMethod
 
         $type = $method->getReturnType();
 
-        return !$type instanceof ReflectionType || !self::isVoidOrInvokable($type);
-    }
-
-    /**
-     * The container calls an object with `__invoke()` from the second read on, and then
-     * returns its result. A void method is a mistake in a caller, and null here.
-     */
-    private static function isVoidOrInvokable(ReflectionType $type): bool
-    {
-        if ($type instanceof ReflectionUnionType || $type instanceof ReflectionIntersectionType) {
-            foreach ($type->getTypes() as $part) {
-                if (self::isVoidOrInvokable($part)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        $name = $type instanceof ReflectionNamedType ? $type->getName() : '';
-
-        return in_array(strtolower($name), ['void', 'never', 'callable', strtolower(Closure::class)], true)
-            || (LoadedClass::exists($name) && method_exists($name, '__invoke'));
+        // Null at runtime, and a mistake in the analysers' eyes.
+        return !$type instanceof ReflectionNamedType || !in_array($type->getName(), ['void', 'never'], true);
     }
 
     private static function namespaceOf(string $class): string

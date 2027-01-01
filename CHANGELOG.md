@@ -14,6 +14,7 @@ This can fail a build that passed:
 
 ### Fixed
 
+- `getProvidedDependency()` gives the same object every time for a service with `__invoke()` or a closure. From the second call on, it gave the result of calling it. Gacela now requires `gacela-project/container` 2.3.3, which has the fix ([#1203](https://github.com/gacela-project/gacela/issues/1203))
 - The [Psalm setup](docs/static-analysis.md#psalm) no longer tells you to suppress `InvalidArgument` for all of `src`, which hid real mistakes, nor to include `psalm-gacela.xml`. The plugin alone is enough
 - The Provider from `make:module` has the `#[Override]` that Psalm asks for at its strictest level, and the docs reach another module with `getLocator()->getRequired()`, which never returns null. Following them gave an error in PHPStan and Psalm
 

@@ -41,12 +41,6 @@ final class Provider extends AbstractProvider
         return null;
     }
 
-    #[Provides('UNION')]
-    public function union(): Invokable|string
-    {
-        return random_int(0, 1) === 1 ? new Invokable() : '';
-    }
-
     #[Provides('VOID')]
     public function nothing(): void
     {

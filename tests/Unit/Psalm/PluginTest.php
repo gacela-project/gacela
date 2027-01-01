@@ -11,6 +11,7 @@ use Gacela\Psalm\CrossModuleRules;
 use Gacela\Psalm\DeclaredModuleDependencyRules;
 use Gacela\Psalm\Plugin;
 use Gacela\Psalm\ServiceMapMissingRules;
+use Gacela\Psalm\ServiceMapUnusedRules;
 use Gacela\Psalm\TraitRules;
 use PHPUnit\Framework\TestCase;
 use Psalm\Codebase;
@@ -206,6 +207,21 @@ final class PluginTest extends TestCase
         (new Plugin())($this->socket(new EventDispatcher()));
 
         self::assertFalse(ServiceMapMissingRules::isConfigured());
+    }
+
+    public function test_the_unused_accessor_check_follows_its_element(): void
+    {
+        $dispatcher = new EventDispatcher();
+        (new Plugin())($this->socket($dispatcher), new SimpleXMLElement('<pluginClass><serviceMapUnused/></pluginClass>'));
+
+        self::assertContains(ServiceMapUnusedRules::class, $dispatcher->after_classlike_checks);
+        self::assertTrue(ServiceMapUnusedRules::isConfigured());
+
+        $dispatcher = new EventDispatcher();
+        (new Plugin())($this->socket($dispatcher));
+
+        self::assertNotContains(ServiceMapUnusedRules::class, $dispatcher->after_classlike_checks);
+        self::assertFalse(ServiceMapUnusedRules::isConfigured());
     }
 
     public function test_a_module_rules_element_without_a_file_fails_loudly(): void

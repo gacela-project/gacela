@@ -80,6 +80,7 @@ Each rule has its own PHPStan identifier and Psalm issue, so you can turn off on
 | A property of another module's object, read or written | `gacela.crossModulePropertyAccess` | `GacelaCrossModulePropertyAccess` | opt-in |
 | A dependency the project's rules file forbids | `gacela.declaredModuleDependency` | `GacelaDeclaredModuleDependency` | opt-in |
 | A pillar accessor declared with `#[ServiceMap]`, not `@method` | `gacela.serviceMapMissing` | `GacelaServiceMapMissing` | opt-in |
+| A `#[ServiceMap]` accessor is called somewhere in its class | `gacela.serviceMapUnused` | `GacelaServiceMapUnused` | opt-in |
 
 The first three opt-in rules need the namespace your modules live under, and the fourth also the rules file. Under PHPStan that is [one setting](module-boundaries.md#phpstan):
 
@@ -236,6 +237,27 @@ App\Wallet\WalletCommand::getFacade() is resolved from its @method docblock, whi
 ```
 
 It checks classes that use `ServiceResolverAwareTrait` directly. You may keep the `@method` tag for your editor.
+
+## Finding accessors nobody calls
+
+A `#[ServiceMap]` attribute stays behind when the last call to its accessor goes. This rule finds it:
+
+```neon
+# phpstan.neon
+services:
+    -
+        class: Gacela\PHPStan\Rules\ServiceMapUnusedRule
+        tags: [phpstan.rules.rule]
+```
+
+```xml
+<!-- psalm.xml -->
+<pluginClass class="Gacela\Psalm\Plugin">
+    <serviceMapUnused/>
+</pluginClass>
+```
+
+It says nothing when a parent class or a trait mentions the accessor, or when the class calls a method by a computed name. It does not see a call from outside the class, such as `$command->getFacade()` in a test.
 
 ## Module boundaries
 

@@ -16,6 +16,9 @@ services:
     -
         class: Gacela\PHPStan\Rules\ServiceMapMissingRule
         tags: [phpstan.rules.rule]
+    -
+        class: Gacela\PHPStan\Rules\ServiceMapUnusedRule
+        tags: [phpstan.rules.rule]
 
 parameters:
     # Module A reaches module B only through B's Facade, where the source

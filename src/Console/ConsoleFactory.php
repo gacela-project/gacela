@@ -85,7 +85,7 @@ final class ConsoleFactory extends AbstractFactory
         $commands = [];
 
         /** @var mixed $command */
-        foreach ((array)$this->getProvidedDependency(ConsoleProvider::COMMANDS) as $command) {
+        foreach ((array)$this->providedValue(ConsoleProvider::COMMANDS) as $command) {
             if ($command instanceof Command) {
                 $commands[] = $command;
             }
@@ -588,5 +588,14 @@ final class ConsoleFactory extends AbstractFactory
     private function getMainContainer(): Container
     {
         return Gacela::container();
+    }
+
+    /**
+     * Mixed on purpose: `extendService()` can replace a value with one of another type
+     * than its Provider declares.
+     */
+    private function providedValue(string $id): mixed
+    {
+        return $this->getProvidedDependency($id);
     }
 }

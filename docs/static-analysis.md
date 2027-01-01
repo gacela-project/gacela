@@ -29,10 +29,7 @@ includes:
 
 ```xml
 <?xml version="1.0"?>
-<psalm
-    xmlns:xi="http://www.w3.org/2001/XInclude"
-    xmlns="https://getpsalm.org/schema/config"
->
+<psalm xmlns="https://getpsalm.org/schema/config">
     <projectFiles>
         <directory name="src"/>
     </projectFiles>
@@ -40,27 +37,13 @@ includes:
     <plugins>
         <pluginClass class="Gacela\Psalm\Plugin"/>
     </plugins>
-
-    <xi:include href="vendor/gacela-project/gacela/psalm-gacela.xml"/>
-
-    <issueHandlers>
-        <InvalidArgument>
-            <errorLevel type="suppress">
-                <directory name="src" />
-            </errorLevel>
-        </InvalidArgument>
-    </issueHandlers>
 </psalm>
 ```
 
-The `InvalidArgument` suppression is needed because Psalm cannot see the types Gacela resolves at runtime. To suppress it for one line instead:
+The plugin is all you need. If you followed an older version of this page, remove two things from your `psalm.xml`:
 
-```php
-/** @psalm-suppress InvalidArgument */
-return new YourService($this->getConfig());
-```
-
-You need both the `<plugins>` block and the include. The plugin gives the accessors their types; `psalm-gacela.xml` only suppresses `UndefinedMagicMethod`.
+- The `InvalidArgument` suppression for `src`. It hides real mistakes in your own code. If Psalm then reports an argument that comes from `$this->getConfig()` or `$this->getFactory()`, [name the pillar](#typed-pillars).
+- The include of `psalm-gacela.xml`. It hides calls to an accessor that neither `#[ServiceMap]` nor `@method` declares. Keep it only while you still have such classes: 3.0 removes the file.
 
 ## What is checked
 
@@ -145,6 +128,22 @@ services:
             expectedParent: App\Shared\AbstractExporter
 ```
 
+## Typed pillars
+
+A Facade, Factory or Provider names the pillar it reads in its docblock. `make:module` writes it for you:
+
+```php
+/**
+ * @extends AbstractFactory<CheckoutConfig>
+ */
+final class CheckoutFactory extends AbstractFactory
+{
+    // $this->getConfig() is a CheckoutConfig
+}
+```
+
+A Facade writes `@extends AbstractFacade<CheckoutFactory>`, and a Provider `@extends AbstractProvider<CheckoutConfig>`. Without it, the accessor has the type of the base class, such as `AbstractConfig`.
+
 ## Typed pillar accessors
 
 Declare the pillar with `#[ServiceMap]` and the accessor has a type in both analysers. Write `className` as `X::class`: Psalm cannot read other constants there.
@@ -163,7 +162,7 @@ final class CheckoutController
 }
 ```
 
-PHPStan reports an accessor that is not declared as an undefined method. Psalm still suppresses that until 3.0.
+Both analysers report an accessor that neither this attribute nor a `@method` docblock declares as an undefined method. Psalm does not if you include `psalm-gacela.xml`.
 
 A `@method CheckoutFacade getFacade()` docblock also gives the type. PhpStorm needs it, because it does not read the attribute. If you write both, keep them the same.
 
@@ -192,7 +191,20 @@ Ask for a dependency by its class name and it has a type, with no `@var`:
 $clock = $this->getProvidedDependency(Clock::class);
 ```
 
-A string id (`$this->getProvidedDependency('some.service')`) stays `mixed`.
+A constant of the module's own Provider has the return type of its `#[Provides]` method, docblock included:
+
+```php
+// CheckoutProvider: #[Provides(self::BILLING_FACADE)] public function billingFacade(): BillingFacade
+$billing = $this->getProvidedDependency(CheckoutProvider::BILLING_FACADE); // BillingFacade
+```
+
+These stay `mixed`:
+
+- an id written as a plain string, or registered only with `$container->set()`
+- a constant of any class but the Provider that the Factory runs: `{Module}Provider` or `Provider` in its namespace
+- a method that returns a closure or an object with `__invoke()`, because the container may call it
+
+The type is what the Provider declares. The analysers do not see a value replaced by `extendService()`, by `$container->set()` with the same id, or by the Provider of a subclass of the Factory.
 
 A Factory may also take its dependencies in its **constructor**:
 
@@ -299,7 +311,7 @@ Its `EnforceModuleBoundariesForMethodCallRule` is `CrossModuleMethodCallRule` he
 ## Troubleshooting
 
 - **PHPStan can't find the file**: check that the include path resolves relative to your `phpstan.neon`.
-- **Psalm ignores the include**: check that `xmlns:xi="http://www.w3.org/2001/XInclude"` is declared, then `vendor/bin/psalm --clear-cache`.
+- **Psalm reports `UnusedIssueHandlerSuppression` for `UndefinedMagicMethod`**: remove the include of `psalm-gacela.xml`, you no longer need it.
 
 ## See also
 

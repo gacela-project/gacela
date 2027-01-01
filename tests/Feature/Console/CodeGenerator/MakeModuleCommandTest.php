@@ -334,9 +334,10 @@ OUT;
 
         // ...while keeping the imperative provideModuleDependencies() available (no BC break).
         self::assertStringContainsString(
-            'public function provideModuleDependencies(Container $container): void',
-            $contents,
+            "#[Override]\n    public function provideModuleDependencies(Container \$container): void",
+            str_replace("\r\n", "\n", $contents),
         );
+        self::assertStringContainsString('$this->getProvidedDependency(ProvidesModuleProvider::CLOCK)', $contents);
 
         // The generated provider must be valid PHP.
         exec(sprintf('php -l %s 2>&1', escapeshellarg($providerFile)), $lintOutput, $lintExit);

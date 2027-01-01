@@ -57,6 +57,16 @@ final class ProvidedDependencyPluginTest extends PsalmFixtureTestCase
         self::assertStringContainsString('MixedMethodCall', $this->errorsIn('StringKeyFactory.php'));
     }
 
+    public function test_a_constant_of_the_provider_is_typed_by_its_method(): void
+    {
+        $this->skipIfPsalmCannotRun($this->analyseFixture());
+
+        $errors = $this->errorsIn('ProviderConstantFactory.php');
+
+        self::assertStringContainsString('Method ' . ProvidedClock::class . '::typoOnTheClock does not exist', $errors);
+        self::assertStringNotContainsString('MixedMethodCall', $errors);
+    }
+
     protected static function configPath(): string
     {
         return __DIR__ . '/Fixture/psalm-fixture.xml';

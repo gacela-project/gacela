@@ -37,8 +37,9 @@ services:
     -
         class: Gacela\PHPStan\Reflection\ServiceMapMethodsClassReflectionExtension
         tags: [phpstan.broker.methodsClassReflectionExtension]
-    # Types getProvidedDependency(Foo::class) as Foo, so the class-string form
-    # needs no hand-written @var. String keys still return mixed.
+    # Types getProvidedDependency(Foo::class) as Foo, and
+    # getProvidedDependency(Provider::SOME_ID) as what its #[Provides] method
+    # returns, so neither needs a hand-written @var. A plain string stays mixed.
     -
         class: Gacela\PHPStan\Reflection\GetProvidedDependencyReturnTypeExtension
         tags: [phpstan.broker.dynamicMethodReturnTypeExtension]

@@ -190,7 +190,20 @@ Ask for a dependency by its class name and it has a type, with no `@var`:
 $clock = $this->getProvidedDependency(Clock::class);
 ```
 
-A string id (`$this->getProvidedDependency('some.service')`) stays `mixed`.
+A constant of the module's own Provider has the return type of its `#[Provides]` method, docblock included:
+
+```php
+// CheckoutProvider: #[Provides(self::BILLING_FACADE)] public function billingFacade(): BillingFacade
+$billing = $this->getProvidedDependency(CheckoutProvider::BILLING_FACADE); // BillingFacade
+```
+
+These stay `mixed`:
+
+- an id written as a plain string, or registered only with `$container->set()`
+- a constant of any class but the Provider that the Factory runs: `{Module}Provider` or `Provider` in its namespace
+- a method that returns a closure or an object with `__invoke()`, because the container may call it
+
+The type is what the Provider declares. The analysers do not see a value replaced by `extendService()`, by `$container->set()` with the same id, or by the Provider of a subclass of the Factory.
 
 A Factory may also take its dependencies in its **constructor**:
 

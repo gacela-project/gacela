@@ -8,6 +8,11 @@ This can fail a build that passed:
 
 - PHPStan and Psalm type `getProvidedDependency(Provider::SOME_ID)` as what the `#[Provides]` method of that id returns. It was `mixed`, so a wrong call on it went unseen, and a correct one was an error at the strictest level. An `assert()` or a `@var` you wrote for it may now be reported as unnecessary: remove it
 
+### Fixed
+
+- The [Psalm setup](docs/static-analysis.md#psalm) no longer tells you to suppress `InvalidArgument` for all of `src`, which hid real mistakes, nor to include `psalm-gacela.xml`. The plugin alone is enough
+- The Provider from `make:module` has the `#[Override]` that Psalm asks for at its strictest level, and the docs reach another module with `getLocator()->getRequired()`, which never returns null. Following them gave an error in PHPStan and Psalm
+
 ## [2.12.0](https://github.com/gacela-project/gacela/compare/2.11.0...2.12.0) - 2027-01-01
 
 ### Added

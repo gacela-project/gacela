@@ -15,8 +15,8 @@ use function sprintf;
  * Holds the two configs Gacela ships to consumers against the code they name.
  *
  * `phpstan-gacela.neon` is loaded into a user's analysis automatically, through
- * `extra.phpstan.includes`, and `psalm-gacela.xml` is the file its own comments
- * tell them to XInclude. Both are hand-written lists of fully qualified class
+ * `extra.phpstan.includes`, and `psalm-gacela.xml` tells them which plugin to
+ * register. Both are hand-written lists of fully qualified class
  * names -- the shape that goes stale on a rename and says nothing until someone
  * else's build breaks.
  *
@@ -51,8 +51,7 @@ final class ShippedAnalyserConfigTest extends TestCase
     }
 
     /**
-     * The plugin cannot be delivered through the XInclude, so the file spells
-     * out the class for the reader to register by hand. Spelling is all it is.
+     * The reader registers the plugin by hand, from the class name in the file.
      */
     public function test_the_plugin_the_shipped_psalm_config_names_exists(): void
     {

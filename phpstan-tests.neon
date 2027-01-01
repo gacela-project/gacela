@@ -24,6 +24,10 @@ parameters:
     ignoreErrors:
         - '#Class GacelaTest\\Unit\\Framework\\Container\\NonExisting not found.#'
         - '#has invalid type Totally\\Missing\\Type#'
+        # An attribute that cannot be read, which is what the test is about.
+        -
+            identifier: class.notFound
+            path: %currentWorkingDirectory%/tests/Unit/StaticAnalysis/ProvidingMethodFixture/BrokenProvider.php
         - '#Access to constant on internal class Gacela\\Framework\\Container\\Locator.#'
         # BUILT_IN is the one definition of the four pillars, and the test that
         # holds the declared-kind rules to it has to name the baseline it is

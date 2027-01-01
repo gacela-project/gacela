@@ -16,6 +16,7 @@ use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\VariadicPlaceholder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
@@ -28,7 +29,7 @@ final class GetProvidedDependencyReturnTypeExtensionTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->extension = new GetProvidedDependencyReturnTypeExtension();
+        $this->extension = new GetProvidedDependencyReturnTypeExtension($this->createStub(ReflectionProvider::class));
     }
 
     public function test_a_key_whose_autoload_throws_is_left_alone(): void

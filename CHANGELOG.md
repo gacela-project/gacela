@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+This can fail a build that passed:
+
+- PHPStan and Psalm type `getProvidedDependency(Provider::SOME_ID)` as what the `#[Provides]` method of that id returns. It was `mixed`, so a wrong call on it went unseen, and a correct one was an error at the strictest level. An `assert()` or a `@var` you wrote for it may now be reported as unnecessary: remove it
+
 ## [2.12.0](https://github.com/gacela-project/gacela/compare/2.11.0...2.12.0) - 2027-01-01
 
 ### Added

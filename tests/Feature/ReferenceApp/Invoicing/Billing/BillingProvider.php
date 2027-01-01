@@ -13,6 +13,7 @@ use GacelaTest\Feature\ReferenceApp\Invoicing\Billing\Domain\InvoiceNumbering;
 use GacelaTest\Feature\ReferenceApp\Invoicing\Billing\Domain\InvoiceRepository;
 use GacelaTest\Feature\ReferenceApp\Invoicing\Billing\Domain\Validation\RegisteredCustomerValidator;
 use GacelaTest\Feature\ReferenceApp\Invoicing\Customer\CustomerFacade;
+use Override;
 
 /**
  * @extends AbstractProvider<BillingConfig>
@@ -41,10 +42,7 @@ final class BillingProvider extends AbstractProvider
     #[Provides(self::CUSTOMER_FACADE)]
     public function customerFacade(Container $container): CustomerFacade
     {
-        /** @var CustomerFacade $facade */
-        $facade = $container->getLocator()->get(CustomerFacade::class);
-
-        return $facade;
+        return $container->getLocator()->getRequired(CustomerFacade::class);
     }
 
     #[Provides(self::INVOICE_REPOSITORY)]
@@ -92,6 +90,7 @@ final class BillingProvider extends AbstractProvider
         return 'INV';
     }
 
+    #[Override]
     public function provideModuleDependencies(Container $container): void
     {
         // The app-wide tag is filled in `gacela.php` with the validators that

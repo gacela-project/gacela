@@ -406,6 +406,7 @@ return static function (GacelaConfig $config): void {
 ```php
 final class Provider extends AbstractProvider
 {
+    #[Override]
     public function provideModuleDependencies(Container $container): void
     {
         $container->load([Clock::class => SystemClock::class]);

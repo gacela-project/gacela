@@ -29,7 +29,7 @@ use Attribute;
  *     #[Provides('EXTERNAL_FACADE')]
  *     public function externalFacade(Container $container): OtherFacade
  *     {
- *         return $container->getLocator()->get(OtherFacade::class);
+ *         return $container->getLocator()->getRequired(OtherFacade::class);
  *     }
  * }
  * ```

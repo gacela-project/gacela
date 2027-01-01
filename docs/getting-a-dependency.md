@@ -44,7 +44,7 @@ public const BILLING_FACADE = 'BILLING_FACADE';
 #[Provides(self::BILLING_FACADE)]
 public function billingFacade(Container $container): BillingFacade
 {
-    return $container->getLocator()->get(BillingFacade::class);
+    return $container->getLocator()->getRequired(BillingFacade::class);
 }
 
 // Factory
@@ -210,6 +210,7 @@ final class Provider extends AbstractProvider
 {
     public const VALIDATORS = 'CHECKOUT_VALIDATORS';
 
+    #[Override]
     public function provideModuleDependencies(Container $container): void
     {
         $container->set(
@@ -223,6 +224,7 @@ final class Provider extends AbstractProvider
 A tag declared in `gacela.php` reaches **every** module. A module adds to it, for itself only, in its own Provider:
 
 ```php
+#[Override]
 public function provideModuleDependencies(Container $container): void
 {
     $container->tag(CardValidator::class, 'validators');

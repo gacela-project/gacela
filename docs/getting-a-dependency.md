@@ -44,7 +44,7 @@ public const BILLING_FACADE = 'BILLING_FACADE';
 #[Provides(self::BILLING_FACADE)]
 public function billingFacade(Container $container): BillingFacade
 {
-    return $container->getLocator()->get(BillingFacade::class);
+    return $container->getLocator()->getRequired(BillingFacade::class);
 }
 
 // Factory

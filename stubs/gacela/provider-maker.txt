@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Gacela\Framework\AbstractProvider;
 use Gacela\Framework\Attribute\Provides;
 use Gacela\Framework\Container\Container;
+use Override;
 
 /**
  * @extends AbstractProvider<$MODULE_NAME$Config>
@@ -19,7 +20,7 @@ final class $CLASS_NAME$ extends AbstractProvider
     /**
      * Attribute-first: a typed #[Provides] method registers a lazy service
      * under the given id. Resolve it from the Factory with
-     * $this->getProvidedDependency(self::CLOCK).
+     * $this->getProvidedDependency($CLASS_NAME$::CLOCK).
      */
     #[Provides(self::CLOCK)]
     public function clock(): DateTimeImmutable
@@ -31,6 +32,7 @@ final class $CLASS_NAME$ extends AbstractProvider
      * Imperative registration is still available for edge cases; register
      * services with $container->set('id', static fn () => ...).
      */
+    #[Override]
     public function provideModuleDependencies(Container $container): void
     {
     }

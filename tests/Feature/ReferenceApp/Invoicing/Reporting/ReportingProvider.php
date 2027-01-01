@@ -25,9 +25,6 @@ final class ReportingProvider extends AbstractProvider
     #[Provides(self::BILLING_FACADE)]
     public function billingFacade(Container $container): BillingFacade
     {
-        /** @var BillingFacade $facade */
-        $facade = $container->getLocator()->get(BillingFacade::class);
-
-        return $facade;
+        return $container->getLocator()->getRequired(BillingFacade::class);
     }
 }

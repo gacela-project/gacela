@@ -29,10 +29,7 @@ includes:
 
 ```xml
 <?xml version="1.0"?>
-<psalm
-    xmlns:xi="http://www.w3.org/2001/XInclude"
-    xmlns="https://getpsalm.org/schema/config"
->
+<psalm xmlns="https://getpsalm.org/schema/config">
     <projectFiles>
         <directory name="src"/>
     </projectFiles>
@@ -40,27 +37,13 @@ includes:
     <plugins>
         <pluginClass class="Gacela\Psalm\Plugin"/>
     </plugins>
-
-    <xi:include href="vendor/gacela-project/gacela/psalm-gacela.xml"/>
-
-    <issueHandlers>
-        <InvalidArgument>
-            <errorLevel type="suppress">
-                <directory name="src" />
-            </errorLevel>
-        </InvalidArgument>
-    </issueHandlers>
 </psalm>
 ```
 
-The `InvalidArgument` suppression is needed because Psalm cannot see the types Gacela resolves at runtime. To suppress it for one line instead:
+The plugin is all you need. If you followed an older version of this page, remove two things from your `psalm.xml`:
 
-```php
-/** @psalm-suppress InvalidArgument */
-return new YourService($this->getConfig());
-```
-
-You need both the `<plugins>` block and the include. The plugin gives the accessors their types; `psalm-gacela.xml` only suppresses `UndefinedMagicMethod`.
+- The `InvalidArgument` suppression for `src`. It hides real mistakes in your own code, and the plugin gives Psalm the types it was for.
+- The include of `psalm-gacela.xml`. It hides calls to an accessor that no `#[ServiceMap]` declares. Keep it only while you still have such classes: 3.0 removes the file.
 
 ## What is checked
 
@@ -162,7 +145,7 @@ final class CheckoutController
 }
 ```
 
-PHPStan reports an accessor that is not declared as an undefined method. Psalm still suppresses that until 3.0.
+Both analysers report an accessor that is not declared as an undefined method. Psalm does not if you include `psalm-gacela.xml`.
 
 A `@method CheckoutFacade getFacade()` docblock also gives the type. PhpStorm needs it, because it does not read the attribute. If you write both, keep them the same.
 
@@ -277,7 +260,7 @@ Its `EnforceModuleBoundariesForMethodCallRule` is `CrossModuleMethodCallRule` he
 ## Troubleshooting
 
 - **PHPStan can't find the file**: check that the include path resolves relative to your `phpstan.neon`.
-- **Psalm ignores the include**: check that `xmlns:xi="http://www.w3.org/2001/XInclude"` is declared, then `vendor/bin/psalm --clear-cache`.
+- **Psalm reports `UnusedIssueHandlerSuppression` for `UndefinedMagicMethod`**: remove the include of `psalm-gacela.xml`, you no longer need it.
 
 ## See also
 

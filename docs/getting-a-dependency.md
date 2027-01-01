@@ -210,6 +210,7 @@ final class Provider extends AbstractProvider
 {
     public const VALIDATORS = 'CHECKOUT_VALIDATORS';
 
+    #[Override]
     public function provideModuleDependencies(Container $container): void
     {
         $container->set(
@@ -223,6 +224,7 @@ final class Provider extends AbstractProvider
 A tag declared in `gacela.php` reaches **every** module. A module adds to it, for itself only, in its own Provider:
 
 ```php
+#[Override]
 public function provideModuleDependencies(Container $container): void
 {
     $container->tag(CardValidator::class, 'validators');

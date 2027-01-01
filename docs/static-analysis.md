@@ -42,8 +42,8 @@ includes:
 
 The plugin is all you need. If you followed an older version of this page, remove two things from your `psalm.xml`:
 
-- The `InvalidArgument` suppression for `src`. It hides real mistakes in your own code, and the plugin gives Psalm the types it was for.
-- The include of `psalm-gacela.xml`. It hides calls to an accessor that no `#[ServiceMap]` declares. Keep it only while you still have such classes: 3.0 removes the file.
+- The `InvalidArgument` suppression for `src`. It hides real mistakes in your own code. If Psalm then reports an argument that comes from `$this->getConfig()` or `$this->getFactory()`, [name the pillar](#typed-pillars).
+- The include of `psalm-gacela.xml`. It hides calls to an accessor that neither `#[ServiceMap]` nor `@method` declares. Keep it only while you still have such classes: 3.0 removes the file.
 
 ## What is checked
 
@@ -127,6 +127,22 @@ services:
             expectedParent: App\Shared\AbstractExporter
 ```
 
+## Typed pillars
+
+A Facade, Factory or Provider names the pillar it reads in its docblock. `make:module` writes it for you:
+
+```php
+/**
+ * @extends AbstractFactory<CheckoutConfig>
+ */
+final class CheckoutFactory extends AbstractFactory
+{
+    // $this->getConfig() is a CheckoutConfig
+}
+```
+
+A Facade writes `@extends AbstractFacade<CheckoutFactory>`, and a Provider `@extends AbstractProvider<CheckoutConfig>`. Without it, the accessor has the type of the base class, such as `AbstractConfig`.
+
 ## Typed pillar accessors
 
 Declare the pillar with `#[ServiceMap]` and the accessor has a type in both analysers. Write `className` as `X::class`: Psalm cannot read other constants there.
@@ -145,7 +161,7 @@ final class CheckoutController
 }
 ```
 
-Both analysers report an accessor that is not declared as an undefined method. Psalm does not if you include `psalm-gacela.xml`.
+Both analysers report an accessor that neither this attribute nor a `@method` docblock declares as an undefined method. Psalm does not if you include `psalm-gacela.xml`.
 
 A `@method CheckoutFacade getFacade()` docblock also gives the type. PhpStorm needs it, because it does not read the attribute. If you write both, keep them the same.
 

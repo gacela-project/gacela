@@ -198,7 +198,13 @@ A constant of the module's own Provider has the return type of its `#[Provides]`
 $billing = $this->getProvidedDependency(CheckoutProvider::BILLING_FACADE); // BillingFacade
 ```
 
-These stay `mixed`: an id written as a plain string, a constant of another module's Provider, and an id registered with `$container->set()`. The type is what the Provider declares: if `extendService()` replaces the value with another type, the analysers do not see it.
+These stay `mixed`:
+
+- an id written as a plain string, or registered only with `$container->set()`
+- a constant of any class but the Provider that the Factory runs: `{Module}Provider` or `Provider` in its namespace
+- a method that returns a closure or an object with `__invoke()`, because the container may call it
+
+The type is what the Provider declares. The analysers do not see a value replaced by `extendService()`, by `$container->set()` with the same id, or by the Provider of a subclass of the Factory.
 
 A Factory may also take its dependencies in its **constructor**:
 

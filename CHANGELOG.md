@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [2.12.0](https://github.com/gacela-project/gacela/compare/2.11.0...2.12.0) - 2027-01-01
+
 ### Added
 
 - Laravel 13 support in the Laravel bridge, next to 11 and 12
